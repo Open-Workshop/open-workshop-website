@@ -422,7 +422,6 @@
         owner_id: createdModId,
         mode: 'create',
         format: 'zip',
-        compression_level: 3,
       });
 
       const uploadUrl = transfer.transfer_url;

@@ -147,7 +147,6 @@
           owner_id: previousResult ? previousResult.id : 0,
           mode: uploadMode,
           format: 'zip',
-          compression_level: 3,
         });
         const uploadUrl = transfer && transfer.transfer_url;
         if (!uploadUrl) {
