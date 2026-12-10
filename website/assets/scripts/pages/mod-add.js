@@ -81,29 +81,6 @@
     }
   }
 
-  function parseJwt(token) {
-    const parts = token.split('.');
-    if (parts.length < 2) return null;
-    let payload = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    const padding = payload.length % 4;
-    if (padding) {
-      payload += '='.repeat(4 - padding);
-    }
-    try {
-      const decoded = atob(payload);
-      return JSON.parse(decoded);
-    } catch (err) {
-      return null;
-    }
-  }
-
-  function getWebSocketUrl(baseUrl, path, token) {
-    const wsBase = baseUrl.replace(/^http/, 'ws');
-    const url = new URL(path, wsBase);
-    url.searchParams.set('token', token);
-    return url.toString();
-  }
-
   async function startTransferViaManager(payload) {
     if (!uploadEndpoint) {
       throw new Error('В приложении не настроен endpoint для загрузки ' + entityForms.pluralGenitive);
@@ -453,32 +430,16 @@
         throw new Error('Не удалось получить ссылку загрузки');
       }
 
-      const parsedUpload = new URL(uploadUrl);
       const fileToUpload = fileInput.files[0];
       const modId = createdModId;
-      const wsUrl = transfer.ws_url || null;
-      if (fileToUpload && fileToUpload.name) {
-        parsedUpload.searchParams.set('filename', fileToUpload.name);
-      }
-      if (fileToUpload && Number.isFinite(fileToUpload.size) && fileToUpload.size >= 0) {
-        parsedUpload.searchParams.set('size', String(fileToUpload.size));
-      }
-      const finalUploadUrl = parsedUpload.toString();
-
-      syncUploadProgress({
-        event: 'progress',
-        stage: 'uploading',
-        bytes: 0,
-        total: fileToUpload && Number.isFinite(fileToUpload.size) ? fileToUpload.size : null,
-      });
 
       let finalizeStarted = false;
-      const finalizeStart = Date.now();
       const maxFinalizeMs = 20 * 60 * 1000;
 
       function startFinalizePoll() {
         if (finalizeStarted) return;
         finalizeStarted = true;
+        const finalizeStart = Date.now();
         updateStage('packed');
 
         if (!modId) {
@@ -520,76 +481,8 @@
       }
 
       uploadStage = 'transfer';
-      fetch(finalUploadUrl, {
-        method: 'POST',
-        body: fileToUpload,
-        headers: {
-          'Content-Type': 'application/octet-stream',
-        },
-        credentials: 'omit',
-      })
-        .then(async (resp) => {
-          if (!resp.ok) {
-            reportUploadFailure('transfer');
-            const text = await resp.text();
-            new Toast({
-              title: 'Ошибка загрузки',
-              text: text || `Ошибка (${resp.status})`,
-              theme: 'warning',
-              autohide: true,
-              interval: 6000,
-            });
-            hideUploadProgress();
-            setSubmitInProgress(false);
-            return;
-          }
-          startFinalizePoll();
-        })
-        .catch(() => {
-          reportUploadFailure('transfer');
-          new Toast({
-            title: 'Сетевая ошибка',
-            text: 'Не удалось отправить файл',
-            theme: 'danger',
-            autohide: true,
-            interval: 6000,
-          });
-          hideUploadProgress();
-          setSubmitInProgress(false);
-        });
-
-      if (wsUrl) {
-        const ws = new WebSocket(wsUrl);
-        ws.onmessage = function (event) {
-          try {
-            const msg = JSON.parse(event.data);
-            if (msg.event === 'stage' || msg.event === 'progress') {
-              syncUploadProgress(msg);
-              return;
-            } else if (msg.event === 'complete') {
-              startFinalizePoll();
-              ws.close();
-            } else if (msg.event === 'error') {
-              reportUploadFailure('processing');
-              hideUploadProgress();
-              new Toast({
-                title: 'Ошибка загрузки',
-                text: msg.message || 'Не удалось загрузить файл',
-                theme: 'warning',
-                autohide: true,
-                interval: 6000,
-              });
-              setSubmitInProgress(false);
-              ws.close();
-            }
-          } catch (err) {
-            // ignore parse errors
-          }
-        };
-        ws.onerror = function () {
-          // WS не обязателен — продолжаем без него
-        };
-      }
+      await window.OWCore.uploadQueued(transfer, fileToUpload, { onState: syncUploadProgress });
+      startFinalizePoll();
     } catch (error) {
       if (createdModId === null) trackAction('content_creation_failed', { entity_kind: entityKind });
       else reportUploadFailure(uploadStage);

@@ -52,30 +52,6 @@
       };
     }
 
-    function parseJwt(token) {
-      const parts = String(token || '').split('.');
-      if (parts.length < 2) return null;
-
-      let payload = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-      const padding = payload.length % 4;
-      if (padding) {
-        payload += '='.repeat(4 - padding);
-      }
-
-      try {
-        return JSON.parse(atob(payload));
-      } catch (error) {
-        return null;
-      }
-    }
-
-    function getWebSocketUrl(baseUrl, path, token) {
-      const wsBase = baseUrl.replace(/^http/, 'ws');
-      const url = new URL(path, wsBase);
-      url.searchParams.set('token', token);
-      return url.toString();
-    }
-
     function setStatus(text, metaText) {
       if (progress) {
         progress.setLabel(text || '');
@@ -178,25 +154,13 @@
           throw new Error('Не удалось получить ссылку загрузки');
         }
 
-        const parsedUpload = new URL(uploadUrl, window.location.origin);
-        if (file.name) {
-          parsedUpload.searchParams.set('filename', file.name);
-        }
-
-        const token = parsedUpload.searchParams.get('token');
-        const tokenPayload = token ? parseJwt(token) : null;
-        const jobId = transfer.job_id || (tokenPayload ? tokenPayload.job_id : null);
-        const rawWsUrl = transfer.ws_url || (jobId && token
-          ? getWebSocketUrl(parsedUpload.origin, `/transfer/ws/${jobId}`, token)
-          : null);
-
         let finalizeStarted = false;
-        const finalizeStart = Date.now();
         const maxFinalizeMs = 20 * 60 * 1000;
 
         function startFinalizePoll() {
           if (finalizeStarted) return;
           finalizeStarted = true;
+          const finalizeStart = Date.now();
 
           setStage('packed');
 
@@ -236,37 +200,7 @@
           poll();
         }
 
-        if (rawWsUrl) {
-          try {
-            const ws = new WebSocket(rawWsUrl.replace(/^http/, 'ws'));
-            ws.onmessage = function (event) {
-              let data = null;
-              try {
-                data = JSON.parse(event.data);
-              } catch (error) {
-                return;
-              }
-
-              if (data.event === 'stage' || data.event === 'progress') {
-                applyTransferState(data);
-              }
-
-              if (data.event === 'complete') {
-                startFinalizePoll();
-              }
-
-              if (data.event === 'error') {
-                reportFailure('processing');
-                setStatus('Ошибка загрузки');
-                runtime.showToast('Ошибка', data.message || 'Ошибка загрузки', 'danger');
-              }
-            };
-          } catch (error) {
-            // WebSocket is optional for progress reporting.
-          }
-        }
-
-        await api.uploadBinaryToTransfer(uploadUrl, file);
+        await api.uploadBinaryToTransfer(transfer, file, applyTransferState);
         startFinalizePoll();
       } catch (error) {
         reportFailure('transfer');

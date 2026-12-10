@@ -116,6 +116,7 @@ async function createContent(kind, uploadFails = false) {
       getApiBase: () => 'https://api.example',
       getApiPaths: () => ({ mod: { add: endpoint, file: { path: '/transfer', method: 'POST' }, info: { path: '/info/{mod_id}' } }, modpack: { add: endpoint } }),
       formatPath: () => '/info/42', apiUrl: value => 'https://api.example' + value,
+      uploadQueued: async () => { if (uploadFails) throw new Error('private server error'); return { ok: true, status: 202 }; },
       request: async url => url.endsWith('/transfer')
         ? { ok: true, data: { transfer_url: 'https://storage.example/upload' } }
         : { ok: true, data: { id: 42 } }

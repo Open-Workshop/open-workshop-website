@@ -217,20 +217,20 @@
       throw new Error('Не удалось получить ссылку загрузки аватара');
     }
 
-    const response = await fetch(transferUrl, {
-      method: 'POST',
-      body: file,
-      headers: {
-        'Content-Type': 'application/octet-stream',
-      },
-      credentials: 'omit',
-    });
-
-    if (!response.ok) {
-      const text = await response.text().catch(function () {
-        return '';
-      });
-      throw new Error(text || `Ошибка (${response.status})`);
+    const statusNode = root.querySelector('[data-avatar-upload-status]');
+    try {
+      await window.OWCore.uploadQueued(uploadResult.data, file, { onState: function (event) {
+        if (!statusNode) return;
+        if (event.event === 'queue' && event.status === 'waiting') statusNode.textContent = `Аватар в очереди: ${event.position}`;
+        else if (event.event === 'queue' && event.status === 'receiving') statusNode.textContent = 'Ожидание приёма аватара...';
+        else if (event.event === 'queue' && event.status === 'reconnecting') statusNode.textContent = 'Восстанавливаем соединение с очередью...';
+        else if (event.event === 'stage' && event.stage === 'uploading') statusNode.textContent = 'Загрузка аватара...';
+        else if (event.event === 'progress' && event.stage === 'uploading' && event.total > 0) statusNode.textContent = `Загрузка аватара: ${Math.min(100, Math.floor(event.bytes / event.total * 100))}%`;
+      } });
+      if (statusNode) statusNode.textContent = 'Сохранение аватара...';
+      await window.OWCore.waitForUpload(uploadResult.data);
+    } finally {
+      if (statusNode) statusNode.textContent = '';
     }
   }
 
@@ -400,6 +400,7 @@
     }
   }
 
+  let profileSaveInProgress = false;
   root.addEventListener('click', function (event) {
     const actionNode = event.target instanceof Element ? event.target.closest('[data-action]') : null;
     if (!actionNode) return;
@@ -431,7 +432,13 @@
     }
 
     if (action === 'user-save-profile') {
-      saveProfile();
+      if (profileSaveInProgress) return;
+      profileSaveInProgress = true;
+      actionNode.disabled = true;
+      saveProfile().finally(function () {
+        profileSaveInProgress = false;
+        actionNode.disabled = false;
+      });
     }
   });
 

@@ -15,6 +15,7 @@
   const YEAR_MS = 365 * DAY_MS;
   const UPLOAD_STAGE_LABELS = Object.freeze({
     starting: 'Начинаем...',
+    queued: 'Ожидание в очереди...',
     uploading: 'Загрузка файла...',
     uploaded: 'Файл загружен',
     repacking: 'Перепаковка файла...',
@@ -387,7 +388,7 @@
     function buildTransferSnapshot(message) {
       const nextState = message && typeof message === 'object' ? message : {};
       const previousStage = transferState.stage;
-      const stage = String(nextState.stage || previousStage || '').trim().toLowerCase();
+      const stage = String(nextState.event === 'queue' && nextState.status === 'reconnecting' ? 'reconnecting' : (nextState.event === 'queue' && ['waiting', 'receiving'].includes(nextState.status) ? 'queued' : (nextState.stage || previousStage || ''))).trim().toLowerCase();
       const bytes = toFiniteNumber(nextState.bytes);
       const total = toFiniteNumber(nextState.total);
       const stageChanged = stage !== previousStage;
@@ -449,7 +450,11 @@
 
       return {
         stage,
-        label: stageLabel
+        label: stage === 'reconnecting'
+          ? 'Восстанавливаем соединение с очередью...'
+          : stage === 'queued'
+          ? (Number.isSafeInteger(nextState.position) && nextState.position > 0 ? `Ожидание в очереди: ${nextState.position}` : 'Ожидание приёма файла...')
+          : stageLabel
           ? `${stageLabel}${stage === 'processing' ? '' : ` ${transferState.percent}%`}`.trim()
           : `${transferState.percent}%`,
         metaText: {
