@@ -1,4 +1,4 @@
-from flask import Flask, render_template, send_from_directory, request, make_response, redirect, jsonify, has_request_context
+from flask import Flask, render_template, send_file, send_from_directory, request, make_response, redirect, jsonify, has_request_context
 from pathlib import Path
 from babel import dates
 import datetime
@@ -2690,40 +2690,24 @@ async def internal_server_error(_error = -1):
 
 
 @app.route('/sitemap.xml')
-async def sitemap():
+def sitemap():
     site_host = request.host.split(":", 1)[0].lower()
     safe_site_host = "".join(ch if (ch.isalnum() or ch in ".-") else "_" for ch in site_host)
-    file_path = f"website/sitemaps/{safe_site_host}.sitemap.xml"
+    file_path = Path(f"website/sitemaps/{safe_site_host}.sitemap.xml")
 
-    now = datetime.datetime.now()
-    should_regenerate = True
+    try:
+        stat = file_path.stat()
+        if stat.st_size and time.time() - stat.st_mtime <= 5 * 60 * 60:
+            return send_file(file_path.resolve(), mimetype="application/xml", conditional=False)
+    except FileNotFoundError:
+        # A mod event may invalidate the file between stat() and send_file().
+        pass
 
-    if Path(file_path).exists():
-        file_stat = os.stat(file_path)
-        created_time = datetime.datetime.fromtimestamp(file_stat.st_mtime)
-        diff = now - created_time
-
-        # Регенерируем не только по возрасту, но и если кэш-файл оказался пустым.
-        if diff > datetime.timedelta(hours=5) or file_stat.st_size == 0:
-            app.logger.info("sitemap.xml regenerate")
-            page = await sitemapper.generate(file_path, site_host=site_host)
-        else:
-            should_regenerate = False
-
-    if should_regenerate and "page" not in locals():
-        app.logger.info("sitemap.xml generate")
-        page = await sitemapper.generate(file_path, site_host=site_host)
-
-    if "page" not in locals():
-        app.logger.info("sitemap.xml relevant")
-        with open(file_path, "r") as file:
-            page = file.read()
-
-    page_ret = make_response(page)
-    page_ret.headers["Content-Type"] = "application/rss+xml"
-    page_ret.mimetype = "application/xml"
-
-    return page_ret
+    app.logger.info("sitemap.xml stream and generate")
+    response = app.response_class(sitemapper.stream(str(file_path), site_host), mimetype="application/xml")
+    # Do not let Nginx buffer the response until generation has finished.
+    response.headers["X-Accel-Buffering"] = "no"
+    return response
 
 
 if __name__ == '__main__':

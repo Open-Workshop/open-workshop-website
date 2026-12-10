@@ -31,6 +31,8 @@ _thread: threading.Thread | None = None
 _stop_event = threading.Event()
 _engine: Engine | None = None
 _SessionLocal: sessionmaker | None = None
+_sitemap_cache_lock = threading.RLock()
+_sitemap_cache_generation = 0
 Base = declarative_base()
 
 
@@ -259,17 +261,40 @@ def list_sitemap_mods(limit: int = 49000) -> list[dict[str, Any]]:
         session.close()
 
 
-def invalidate_sitemap_cache() -> None:
-    sitemap_dir = Path("website/sitemaps")
-    if not sitemap_dir.exists():
-        return
-    for path in sitemap_dir.glob("*.sitemap.xml"):
+def iter_sitemap_mods(limit: int = 49000):
+    """Read the sitemap index incrementally instead of materializing it in memory."""
+    session = _get_session_factory()()
+    try:
+        statement = (
+            select(KnownMod.id, KnownMod.date_update_file)
+            .order_by(KnownMod.id)
+            .limit(int(limit))
+            .execution_options(yield_per=1000)
+        )
+        result = session.execute(statement)
         try:
-            path.unlink()
-        except FileNotFoundError:
-            pass
-        except Exception:
-            logger.exception("Failed to remove sitemap cache file %s", path)
+            yield from result
+        finally:
+            result.close()
+    finally:
+        session.close()
+
+
+def invalidate_sitemap_cache() -> None:
+    global _sitemap_cache_generation
+    # Coordinate invalidation with publication of an in-progress sitemap.
+    with _sitemap_cache_lock:
+        _sitemap_cache_generation += 1
+        sitemap_dir = Path("website/sitemaps")
+        if not sitemap_dir.exists():
+            return
+        for path in sitemap_dir.glob("*.sitemap.xml"):
+            try:
+                path.unlink()
+            except FileNotFoundError:
+                pass
+            except Exception:
+                logger.exception("Failed to remove sitemap cache file %s", path)
 
 
 async def _handle_message(message: Any) -> None:
