@@ -7,13 +7,55 @@ from contextlib import closing
 from pathlib import Path
 
 from markupsafe import escape
+from opentelemetry import context, trace
+from opentelemetry.trace import Status, StatusCode
 
 import mod_event_index
 
 logger = logging.getLogger(__name__)
+tracer = trace.get_tracer(__name__)
 
 
 def stream(file_path: str, site_host: str):
+    # Flask finishes its request context before the WSGI server consumes the
+    # body. Capture the parent now, and restore it only while advancing the
+    # iterator; leaving a context attached across yield would leak it to WSGI.
+    parent = context.get_current()
+
+    def generate():
+        span = tracer.start_span("Sitemap: generate and stream", context=parent)
+        iterator = _stream(file_path, site_host)
+        sent = 0
+        outcome = "disconnected"
+        try:
+            while True:
+                try:
+                    with trace.use_span(span):
+                        chunk = next(iterator)
+                except StopIteration:
+                    outcome = "complete"
+                    break
+                sent += len(chunk)
+                yield chunk
+        except Exception:
+            outcome = "error"
+            span.set_status(Status(StatusCode.ERROR))
+            with trace.use_span(span):
+                logger.error("sitemap generation failed")
+            raise
+        finally:
+            try:
+                with trace.use_span(span):
+                    iterator.close()
+            finally:
+                span.set_attribute("ow.sitemap.outcome", outcome)
+                span.set_attribute("ow.sitemap.bytes_produced", sent)
+                span.end()
+
+    return generate()
+
+
+def _stream(file_path: str, site_host: str):
     target_path = Path(file_path)
     target_path.parent.mkdir(parents=True, exist_ok=True)
     with mod_event_index._sitemap_cache_lock:
