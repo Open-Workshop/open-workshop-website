@@ -173,7 +173,8 @@ def _aiohttp_span_name(params: object) -> str:
 
 
 def _strip_url_query(url: object) -> str:
-    return str(url.with_query(None))
+    # Query strings, fragments and URL userinfo can all carry credentials.
+    return str(url.with_query(None).with_fragment(None).with_user(None))
 
 
 def _aiohttp_request_hook(span: object, params: object) -> None:
