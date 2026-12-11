@@ -80,12 +80,15 @@ def _flask_response_hook(span: object, _status: str, _response_headers: object) 
         else:
             span_route = route_rule or request.path
         method = (request.method or "HTTP").upper()
-        target = request.full_path.rstrip("?")
+        # OAuth and upload links may contain credentials in their query string.
+        target = request.path
 
         span.update_name(f"{method} {span_route}")
         span.set_attribute("http.route", span_route)
         span.set_attribute("http_route", span_route)
         span.set_attribute("http.target", target)
+        span.set_attribute("url.query", "")
+        span.set_attribute("http.url", request.base_url)
         span.set_attribute("flask.endpoint", request.endpoint or "unknown")
     except Exception:
         _LOG.exception("Failed to enrich Flask request span.")
@@ -169,6 +172,10 @@ def _aiohttp_span_name(params: object) -> str:
         return "HTTP"
 
 
+def _strip_url_query(url: object) -> str:
+    return str(url.with_query(None))
+
+
 def _aiohttp_request_hook(span: object, params: object) -> None:
     """Add route-like attributes for outbound aiohttp spans."""
     try:
@@ -179,12 +186,11 @@ def _aiohttp_request_hook(span: object, params: object) -> None:
         url = getattr(params, "url", None)
         path = getattr(url, "path", "") or "/"
         route_path = _normalize_client_path(path)
-        query_string = getattr(url, "query_string", "")
 
         span.update_name(f"{method} {route_path}")
         span.set_attribute("http.route", route_path)
         span.set_attribute("http_route", route_path)
-        span.set_attribute("http.target", f"{path}?{query_string}" if query_string else path)
+        span.set_attribute("http.target", path)
     except Exception:
         _LOG.exception("Failed to enrich aiohttp client span.")
 
@@ -200,12 +206,24 @@ def setup_uptrace_telemetry(app: Flask) -> bool:
         return True
 
     dsn = _read_setting("UPTRACE_DSN")
+    if dsn:
+        from trace_logging import install_trace_log_context
+        install_trace_log_context()
+
+    import otel_logging
+    try:
+        otel_logging.setup(
+            _read_setting("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT"),
+            _read_setting("OTEL_SERVICE_NAME", "open-workshop-website"),
+            _read_setting("OTEL_SERVICE_VERSION", "dev"),
+            _read_setting("OTEL_DEPLOYMENT_ENVIRONMENT", "production"),
+        )
+    except Exception:
+        _LOG.exception("Failed to initialize OTLP logs.")
+
     if not dsn:
         _LOG.info("UPTRACE_DSN is not configured, telemetry is disabled.")
         return False
-
-    from trace_logging import install_trace_log_context
-    install_trace_log_context()
 
     service_name = _read_setting("OTEL_SERVICE_NAME", "open-workshop-website")
     service_version = _read_setting("OTEL_SERVICE_VERSION", "dev")
@@ -282,10 +300,14 @@ def setup_uptrace_telemetry(app: Flask) -> bool:
             aiohttp_instrumentor.instrument(
                 span_name=_aiohttp_span_name,
                 request_hook=_aiohttp_request_hook,
+                url_filter=_strip_url_query,
             )
         except TypeError:
             # Compatibility with older instrumentation versions.
-            aiohttp_instrumentor.instrument(span_name=_aiohttp_span_name)
+            aiohttp_instrumentor.instrument(
+                span_name=_aiohttp_span_name,
+                url_filter=_strip_url_query,
+            )
         atexit.register(_shutdown_provider, provider)
 
         _INSTRUMENTED = True

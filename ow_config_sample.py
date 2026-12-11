@@ -32,4 +32,5 @@ MOD_EVENTS_RECONNECT_DELAY_SECONDS = 5
 # UPTRACE_OTLP_PROTOCOL = "grpc"  # or "http"
 # UPTRACE_FLASK_EXCLUDED_URLS = "^https?://[^/]+/assets/.*,^https?://[^/]+/favicon\\.ico$,^https?://[^/]+/robots\\.txt$"
 # UPTRACE_OTLP_TRACES_URL = "https://api.uptrace.dev/v1/traces"
+# OTEL_EXPORTER_OTLP_LOGS_ENDPOINT = "https://collector.example/v1/logs"
 # UPTRACE_OTLP_GRPC_URL = "https://api.uptrace.dev:4317"

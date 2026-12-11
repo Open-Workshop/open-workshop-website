@@ -11,4 +11,5 @@ opentelemetry-exporter-otlp-proto-grpc
 opentelemetry-instrumentation-flask
 opentelemetry-instrumentation-sqlalchemy
 opentelemetry-instrumentation-aiohttp-client
+opentelemetry-instrumentation-logging
 bbcode
