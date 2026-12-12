@@ -2,6 +2,9 @@
 
 <div id="page-main-game" class="mod-edit__page mod-edit__split">
   <section class="mod-edit__main">
+    {% if game.get('condition') == 1 %}
+      <p role="status">Игра удаляется. Она исчезнет после удаления её изображений.</p>
+    {% endif %}
     <div class="mod-edit__titlebar game-edit__titlebar">
       <input
         id="game-name"

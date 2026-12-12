@@ -610,7 +610,7 @@
 
     try {
       await sendJson(apiPaths.game.delete, {}, { game_id: String(gameId) });
-      showToast('Удалено', 'Игра удалена', 'success');
+      showToast('Удаление запущено', 'Игра будет удалена после очистки изображений', 'success');
       if (unloadGuard) {
         unloadGuard.suppressOnce();
       }
