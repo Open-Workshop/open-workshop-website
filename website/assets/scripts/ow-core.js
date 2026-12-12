@@ -115,6 +115,10 @@
     const url = apiUrl(pathOrUrl);
     const init = { method, headers: { ...headers }, credentials };
 
+    if (credentials === 'include' && window.OWSession) {
+      await window.OWSession.ensure();
+    }
+
     if (data instanceof FormData) {
       init.body = data;
     } else if (data !== undefined && data !== null) {

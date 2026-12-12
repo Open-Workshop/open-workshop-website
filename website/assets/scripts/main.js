@@ -21,6 +21,7 @@
     }
 
     async function logout() {
+        if (window.OWSession) await window.OWSession.ensure();
         const apiPaths = window.OWCore.getApiPaths();
         const apiBase = window.OWCore.getApiBase();
         const sessionEndpoint = apiPaths.session.logout;

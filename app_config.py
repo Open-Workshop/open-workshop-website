@@ -84,6 +84,7 @@ PUBLIC_CONFIG: dict = {
         "paths": {
             "session": {
                 "logout": {"method": "DELETE", "path": "/sessions/current"},
+                "refresh": {"method": "POST", "path": "/sessions/current/refresh"},
             },
             "oauth": {
                 "authorize": {"method": "GET", "path": "/oauth/{service}/authorize"},

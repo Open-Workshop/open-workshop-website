@@ -8,13 +8,19 @@
     const authStateKey = 'ow-analytics-auth-state';
     const pendingLogoutKey = 'ow-analytics-pending-logout';
     const authEventKey = 'ow-analytics-last-auth-event';
-    const authState = settings.authState || 'unknown';
+    let authState = settings.authState || 'unknown';
     let previousAccountId = '';
 
     function readCookie(name) {
         const part = (document.cookie || '').split('; ').find(item => item.startsWith(name + '='));
         if (!part) return '';
         try { return decodeURIComponent(part.slice(name.length + 1)); } catch (_) { return ''; }
+    }
+
+    // The short cookie may have expired while the refresh cookie is still valid.
+    // Wait for the next page before calling that a logout.
+    if (authState === 'anonymous' && readCookie('loginJS') && !readCookie('accessJS')) {
+        authState = 'unknown';
     }
 
     function clearAuthEventCookie() {
@@ -76,6 +82,15 @@
             if (window.rybbit) window.rybbit.clearUserId();
         }
     };
+
+    document.addEventListener('ow:session-refresh-rejected', function () {
+        try {
+            const previous = JSON.parse(localStorage.getItem(authStateKey) || 'null');
+            if (!previous || !previous.userId) return;
+            window.OWAnalytics.track('logout', { reason: 'credentials_expired', account_id: String(previous.userId) });
+            localStorage.removeItem(authStateKey);
+        } catch (_) { /* private mode or unavailable storage */ }
+    });
 
     const tracker = document.createElement('script');
     const trackerUrl = new URL(settings.scriptUrl);
