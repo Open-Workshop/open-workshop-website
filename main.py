@@ -250,7 +250,7 @@ def _render_api_error(handler: UserHandler, payload, status_code: int | None = N
 
 def _prepare_profile_page_payload(profile_info, user_id: int, language: str) -> dict:
     profile_info = _ensure_profile_payload(profile_info)
-    profile_info['delete_user'] = profile_info['general']['username'] is None
+    profile_info['delete_user'] = not profile_info['general']['username']
 
     if profile_info['delete_user']:
         return profile_info
@@ -2478,7 +2478,7 @@ async def user_settings(user_id):
             avatar_path = app_config.api_path("profile", "avatar").format(user_id=user_id)
             info_profile['general']['avatar_url'] = f"{ ow_config.MANAGER_ADDRESS }{avatar_path}"
 
-        info_profile['delete_user'] = info_profile['general']['username'] is None
+        info_profile['delete_user'] = not info_profile['general']['username']
 
         tag_access = await handler.get_tag_access()
 

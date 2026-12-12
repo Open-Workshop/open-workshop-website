@@ -196,6 +196,14 @@ class StubHandler:
 
 
 class RouteTests(unittest.IsolatedAsyncioTestCase):
+    async def test_empty_and_null_usernames_are_deleted_profiles(self) -> None:
+        for username in (None, ""):
+            with self.subTest(username=username):
+                result = main._prepare_profile_page_payload(_profile_payload(7, username), 7, "ru")
+                self.assertTrue(result["delete_user"])
+        result = main._prepare_profile_page_payload(_profile_payload(7, "Alice"), 7, "ru")
+        self.assertFalse(result["delete_user"])
+
     async def test_add_mod_denies_authenticated_user_without_publish_rights(self) -> None:
         handler = StubHandler(
             authenticated=True,
