@@ -1299,8 +1299,8 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("mod-edit-modpack-autodependencies", script)
         self.assertIn("const modpackAutoDependencies = showModpackMods", script)
         self.assertIn("modpackAutoDependencies.bind()", script)
-        self.assertIn("action === 'modpack-autodependencies-build'", script)
-        self.assertIn("modpackAutoDependencies.refresh()", script)
+        self.assertIn("modpackDependencyGraph.bind()", script)
+        self.assertIn("dependencyGraph: modpackDependencyGraph", script)
         self.assertIn("/assets/scripts/pages/mod-edit/modpack-autodependencies.js", app_config)
 
     def test_mod_edit_api_exposes_relation_endpoints(self) -> None:
@@ -1366,8 +1366,8 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertLess(mod_main.index("data-git-url-block"), mod_main.index("mod-dependencies-editor"))
         self.assertIn("html-partials/modpack-mods-edit.html", mod_main)
         self.assertIn("modpack-mods-editor", modpack_mods)
-        self.assertIn("modpack-mods-edit__auto-build", modpack_mods)
-        self.assertIn("data-action=\"modpack-autodependencies-build\"", modpack_mods)
+        self.assertIn("show_dependency_graph=true", modpack_mods)
+        self.assertIn("dependency_graph_id=graph_id", modpack_mods)
         self.assertIn("show_view_link=true", modpack_mods)
         self.assertIn("Добавить мод", modpack_mods)
         self.assertIn("Убрать мод", modpack_mods)
@@ -1430,9 +1430,9 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(".modpack-auto-badge", tags_styles)
         self.assertIn(".modpack-auto-badge__remove", tags_styles)
         self.assertIn(".mod-edit__field--readonly", mod_edit_styles)
-        self.assertIn(".modpack-mods-edit__auto-build", mod_edit_styles)
+        self.assertIn(".modpack-dependency-graph__ghost-item", mod_edit_styles)
         self.assertIn(".modpack-mods-edit__view-link", mod_edit_styles)
-        self.assertIn("data-action=\"modpack-autodependencies-build\"", (ROOT / "website/html-partials/modpack-mods-edit.html").read_text(encoding="utf-8"))
+        self.assertIn("show_dependency_graph=true", (ROOT / "website/html-partials/modpack-mods-edit.html").read_text(encoding="utf-8"))
         self.assertIn("async function refreshAutoDependencies()", auto_script)
         self.assertIn("let bound = false;", auto_script)
         self.assertIn("manualIds.length === 0", auto_script)
@@ -1443,6 +1443,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("getAutoBadge(node)", auto_script)
         self.assertIn("createAutoBadge()", auto_script)
         self.assertIn("handleAutoBadgeToggle", auto_script)
+        self.assertIn("editorRoot.addEventListener('ow:picker-selection-change', handleSelectionChange)", auto_script)
         self.assertIn("/assets/scripts/pages/mod-edit/modpack-autodependencies.js", app_config)
 
         with main.app.app_context():
