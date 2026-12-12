@@ -15,12 +15,27 @@
       element.innerHTML = html;
       return html;
     },
-    highlightSearch: function (searchQuery, articleText) {
-      if (searchQuery.trim().length > 0) {
-        const regex = new RegExp(searchQuery.trim(), 'gi');
-        articleText = articleText.replace(regex, '<p class="result-search">$&</p>');
+    highlightSearch: function (element, searchQuery, articleText) {
+      if (!element) return;
+      const text = String(articleText ?? '');
+      const query = String(searchQuery ?? '').trim();
+      element.textContent = '';
+      if (!query) {
+        element.textContent = text;
+        return;
       }
-      return articleText;
+      const literal = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(literal, 'gi');
+      let end = 0;
+      for (const match of text.matchAll(regex)) {
+        element.appendChild(document.createTextNode(text.slice(end, match.index)));
+        const highlight = document.createElement('span');
+        highlight.classList.add('result-search');
+        highlight.textContent = match[0];
+        element.appendChild(highlight);
+        end = match.index + match[0].length;
+      }
+      element.appendChild(document.createTextNode(text.slice(end)));
     },
   };
 })();

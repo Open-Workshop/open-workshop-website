@@ -41,6 +41,16 @@ class FakeElement {
     this.dataset = {};
     this.parentElement = null;
     this.style = {};
+    this._text = '';
+  }
+
+  set textContent(value) {
+    this.children = [];
+    this._text = String(value);
+  }
+
+  get textContent() {
+    return this._text + this.children.map((child) => child.textContent).join('');
   }
 
   addEventListener() {}
@@ -70,7 +80,7 @@ class FakeImageElement extends FakeElement {
   }
 }
 
-function createCardsRuntime({ cards = [], images = {}, resources = [], fetchOverride = null } = {}) {
+function createCardsRuntime({ cards = [], images = {}, resources = [], fetchOverride = null, realFormatting = false } = {}) {
   const requests = [];
   const source = fs.readFileSync(
     path.resolve(__dirname, '../../website/assets/scripts/vendors/cards.js'),
@@ -80,7 +90,7 @@ function createCardsRuntime({ cards = [], images = {}, resources = [], fetchOver
     CustomEvent: class CustomEvent {},
     Element: FakeElement,
     Formating: {
-      highlightSearch: (_search, value) => value,
+      highlightSearch: (element, _search, value) => { element.textContent = value; },
       renderInto: (node, value) => {
         node.textContent = value;
       },
@@ -104,6 +114,7 @@ function createCardsRuntime({ cards = [], images = {}, resources = [], fetchOver
   context.document = {
     body: { dataset: {} },
     createElement: (tagName) => (tagName === 'img' ? new FakeImageElement() : new FakeElement('', [], tagName)),
+    createTextNode: (text) => ({ textContent: String(text), children: [] }),
     createElementNS: (_namespace, tagName) => new FakeElement('', [], tagName),
     dispatchEvent: () => {},
     getElementById: (id) => images[id] || null,
@@ -129,12 +140,41 @@ function createCardsRuntime({ cards = [], images = {}, resources = [], fetchOver
     href: 'https://site.test/',
   };
 
+  if (realFormatting) {
+    const formatting = fs.readFileSync(
+      path.resolve(__dirname, '../../website/assets/scripts/vendors/formating.js'), 'utf-8',
+    );
+    vm.runInNewContext(formatting, context, { filename: 'formating.js' });
+  }
+
   vm.runInNewContext(source, context, {
     filename: 'cards.js',
   });
 
   return { context, requests };
 }
+
+test('card titles highlight literal searches safely without interrupting rendering', () => {
+  const { context } = createCardsRuntime({ realFormatting: true });
+  const cases = [
+    { title: 'C++ and c++', query: 'C++', matches: ['C++', 'c++'] },
+    { title: 'mod [1.5] [1.5]', query: '[1.5]', matches: ['[1.5]', '[1.5]'] },
+    { title: 'square [ bracket', query: '[', matches: ['['] },
+    { title: 'a.b axb A.B', query: 'a.b', matches: ['a.b', 'A.B'] },
+    { title: 'path\\to\\mod', query: '\\', matches: ['\\', '\\'] },
+    { title: 'русский РУССКИЙ', query: 'русский', matches: ['русский', 'РУССКИЙ'] },
+    { title: '<img src=x> & C++', query: 'C++', matches: ['C++'] },
+    { title: '<b>literal</b>', query: '', matches: [] },
+  ];
+  for (const [index, item] of cases.entries()) {
+    const card = context.Cards.create({ id: index + 1, name: item.title, short_description: '' }, 1, true, item.query);
+    const title = findInTree(card, (node) => node.tagName === 'H2');
+    assert.ok(title);
+    assert.equal(title.textContent, item.title);
+    assert.equal(title.innerHTML, undefined);
+    assert.deepEqual(title.children.filter((node) => node.classList?.contains('result-search')).map((node) => node.textContent), item.matches);
+  }
+});
 
 function createCard(id, classes = []) {
   return new FakeElement(id, classes);

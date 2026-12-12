@@ -501,8 +501,7 @@ window.Cards = {
         const title = document.createElement('h2');
         title.id = "titlename"+cardData.id;
 
-        const titleText = Formating.highlightSearch(searchCard, cardData.name);
-        title.innerHTML = titleText;
+        Formating.highlightSearch(title, searchCard, cardData.name);
         title.title = cardData.name
 
         const paramsList = document.createElement('div');
