@@ -79,3 +79,13 @@ test('a rejected refresh is reported once and is not retried on every request', 
   assert.equal(calls, 1);
   assert.deepEqual(tab.documentEvents, ['ow:session-refresh-rejected']);
 });
+
+test('a successful response without a usable cookie does not cause a reload loop', async () => {
+  const cookies = { loginJS: true };
+  let calls = 0;
+  const tab = makeTab(cookies, null, async () => { calls += 1; return { ok: true, status: 200 }; });
+  assert.equal(await tab.window.OWSession.ensure(), false);
+  assert.equal(await tab.window.OWSession.ensure(), false);
+  assert.equal(calls, 1);
+  assert.equal(tab.reloads(), 0);
+});

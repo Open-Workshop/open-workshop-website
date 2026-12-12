@@ -13,7 +13,9 @@
       const response = await fetch(window.OWCore.apiUrl(endpoint.path), {
         method: endpoint.method, credentials: 'include', cache: 'no-store',
       });
-      if (response.ok || CookieManager.has('accessJS')) return true;
+      if (CookieManager.has('accessJS')) return true;
+      // A 200 without a usable cookie cannot authenticate the next page.
+      if (response.ok) { rejected = true; return false; }
       if (response.status === 401) {
         rejected = true;
         // Without the cross-tab lock, another tab may still be rotating the cookie.
