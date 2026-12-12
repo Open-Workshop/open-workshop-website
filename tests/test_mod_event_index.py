@@ -74,6 +74,22 @@ class FakeSession:
 
 
 class ModEventIndexTests(unittest.TestCase):
+    def test_public_draft_change_is_not_added_to_sitemap(self) -> None:
+        store = {}
+        with patch.object(mod_event_index, "_SessionLocal", lambda: FakeSession(store)):
+            self.assertTrue(mod_event_index.record_mod_event({
+                "event": "mod.changed", "id": 42, "public": 0, "condition": 1,
+            }))
+            self.assertEqual(store, {})
+            self.assertTrue(mod_event_index.record_mod_event({
+                "event": "mod.changed", "id": 42, "public": 0, "condition": 0,
+            }))
+            self.assertIn(42, store)
+            self.assertTrue(mod_event_index.record_mod_event({
+                "event": "mod.changed", "id": 42, "public": 0, "condition": 1,
+            }))
+            self.assertNotIn(42, store)
+
     def test_add_change_delete_events_update_sitemap_index(self) -> None:
         store = {}
 

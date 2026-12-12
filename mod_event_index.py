@@ -209,8 +209,14 @@ def record_mod_event(payload: dict[str, Any]) -> bool:
     except (KeyError, TypeError, ValueError):
         return False
 
+    condition = payload.get("condition")
+    if condition is not None:
+        try:
+            condition = int(condition)
+        except (TypeError, ValueError):
+            return False
     occurred_at = _parse_event_time(payload.get("occurred_at"))
-    should_index = event_name != EVENT_DELETED and public == 0
+    should_index = event_name != EVENT_DELETED and public == 0 and (condition is None or condition == 0)
 
     session = _get_session_factory()()
     changed = False
