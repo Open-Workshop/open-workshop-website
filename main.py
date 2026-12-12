@@ -1,7 +1,8 @@
-from flask import Flask, render_template, send_file, send_from_directory, request, make_response, redirect, jsonify, has_request_context
+from flask import Flask, abort, render_template, send_file, send_from_directory, request, make_response, redirect, jsonify, has_request_context
 from pathlib import Path
 from babel import dates
 import datetime
+import hashlib
 from aiohttp import ClientTimeout
 from zoneinfo import ZoneInfo
 import asyncio
@@ -2692,8 +2693,29 @@ async def internal_server_error(_error = -1):
 @app.route('/sitemap.xml')
 def sitemap():
     site_host = request.host.split(":", 1)[0].lower()
-    safe_site_host = "".join(ch if (ch.isalnum() or ch in ".-") else "_" for ch in site_host)
-    file_path = Path(f"website/sitemaps/{safe_site_host}.sitemap.xml")
+    if not site_host or len(site_host) > 253 or not site_host.isascii() or any(
+        not (ch.isalnum() or ch in ".-") for ch in site_host
+    ):
+        abort(400)
+    response = app.response_class(sitemapper.index_stream(site_host), mimetype="application/xml")
+    response.headers["X-Accel-Buffering"] = "no"
+    return response
+
+
+@app.route('/sitemaps/mods-<int:shard_id>.xml')
+def sitemap_part(shard_id: int):
+    if shard_id > mod_event_index.MAX_SITEMAP_SHARD:
+        abort(404)
+    site_host = request.host.split(":", 1)[0].lower()
+    if not site_host or len(site_host) > 253 or not site_host.isascii() or any(
+        not (ch.isalnum() or ch in ".-") for ch in site_host
+    ):
+        abort(400)
+    # A full DNS name can exceed the filesystem's per-component limit once
+    # the shard and revision suffix are appended.
+    safe_site_host = hashlib.sha256(site_host.encode("ascii")).hexdigest()
+    revision = mod_event_index.sitemap_revision(shard_id)
+    file_path = Path(f"website/sitemaps/{safe_site_host}.mods-{shard_id}-{revision}.sitemap.xml")
 
     try:
         stat = file_path.stat()
@@ -2703,8 +2725,8 @@ def sitemap():
         # A mod event may invalidate the file between stat() and send_file().
         pass
 
-    app.logger.info("sitemap.xml stream and generate")
-    response = app.response_class(sitemapper.stream(str(file_path), site_host), mimetype="application/xml")
+    app.logger.info("sitemap part %s stream and generate", shard_id)
+    response = app.response_class(sitemapper.stream(str(file_path), site_host, shard_id, revision), mimetype="application/xml")
     # Do not let Nginx buffer the response until generation has finished.
     response.headers["X-Accel-Buffering"] = "no"
     return response

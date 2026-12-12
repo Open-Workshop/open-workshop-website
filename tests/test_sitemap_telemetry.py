@@ -40,7 +40,7 @@ class SitemapTelemetryTests(unittest.TestCase):
         return {span.name: span for span in self.exporter.get_finished_spans()}
 
     def test_stream_and_database_work_remain_in_request_trace(self):
-        def rows():
+        def rows(**kwargs):
             with self.tracer.start_as_current_span("database query"):
                 yield from ()
 

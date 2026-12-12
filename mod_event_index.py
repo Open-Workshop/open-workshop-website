@@ -5,8 +5,12 @@ import atexit
 import datetime
 import json
 import logging
+import os
+import re
 import threading
 import time
+import tempfile
+import uuid
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote_plus
@@ -15,7 +19,7 @@ import ow_config
 import sqlalchemy
 from opentelemetry import propagate, trace
 from opentelemetry.context import Context
-from sqlalchemy import Column, DateTime, Integer, inspect, select, text
+from sqlalchemy import Column, DateTime, Integer, func, inspect, select, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
@@ -33,6 +37,8 @@ _engine: Engine | None = None
 _SessionLocal: sessionmaker | None = None
 _sitemap_cache_lock = threading.RLock()
 _sitemap_cache_generation = 0
+SITEMAP_SHARD_SIZE = 49000
+MAX_SITEMAP_SHARD = (2_147_483_647 - 1) // SITEMAP_SHARD_SIZE
 Base = declarative_base()
 
 
@@ -231,7 +237,7 @@ def record_mod_event(payload: dict[str, Any]) -> bool:
         session.close()
 
     if changed:
-        invalidate_sitemap_cache()
+        invalidate_sitemap_cache(mod_id)
     return True
 
 
@@ -261,16 +267,16 @@ def list_sitemap_mods(limit: int = 49000) -> list[dict[str, Any]]:
         session.close()
 
 
-def iter_sitemap_mods(limit: int = 49000):
+def iter_sitemap_mods(limit: int = SITEMAP_SHARD_SIZE, *, start_id: int | None = None, end_id: int | None = None):
     """Read the sitemap index incrementally instead of materializing it in memory."""
     session = _get_session_factory()()
     try:
-        statement = (
-            select(KnownMod.id, KnownMod.date_update_file)
-            .order_by(KnownMod.id)
-            .limit(int(limit))
-            .execution_options(yield_per=1000)
-        )
+        statement = select(KnownMod.id, KnownMod.date_update_file)
+        if start_id is not None:
+            statement = statement.where(KnownMod.id >= start_id)
+        if end_id is not None:
+            statement = statement.where(KnownMod.id < end_id)
+        statement = statement.order_by(KnownMod.id).limit(int(limit)).execution_options(yield_per=1000)
         result = session.execute(statement)
         try:
             yield from result
@@ -280,7 +286,44 @@ def iter_sitemap_mods(limit: int = 49000):
         session.close()
 
 
-def invalidate_sitemap_cache() -> None:
+def list_sitemap_shards() -> list[int]:
+    """Use fixed ID ranges so catalog changes never shift unrelated shards."""
+    session = _get_session_factory()()
+    try:
+        shard = func.floor((KnownMod.id - 1) / SITEMAP_SHARD_SIZE)
+        rows = session.execute(
+            select(shard).where(KnownMod.id > 0).distinct().order_by(shard)
+        ).scalars()
+        return sorted({0, *(int(value) for value in rows)})
+    finally:
+        session.close()
+
+
+def sitemap_revision(shard: int, directory: Path | None = None) -> str:
+    directory = directory or Path("website/sitemaps")
+    try:
+        value = (directory / f".mods-{shard}.revision").read_text(encoding="ascii").strip()
+    except FileNotFoundError:
+        return "0" * 32
+    if not re.fullmatch(r"[0-9a-f]{32}", value):
+        raise ValueError("invalid sitemap cache revision")
+    return value
+
+
+def _advance_sitemap_revision(directory: Path, shard: int) -> None:
+    fd, temporary = tempfile.mkstemp(dir=str(directory), prefix=".sitemap-revision-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="ascii") as output:
+            output.write(uuid.uuid4().hex)
+        os.replace(temporary, directory / f".mods-{shard}.revision")
+    finally:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+
+
+def invalidate_sitemap_cache(mod_id: int | None = None) -> None:
     global _sitemap_cache_generation
     # Coordinate invalidation with publication of an in-progress sitemap.
     with _sitemap_cache_lock:
@@ -288,7 +331,22 @@ def invalidate_sitemap_cache() -> None:
         sitemap_dir = Path("website/sitemaps")
         if not sitemap_dir.exists():
             return
-        for path in sitemap_dir.glob("*.sitemap.xml"):
+        if mod_id is None or mod_id <= 0:
+            shards = {0}
+            for path in sitemap_dir.glob(".mods-*.revision"):
+                match = re.fullmatch(r"\.mods-(\d+)\.revision", path.name)
+                if match:
+                    shards.add(int(match.group(1)))
+            for path in sitemap_dir.glob("*.sitemap.xml"):
+                match = re.search(r"\.mods-(\d+)-[0-9a-f]{32}\.sitemap\.xml$", path.name)
+                if match:
+                    shards.add(int(match.group(1)))
+        else:
+            shards = {(mod_id - 1) // SITEMAP_SHARD_SIZE}
+        for shard in shards:
+            _advance_sitemap_revision(sitemap_dir, shard)
+        pattern = "*.sitemap.xml" if mod_id is None or mod_id <= 0 else f"*.mods-{next(iter(shards))}-*.sitemap.xml"
+        for path in sitemap_dir.glob(pattern):
             try:
                 path.unlink()
             except FileNotFoundError:
