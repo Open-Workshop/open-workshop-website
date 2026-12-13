@@ -32,6 +32,8 @@ googleapis-common-protos==1.76.0
     # via
     #   opentelemetry-exporter-otlp-proto-grpc
     #   opentelemetry-exporter-otlp-proto-http
+greenlet==3.5.6
+    # via sqlalchemy
 grpcio==1.85.4
     # via opentelemetry-exporter-otlp-proto-grpc
 idna==3.20
@@ -141,7 +143,7 @@ requests==2.34.2
     # via
     #   opentelemetry-exporter-http-transport
     #   opentelemetry-exporter-otlp-proto-http
-sqlalchemy==2.1.9
+sqlalchemy==2.0.59
     # via -r requirements.txt
 typing-extensions==4.16.0
     # via

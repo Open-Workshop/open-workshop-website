@@ -1,6 +1,7 @@
 flask[async]
 aiohttp
-SQLAlchemy
+# OpenTelemetry's SQLAlchemy instrumentation currently supports SQLAlchemy <2.1.
+SQLAlchemy>=2.0,<2.1
 babel
 mysqlclient
 waitress
