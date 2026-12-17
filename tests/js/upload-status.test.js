@@ -7,7 +7,7 @@ const vm = require('node:vm');
 function makeCore(fetch, WebSocketImpl, XMLHttpRequestImpl) {
   const window = { location: { origin: 'https://site.example' } };
   const document = {
-    getElementById: () => null,
+    getElementById: (id) => id === 'ow-config' ? { textContent: JSON.stringify({ api: { storage: { base: 'https://storage.example' } } }) } : null,
     body: { getAttribute: () => 'https://manager.example' },
   };
   class FetchBackedXHR {
@@ -15,7 +15,7 @@ function makeCore(fetch, WebSocketImpl, XMLHttpRequestImpl) {
     open(method, url) { this.method = method; this.url = url; }
     setRequestHeader(name, value) { this.headers[name] = value; }
     send(body) {
-      Promise.resolve(fetch(this.url, { method: this.method, body, headers: this.headers, credentials: 'omit' }))
+      Promise.resolve(fetch(this.url, { method: this.method, body, headers: this.headers, credentials: this.withCredentials ? 'include' : 'omit' }))
         .then(async response => {
           this.status = response.status || (response.ok ? 200 : 0);
           this.responseText = response.text ? await response.text() : '';
@@ -78,6 +78,9 @@ test('file waits for websocket admission and uses a renewed credential', async (
   assert.equal(calls[1].url, 'https://manager.example/uploads/job-123/credential');
   assert.equal(calls[2].url, 'https://storage.example/transfer/upload?token=new');
   assert.equal(calls[2].options.body, file);
+  assert.equal(calls[0].options.credentials, 'include');
+  assert.equal(calls[2].options.credentials, 'include');
+  assert.equal(core.storageCredentials('https://other.example/transfer/upload'), 'omit');
   assert.equal(events[0].position, 2);
 });
 

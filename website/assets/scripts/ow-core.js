@@ -83,6 +83,17 @@
     return (cfg.assets && cfg.assets.images && cfg.assets.images.fallback) || '';
   }
 
+  // Only the configured Storage origin receives the browser's session cookie.
+  function storageCredentials(url) {
+    try {
+      const base = getConfig()?.api?.storage?.base;
+      if (!base) return 'omit';
+      return new URL(url, window.location.origin).origin === new URL(base, window.location.origin).origin ? 'include' : 'omit';
+    } catch (_) {
+      return 'omit';
+    }
+  }
+
   function isAbsoluteUrl(url) {
     return /^https?:\/\//i.test(url);
   }
@@ -188,7 +199,7 @@
     prepareUrl.pathname = prepareUrl.pathname.slice(0, -'upload'.length) + 'prepare';
     const prepared = await fetch(prepareUrl.toString(), {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ size: file.size }), credentials: 'omit',
+      body: JSON.stringify({ size: file.size }), credentials: storageCredentials(prepareUrl.toString()),
     });
     if (!prepared.ok) throw new Error(`Не удалось встать в очередь (${prepared.status})`);
     const admission = await prepared.json();
@@ -320,6 +331,7 @@
       return new Promise((resolve, reject) => {
         const request = new XMLHttpRequest();
         request.open('POST', transfer.transfer_url, true);
+        request.withCredentials = storageCredentials(transfer.transfer_url) === 'include';
         request.setRequestHeader('Content-Type', 'application/octet-stream');
         request.upload.onprogress = (event) => {
           notify({ event: 'progress', stage: 'uploading', bytes: event.loaded, total: event.lengthComputable ? event.total : file.size });
@@ -381,6 +393,7 @@
     getApiPaths,
     getApiBase,
     getImageFallback,
+    storageCredentials,
     apiUrl,
     formatPath,
     normalizeCollectionResponse,

@@ -123,6 +123,7 @@ function createCardsRuntime({ cards = [], images = {}, resources = [], fetchOver
   };
   context.OWCore = {
     apiUrl: (resourcePath) => `https://api.test${resourcePath}`,
+    storageCredentials: (url) => new URL(url).origin === 'https://storage.test' ? 'include' : 'omit',
     getApiPaths: () => ({
       resource: {
         list: {
@@ -267,6 +268,22 @@ test('starts image download without waiting for a slow blurhash response', async
   await context.Cards.setterImgs(0, 'mods', null, [{ id: 1 }]);
   assert.equal(image.src, imageUrl);
   resolveBlurhash({ ok: true, json: async () => ({ items: [] }) });
+});
+
+test('blurhash requests include credentials only for the configured storage', async () => {
+  const image = createImage('preview-logo-card-1');
+  const imageUrl = 'https://storage.test/download/resource/mods/1/logo.webp';
+  let credentials;
+  const { context } = createCardsRuntime({
+    images: { 'preview-logo-card-1': image },
+    fetchOverride: (url, options) => {
+      if (url.endsWith('/blurhashes')) credentials = options.credentials;
+      return Promise.resolve({ ok: true, json: async () => ({ items: url.endsWith('/blurhashes') ? [] : [{ owner_id: 1, url: imageUrl }] }) });
+    },
+  });
+  await context.Cards.setterImgs(0, 'mods', null, [{ id: 1 }]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(credentials, 'include');
 });
 
 test('does not paint a late placeholder over a loaded or replaced image', async () => {

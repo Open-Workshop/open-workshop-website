@@ -116,7 +116,7 @@
                 const response = await fetch(`${origin}/blurhashes`, {
                     method: 'POST',
                     mode: 'cors',
-                    credentials: 'omit',
+                    credentials: window.OWCore.storageCredentials(origin),
                     headers: {
                         'Content-Type': 'application/json',
                     },
