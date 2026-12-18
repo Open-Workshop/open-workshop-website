@@ -1082,12 +1082,23 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
             ],
         )
 
+    async def test_tags_admin_offers_game_selection(self) -> None:
+        handler = StubHandler(authenticated=True, handler_id=1, fetch_results=[
+            (200, {"items": [{"id": 5, "name": "Game"}], "pagination": {"total": 1}}),
+        ])
+        with patch.object(main, "UserHandler", return_value=handler):
+            with main.app.test_request_context("/tags"):
+                result = await main.tags_admin()
+        self.assertEqual(result["template"], "tags-choose-game.html")
+        self.assertEqual(handler.render_calls[0][1]["games"][0]["id"], 5)
+
     async def test_tags_admin_route_renders_tag_list(self) -> None:
         tag_access = build_tag_access(_tag_access_source(add=True, edit=True, delete=True))
         handler = StubHandler(
             authenticated=True,
             handler_id=1,
             tag_access=tag_access,
+            game_access={"edit": {"tags": {"value": True}}},
             fetch_results=[
                 (
                     200,
@@ -1137,26 +1148,27 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         )
 
         with patch.object(main, "UserHandler", return_value=handler):
-            with main.app.test_request_context("/tags?name=action"):
+            with main.app.test_request_context("/tags?game_id=5&name=action"):
                 result = await main.tags_admin()
 
         self.assertEqual(result["template"], "tags.html")
-        self.assertIn(("get_tag_access",), handler.calls)
+        self.assertIn(("get_game_access", 5), handler.calls)
         self.assertNotIn(("get_profile_access", 1), handler.calls)
         self.assertEqual(
             handler.fetch_calls[0][0],
-            "/tags?name=action&include=orphaned&include=group&include=games&page_size=50",
+            "/tags?game_id=5&name=action&include=orphaned&include=group&include=games&page_size=50",
         )
-        self.assertEqual(handler.fetch_calls[1][0], "/tag-groups?page_size=50")
-        self.assertEqual(handler.fetch_calls[2][0], "/tag-groups/2/tags?name=action&page_size=50")
-        self.assertEqual(handler.fetch_calls[3][0], "/tag-groups/4/tags?name=action&page_size=50")
+        self.assertEqual(handler.fetch_calls[1][0], "/tag-groups?game_id=5&page_size=50")
+        self.assertEqual(handler.fetch_calls[2][0], "/tag-groups/2/tags?name=action&game_id=5&page_size=50")
+        self.assertEqual(handler.fetch_calls[3][0], "/tag-groups/4/tags?name=action&game_id=5&page_size=50")
         self.assertEqual(handler.fetch_calls[4][0], "/games?ids=5&page_size=50")
         render_kwargs = handler.render_calls[0][1]
-        self.assertIs(render_kwargs["tag_access"], tag_access)
+        self.assertTrue(render_kwargs["tag_access"]["edit"]["value"])
+        self.assertEqual(render_kwargs["game_id"], 5)
         self.assertEqual(render_kwargs["tags_total"], 2)
         self.assertEqual(render_kwargs["tag_groups_total"], 2)
         self.assertEqual([group["name"] for group in render_kwargs["tag_groups"]], ["Genre", "Meta"])
-        self.assertEqual([section["title"] for section in render_kwargs["tag_tree_sections"]], ["Orphaned", "Meta"])
+        self.assertEqual([section["title"] for section in render_kwargs["tag_tree_sections"]], ["Без назначений", "Meta"])
         self.assertEqual(render_kwargs["tag_tree_sections"][0]["count"], 1)
         self.assertTrue(render_kwargs["tag_tree_sections"][0]["problem"])
         self.assertEqual(render_kwargs["tag_tree_sections"][1]["tags"][0]["games"][0]["label"], "Minecraft")
@@ -1178,6 +1190,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
             authenticated=True,
             handler_id=1,
             tag_access=tag_access,
+            game_access={"edit": {"tags": {"value": True}}},
             fetch_results=[
                 (
                     200,
@@ -1208,39 +1221,39 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         )
 
         with patch.object(main, "UserHandler", return_value=handler):
-            with main.app.test_request_context("/tags?orphaned=true&name=lonely"):
+            with main.app.test_request_context("/tags?game_id=5&orphaned=true&name=lonely"):
                 result = await main.tags_admin()
 
         self.assertEqual(result["template"], "tags.html")
         self.assertEqual(
             handler.fetch_calls[0][0],
-            "/tags?name=lonely&include=orphaned&include=group&include=games&page_size=50",
+            "/tags?game_id=5&name=lonely&include=orphaned&include=group&include=games&page_size=50",
         )
-        self.assertEqual(handler.fetch_calls[1][0], "/tag-groups?page_size=50")
-        self.assertEqual(handler.fetch_calls[2][0], "/tag-groups/3/tags?name=lonely&page_size=50")
+        self.assertEqual(handler.fetch_calls[1][0], "/tag-groups?game_id=5&page_size=50")
+        self.assertEqual(handler.fetch_calls[2][0], "/tag-groups/3/tags?name=lonely&game_id=5&page_size=50")
         self.assertEqual(len(handler.fetch_calls), 3)
         render_kwargs = handler.render_calls[0][1]
         self.assertEqual(render_kwargs["tag_groups_total"], 1)
-        self.assertEqual([section["title"] for section in render_kwargs["tag_tree_sections"]], ["Orphaned"])
+        self.assertEqual([section["title"] for section in render_kwargs["tag_tree_sections"]], ["Без назначений"])
         self.assertTrue(render_kwargs["tags"][0]["is_orphaned"])
-        self.assertEqual(render_kwargs["tags"][0]["scope_label"], "Бесхозный тег")
+        self.assertEqual(render_kwargs["tags"][0]["scope_label"], "Нет назначений")
 
     async def test_tags_admin_route_denies_user_without_tag_crud_rights(self) -> None:
         handler = StubHandler(
             authenticated=True,
             handler_id=1,
-            tag_access=build_tag_access(_tag_access_source()),
+            game_access={"edit": {"tags": {"value": False}}},
         )
 
         with patch.object(main, "UserHandler", return_value=handler):
-            with main.app.test_request_context("/tags"):
+            with main.app.test_request_context("/tags?game_id=5"):
                 result = await main.tags_admin()
 
         self.assertEqual(result[1], 403)
         self.assertEqual(handler.render_calls[0][0], "error.html")
         self.assertIn("правами управления тегами", handler.render_calls[0][1]["error"])
         self.assertEqual(handler.fetch_calls, [])
-        self.assertEqual(handler.calls, [("get_tag_access",)])
+        self.assertEqual(handler.calls, [("get_game_access", 5)])
 
     def test_mod_add_template_exposes_adult_toggle(self) -> None:
         mod_add = (ROOT / "website/mod-add.html").read_text(encoding="utf-8")
@@ -1594,7 +1607,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Дерево тегов", template)
         self.assertIn('action="/tags"', template)
         self.assertNotIn('name="orphaned"', template)
-        self.assertIn("orphaned-статус", template)
+        self.assertIn("использование тегов выбранной игры", template)
         self.assertIn("tag.visible_games", template)
         self.assertIn("outline-container", template)
         self.assertNotIn("tags-admin__hero", template)

@@ -470,8 +470,8 @@ def _build_tag_tree_sections(tags: list[dict], tag_groups: list[dict], *, query_
         {
             "id": "orphaned",
             "kind": "orphaned",
-            "title": "Orphaned",
-            "description": "Теги, которые API пометил как бесхозные",
+            "title": "Без назначений",
+            "description": "Теги игры, не назначенные модам, модпакам или списку доступных тегов",
             "tags": sorted_tags(orphaned_tags),
             "problem": bool(orphaned_tags),
         },
@@ -828,7 +828,7 @@ def _normalize_tag_items(
             if len(games) > 3:
                 scope_label = f"{scope_label} +{len(games) - 3}"
         elif is_orphaned:
-            scope_label = "Бесхозный тег"
+            scope_label = "Нет назначений"
         else:
             scope_label = "Без группы"
 
@@ -2496,8 +2496,15 @@ async def tags_admin():
             page = handler.render("error.html", error="Войдите или создайте аккаунт", error_title="Не авторизован")
             return handler.finish(page), 403
 
-        tag_access = await handler.get_tag_access()
-        if not tag_access.get("any"):
+        game_id = _optional_int(request.args.get("game_id"))
+        if game_id is None or game_id < 1:
+            games = await _load_paged_results(handler, app_config.api_path("game", "list"), page_size=50)
+            return handler.finish(handler.render("tags-choose-game.html", games=games))
+
+        game_access = await handler.get_game_access(game_id)
+        tag_right = game_access.get("edit", {}).get("tags", {})
+        tag_access = {"add": tag_right, "edit": tag_right, "delete": tag_right, "any": tag_right.get("value", False)}
+        if not tag_access["any"]:
             page = handler.render(
                 "error.html",
                 error="Страница доступна только пользователям с правами управления тегами",
@@ -2507,7 +2514,7 @@ async def tags_admin():
 
         query_name = str(request.args.get("name", "")).strip()
         tag_list_path = app_config.api_path("tag", "list")
-        query_params = {}
+        query_params = {"game_id": game_id}
         if query_name:
             query_params["name"] = query_name
         query_params["include"] = ["orphaned", "group", "games"]
@@ -2520,13 +2527,13 @@ async def tags_admin():
             ),
             _load_paged_results(
                 handler,
-                app_config.api_path("tag_group", "list"),
+                _build_query_url(app_config.api_path("tag_group", "list"), {"game_id": game_id}),
                 page_size=50,
             ),
         )
         tag_groups = _normalize_tag_groups(raw_groups)
         tag_group_names = {group["id"]: group["name"] for group in tag_groups}
-        raw_group_tags_by_id = await _load_tag_group_tags_map(handler, tag_groups, query_name=query_name)
+        raw_group_tags_by_id = await _load_tag_group_tags_map(handler, tag_groups, game_id=game_id, query_name=query_name)
         all_raw_tags = [
             item
             for raw_group_tags in raw_group_tags_by_id.values()
@@ -2578,6 +2585,7 @@ async def tags_admin():
             query_name=query_name,
             tags_search_active=bool(query_name),
             tag_access=tag_access,
+            game_id=game_id,
         )
         return handler.finish(page_html)
 

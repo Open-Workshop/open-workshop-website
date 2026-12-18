@@ -13,6 +13,7 @@
 <main
   class="tags-admin"
   data-tags-admin-root
+  data-game-id="{{ game_id }}"
   data-tags-total="{{ tags_total }}"
   data-tags-search-active="{{ 'true' if tags_search_active else 'false' }}"
   data-tags-can-add="{{ 'true' if can_add_tag else 'false' }}"
@@ -22,13 +23,13 @@
   <section class="tags-admin__header">
     <div>
       <h1>Управление тегами</h1>
-      <p>Создание, переименование и удаление тегов каталога с группами, играми и orphaned-статусом.</p>
+      <p>Создание, переименование и удаление тегов выбранной игры. <a href="/tags">Выбрать другую игру</a></p>
     </div>
 
     <div class="tags-admin__header-actions">
       {% if query_name %}
       <span class="tag-link" translate="no">{{ query_name }}</span>
-      <a class="button-style button-style-small dark" href="/tags">Сбросить</a>
+      <a class="button-style button-style-small dark" href="/tags?game_id={{ game_id }}">Сбросить</a>
       {% endif %}
       <button type="button" class="button-style button-style-small tags-admin__save-button" data-action="tags-save-all" disabled>
         Сохранить изменения
@@ -53,7 +54,7 @@
         <span class="tag-link-green">{{ tags_with_games_total|default(0, true) }} с играми</span>
         <span class="tag-link">{{ tag_groups_total|default(0, true) }} групп</span>
         {% if tags_orphaned_total|default(0, true) > 0 %}
-        <span class="tag-link-orange">{{ tags_orphaned_total }} orphaned</span>
+        <span class="tag-link-orange">{{ tags_orphaned_total }} без назначений</span>
         {% endif %}
       </h3>
       <p>Связи из include API</p>
@@ -161,6 +162,7 @@
       <section class="outline-container tags-admin__panel">
         <h2>Поиск</h2>
         <form class="tags-admin__form" method="get" action="/tags" autocomplete="off">
+          <input type="hidden" name="game_id" value="{{ game_id }}">
           <label class="tags-admin__field">
             <span>Название</span>
             <input
@@ -178,7 +180,7 @@
 
       <section class="outline-container tags-admin__panel">
         <h2>Связи</h2>
-        <p class="tags-admin__muted">Карточки показывают группу, привязанные игры и orphaned-статус без отдельного режима просмотра.</p>
+        <p class="tags-admin__muted">Карточки показывают группу и использование тегов выбранной игры.</p>
       </section>
 
       <section class="outline-container tags-admin__panel tags-admin__pending-panel" data-tags-pending-panel>
@@ -252,7 +254,7 @@
                       {% endif %}
                     {% endif %}
                     {% if tag.is_orphaned %}
-                    <span class="tag-link-orange">orphaned</span>
+                    <span class="tag-link-orange">без назначений</span>
                     {% endif %}
                   </div>
 
