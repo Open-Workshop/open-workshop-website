@@ -160,13 +160,13 @@ test('ungrouped-only tags editor uses the generic tags endpoint with the game fi
 
   const searchResult = await config.fetchSearchResults('Wip', editor);
   assert.equal(requests.length, 1);
-  assert.equal(requests[0], 'https://api.test/tags?page_size=30&name=Wip&game_id=4');
+  assert.equal(requests[0], 'https://api.test/tags?page_size=30&name=Wip&game_id=4&ungrouped=true');
   assert.deepEqual(searchResult.results.map((item) => item.id), [29]);
 
   const selectedItems = await config.fetchItemsByIds([29], editor);
   assert.deepEqual(selectedItems.map((item) => item.id), [29]);
   assert.equal(requests.length, 2);
-  assert.equal(requests[1], 'https://api.test/tags?ids=29&game_id=4');
+  assert.equal(requests[1], 'https://api.test/tags?ids=29&game_id=4&ungrouped=true');
 });
 
 test('group-scoped tags editor forwards the game filter to the tag-group endpoint', async () => {

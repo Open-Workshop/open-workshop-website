@@ -328,53 +328,6 @@ def _optional_int(value) -> int | None:
         return None
 
 
-def _tag_game_ids_from_item(item: dict) -> set[int]:
-    game_ids: set[int] = set()
-    game_id = _optional_int(item.get("game_id"))
-    if game_id is not None:
-        game_ids.add(game_id)
-
-    games_payload = item.get("games")
-    if isinstance(games_payload, list):
-        for game_item in games_payload:
-            raw_game_id = game_item.get("id") if isinstance(game_item, dict) else game_item
-            game_item_id = _optional_int(raw_game_id)
-            if game_item_id is not None:
-                game_ids.add(game_item_id)
-
-    return game_ids
-
-
-async def _load_game_name_map(handler: UserHandler, game_ids) -> dict[int, str]:
-    normalized_ids = sorted({
-        game_id
-        for game_id in (_optional_int(value) for value in game_ids)
-        if game_id is not None
-    })
-    if not normalized_ids:
-        return {}
-
-    game_list_path = app_config.api_path("game", "list")
-    game_name_map: dict[int, str] = {}
-    for index in range(0, len(normalized_ids), 50):
-        batch_ids = normalized_ids[index:index + 50]
-        raw_games = await _load_paged_results(
-            handler,
-            _build_query_url(game_list_path, {"ids": batch_ids}),
-            page_size=50,
-        )
-        for game in raw_games:
-            if not isinstance(game, dict):
-                continue
-
-            game_id = _optional_int(game.get("id"))
-            game_name = str(game.get("name") or "").strip()
-            if game_id is not None and game_name:
-                game_name_map[game_id] = game_name
-
-    return game_name_map
-
-
 def _normalize_tag_groups(raw_groups) -> list[dict[str, object]]:
     if not isinstance(raw_groups, list):
         return []
@@ -442,12 +395,12 @@ def _build_tag_tree_sections(tags: list[dict], tag_groups: list[dict], *, query_
         for group in tag_groups
     }
     unknown_group_ids: list[int] = []
-    orphaned_tags: list[dict] = []
+    unused_tags: list[dict] = []
     ungrouped_tags: list[dict] = []
 
     for tag in tags:
-        if tag.get("is_orphaned"):
-            orphaned_tags.append(tag)
+        if tag.get("is_unused"):
+            unused_tags.append(tag)
             continue
 
         group_id = tag.get("group_id")
@@ -468,12 +421,12 @@ def _build_tag_tree_sections(tags: list[dict], tag_groups: list[dict], *, query_
 
     sections: list[dict[str, object]] = [
         {
-            "id": "orphaned",
-            "kind": "orphaned",
+            "id": "unused",
+            "kind": "unused",
             "title": "Без назначений",
-            "description": "Теги игры, не назначенные модам, модпакам или списку доступных тегов",
-            "tags": sorted_tags(orphaned_tags),
-            "problem": bool(orphaned_tags),
+            "description": "Теги игры, не назначенные модам или модпакам",
+            "tags": sorted_tags(unused_tags),
+            "problem": bool(unused_tags),
         },
         {
             "id": "ungrouped",
@@ -504,7 +457,7 @@ def _build_tag_tree_sections(tags: list[dict], tag_groups: list[dict], *, query_
 
         section["count"] = len(section_tags)
         section["empty"] = not section_tags
-        section["expanded_by_default"] = query_active or bool(section_tags) or section["kind"] in {"orphaned", "ungrouped"}
+        section["expanded_by_default"] = query_active or bool(section_tags) or section["kind"] in {"unused", "ungrouped"}
         normalized_sections.append(section)
 
     return normalized_sections
@@ -600,7 +553,6 @@ def _build_scoped_tag_editor_data(
         _normalize_tag_items(
             selected_tags,
             tag_group_names=tag_group_names,
-            game_name_map={},
         ),
     )
     has_grouped_context = bool(tag_groups) or any(tag.get("group_id") is not None for tag in normalized_tags)
@@ -623,7 +575,6 @@ def _build_tag_display_sections(raw_tags) -> list[dict[str, object]]:
         _normalize_tag_items(
             raw_tags,
             tag_group_names=tag_group_names,
-            game_name_map={},
         ),
     )
     if not normalized_tags:
@@ -705,40 +656,10 @@ async def _load_entity_tag_editor_data(
     return _build_scoped_tag_editor_data(selected_tags, tag_groups, game_id=game_id)
 
 
-async def _load_tag_group_tags_map(
-    handler: UserHandler,
-    tag_groups: list[dict],
-    *,
-    game_id: int | None = None,
-    query_name: str = "",
-) -> dict[int, list]:
-    if not tag_groups:
-        return {}
-
-    query_params = {}
-    if query_name:
-        query_params["name"] = query_name
-    if game_id is not None:
-        query_params["game_id"] = game_id
-
-    async def load_group_tags(group: dict) -> tuple[int, list]:
-        group_id = int(group["id"])
-        group_tags_path = app_config.api_path("tag_group", "tags").format(group_id=group_id)
-        return group_id, await _load_paged_results(
-            handler,
-            _build_query_url(group_tags_path, query_params),
-            page_size=50,
-        )
-
-    results = await asyncio.gather(*(load_group_tags(group) for group in tag_groups))
-    return {group_id: tags for group_id, tags in results}
-
-
 def _normalize_tag_items(
     raw_tags,
     *,
     tag_group_names: dict[int, str],
-    game_name_map: dict[int, str],
     default_group: dict | None = None,
 ) -> list[dict]:
     default_group_id = _optional_int(default_group.get("id")) if isinstance(default_group, dict) else None
@@ -755,11 +676,6 @@ def _normalize_tag_items(
 
         game_id = _optional_int(item.get("game_id"))
 
-        game_name = ""
-        game_payload = item.get("game")
-        if isinstance(game_payload, dict):
-            game_name = str(game_payload.get("name") or "")
-
         group_id = None
         group_name = ""
         group_payload = item.get("group")
@@ -773,61 +689,17 @@ def _normalize_tag_items(
             group_id = default_group_id
         group_name = str(item.get("group_name") or group_name or tag_group_names.get(group_id) or default_group_name or "")
 
-        game_name = str(item.get("game_name") or game_name or "")
-        games = []
-        seen_game_ids = set()
-        games_payload = item.get("games")
-        if isinstance(games_payload, list):
-            for game_item in games_payload:
-                game_item_id = None
-                game_item_name = ""
-
-                if isinstance(game_item, dict):
-                    raw_game_item_id = game_item.get("id")
-                    game_item_name = str(game_item.get("name") or "")
-                else:
-                    raw_game_item_id = game_item
-
-                game_item_id = _optional_int(raw_game_item_id)
-
-                if game_item_id is None and not game_item_name:
-                    continue
-                if game_item_id is not None:
-                    if game_item_id in seen_game_ids:
-                        continue
-                    seen_game_ids.add(game_item_id)
-                    game_item_name = game_item_name or game_name_map.get(game_item_id, "")
-
-                games.append({
-                    "id": game_item_id,
-                    "name": game_item_name,
-                    "label": game_item_name or f"ID {game_item_id}",
-                })
-
-        if game_id is not None and game_id not in seen_game_ids:
-            game_name = game_name or game_name_map.get(game_id, "")
-            games.append({
-                "id": game_id,
-                "name": game_name,
-                "label": game_name or f"ID {game_id}",
-            })
-            seen_game_ids.add(game_id)
-
-        orphaned_value = item.get("orphaned")
-        if isinstance(orphaned_value, str):
-            is_orphaned = orphaned_value.strip().lower() in {"1", "true", "yes", "on"}
+        unused_value = item.get("unused")
+        if isinstance(unused_value, str):
+            is_unused = unused_value.strip().lower() in {"1", "true", "yes", "on"}
         else:
-            is_orphaned = bool(orphaned_value)
+            is_unused = bool(unused_value)
 
         if group_name:
             scope_label = group_name
         elif group_id is not None:
             scope_label = f"Группа #{group_id}"
-        elif games:
-            scope_label = ", ".join(game["label"] for game in games[:3])
-            if len(games) > 3:
-                scope_label = f"{scope_label} +{len(games) - 3}"
-        elif is_orphaned:
+        elif is_unused:
             scope_label = "Нет назначений"
         else:
             scope_label = "Без группы"
@@ -837,16 +709,10 @@ def _normalize_tag_items(
             "id": tag_id,
             "name": str(item.get("name") or ""),
             "game_id": game_id,
-            "game_name": game_name,
             "group_id": group_id,
             "group_name": group_name,
             "scope_label": scope_label,
-            "games": games,
-            "visible_games": games[:8],
-            "games_count": len(games),
-            "games_extra_count": max(0, len(games) - 8),
-            "is_global": not games and group_id is None,
-            "is_orphaned": is_orphaned,
+            "is_unused": is_unused,
         })
 
     return tags
@@ -1967,12 +1833,11 @@ async def game_edit(game_id):
             return handler.finish(page), 403
 
         game_info_path = app_config.api_path("game", "info").format(game_id=game_id)
-        game_tag_list_path = app_config.api_path("game", "tags").format(game_id=game_id)
         genre_list_path = app_config.api_path("genre", "list")
         game_genres_path = app_config.api_path("game", "genres").format(game_id=game_id)
         resources_list_path = app_config.api_path("resource", "list")
 
-        game_info_result, raw_game_tags, all_genres_result, game_genres_result, game_resources_result = await asyncio.gather(
+        game_info_result, all_genres_result, game_genres_result, game_resources_result = await asyncio.gather(
             handler.fetch(
                 _build_query_url(
                     game_info_path,
@@ -1981,7 +1846,6 @@ async def game_edit(game_id):
                     },
                 )
             ),
-            _load_paged_results(handler, game_tag_list_path, page_size=50),
             handler.fetch(_build_query_url(genre_list_path, {"page_size": 200})),
             handler.fetch(game_genres_path),
             handler.fetch(
@@ -2000,17 +1864,6 @@ async def game_edit(game_id):
         game_info_code, game_info = game_info_result
         if game_info_code != 200 or not isinstance(game_info, dict):
             return _render_api_error(handler, game_info, game_info_code)
-
-        tag_groups = _extract_tag_groups_from_items(raw_game_tags)
-        tag_group_names = {group["id"]: group["name"] for group in tag_groups}
-        game_tags = _merge_tags_by_id(
-            _normalize_tag_items(
-                raw_game_tags,
-                tag_group_names=tag_group_names,
-                game_name_map={},
-            )
-        )
-        game_tag_sections = _build_game_tag_editor_sections(game_tags, tag_groups, game_id=game_id)
 
         _, all_genres = all_genres_result
         _, game_genres = game_genres_result
@@ -2070,8 +1923,6 @@ async def game_edit(game_id):
             edit_description=game_info["short_description"],
             game=game_info,
             resources=game_resources,
-            game_tags=game_tags,
-            game_tag_sections=game_tag_sections,
             available_genres=all_genres_items,
             selected_genres=selected_genres,
             selected_genre_ids=selected_genre_ids,
@@ -2480,14 +2331,11 @@ async def user_settings(user_id):
 
         info_profile['delete_user'] = not info_profile['general']['username']
 
-        tag_access = await handler.get_tag_access()
-
         return handler.finish(handler.render(
             "user-settings.html",
             user_data=info_profile,
             user_access=editable,
             profile_access=editable,
-            tag_access=tag_access,
         ))
 
 async def tags_admin():
@@ -2517,7 +2365,7 @@ async def tags_admin():
         query_params = {"game_id": game_id}
         if query_name:
             query_params["name"] = query_name
-        query_params["include"] = ["orphaned", "group", "games"]
+        query_params["include"] = ["unused", "group"]
 
         raw_tags, raw_groups = await asyncio.gather(
             _load_paged_results(
@@ -2533,42 +2381,10 @@ async def tags_admin():
         )
         tag_groups = _normalize_tag_groups(raw_groups)
         tag_group_names = {group["id"]: group["name"] for group in tag_groups}
-        raw_group_tags_by_id = await _load_tag_group_tags_map(handler, tag_groups, game_id=game_id, query_name=query_name)
-        all_raw_tags = [
-            item
-            for raw_group_tags in raw_group_tags_by_id.values()
-            for item in raw_group_tags
-        ]
-        all_raw_tags.extend(raw_tags)
-        game_name_map = await _load_game_name_map(
-            handler,
-            {
-                game_id
-                for item in all_raw_tags
-                if isinstance(item, dict)
-                for game_id in _tag_game_ids_from_item(item)
-            },
-        )
-
-        ungrouped_tags = _normalize_tag_items(
-            raw_tags,
-            tag_group_names=tag_group_names,
-            game_name_map=game_name_map,
-        )
-        grouped_tags = []
-        for group in tag_groups:
-            grouped_tags.extend(_normalize_tag_items(
-                raw_group_tags_by_id.get(int(group["id"]), []),
-                tag_group_names=tag_group_names,
-                game_name_map=game_name_map,
-                default_group=group,
-            ))
-
-        tags = _merge_tags_by_id(ungrouped_tags, grouped_tags)
+        tags = _normalize_tag_items(raw_tags, tag_group_names=tag_group_names)
 
         tags_with_group_total = sum(1 for tag in tags if tag["group_id"] is not None or tag["group_name"])
-        tags_with_games_total = sum(1 for tag in tags if tag["games_count"] > 0)
-        tags_orphaned_total = sum(1 for tag in tags if tag["is_orphaned"])
+        tags_unused_total = sum(1 for tag in tags if tag["is_unused"])
         tag_groups_total = len(tag_groups)
         tag_tree_sections = _build_tag_tree_sections(tags, tag_groups, query_name=query_name)
 
@@ -2580,8 +2396,7 @@ async def tags_admin():
             tag_groups=tag_groups,
             tag_groups_total=tag_groups_total,
             tags_with_group_total=tags_with_group_total,
-            tags_with_games_total=tags_with_games_total,
-            tags_orphaned_total=tags_orphaned_total,
+            tags_unused_total=tags_unused_total,
             query_name=query_name,
             tags_search_active=bool(query_name),
             tag_access=tag_access,

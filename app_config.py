@@ -157,8 +157,6 @@ PUBLIC_CONFIG: dict = {
                 "edit": {"method": "PATCH", "path": "/games/{game_id}"},
                 "delete": {"method": "DELETE", "path": "/games/{game_id}"},
                 "tags": {"method": "GET", "path": "/games/{game_id}/tags"},
-                "tags_add": {"method": "POST", "path": "/games/{game_id}/tags/{tag_id}"},
-                "tags_delete": {"method": "DELETE", "path": "/games/{game_id}/tags/{tag_id}"},
                 "genres": {"method": "GET", "path": "/games/{game_id}/genres"},
                 "genres_batch": {"method": "GET", "path": "/games/genres"},
                 "genres_add": {"method": "POST", "path": "/games/{game_id}/genres/{genre_id}"},

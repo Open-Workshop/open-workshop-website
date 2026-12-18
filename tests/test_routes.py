@@ -10,7 +10,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import main
-from access_policy import build_profile_access, build_tag_access
+from access_policy import build_profile_access
 
 
 def _profile_access_source(reason_code: str, *, rights_value: bool = False) -> dict:
@@ -60,29 +60,6 @@ def _profile_access_source(reason_code: str, *, rights_value: bool = False) -> d
     }
 
 
-def _tag_access_source(*, add: bool = False, edit: bool = False, delete: bool = False) -> dict:
-    return {
-        "authenticated": True,
-        "owner_id": 7,
-        "login_method": "google",
-        "add": {
-            "value": add,
-            "reason": "Можно создать тег" if add else "Создание тегов недоступно",
-            "reason_code": "admin" if add else "forbidden",
-        },
-        "edit": {
-            "value": edit,
-            "reason": "Можно редактировать тег" if edit else "Редактирование тегов недоступно",
-            "reason_code": "admin" if edit else "forbidden",
-        },
-        "delete": {
-            "value": delete,
-            "reason": "Можно удалить тег" if delete else "Удаление тегов недоступно",
-            "reason_code": "admin" if delete else "forbidden",
-        },
-    }
-
-
 def _profile_payload(user_id: int, username: str = "Alice") -> dict:
     return {
         "general": {
@@ -117,7 +94,6 @@ class StubHandler:
         game_add_access: dict | None = None,
         game_access: dict | None = None,
         profile_access: dict | None = None,
-        tag_access: dict | None = None,
         fetch_results: list[tuple[int, object]] | None = None,
     ) -> None:
         self.authenticated = authenticated
@@ -132,7 +108,6 @@ class StubHandler:
         self.game_add_access = game_add_access
         self.game_access = game_access
         self.profile_access = profile_access
-        self.tag_access = tag_access
         self.fetch_results = list(fetch_results or [])
         self.fetch_calls: list[tuple[str, str]] = []
         self.render_calls: list[tuple[str, dict]] = []
@@ -172,10 +147,6 @@ class StubHandler:
     async def get_profile_access(self, profile_id: int) -> dict:
         self.calls.append(("get_profile_access", profile_id))
         return self.profile_access or {}
-
-    async def get_tag_access(self) -> dict:
-        self.calls.append(("get_tag_access",))
-        return self.tag_access or {}
 
     async def fetch(self, url: str, method: str = "GET", data=None, headers=None):
         self.fetch_calls.append((url, method))
@@ -1092,151 +1063,34 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["template"], "tags-choose-game.html")
         self.assertEqual(handler.render_calls[0][1]["games"][0]["id"], 5)
 
-    async def test_tags_admin_route_renders_tag_list(self) -> None:
-        tag_access = build_tag_access(_tag_access_source(add=True, edit=True, delete=True))
+    async def test_tags_admin_route_renders_all_tags_for_selected_game(self) -> None:
         handler = StubHandler(
-            authenticated=True,
-            handler_id=1,
-            tag_access=tag_access,
+            authenticated=True, handler_id=1,
             game_access={"edit": {"tags": {"value": True}}},
             fetch_results=[
-                (
-                    200,
-                    {
-                        "items": [
-                            {"id": 1, "name": "Action", "orphaned": True},
-                        ],
-                        "pagination": {"total": 2},
-                    },
-                ),
-                (
-                    200,
-                    {
-                        "items": [
-                            {"id": 4, "name": "Meta"},
-                            {"id": 2, "name": "Genre"},
-                        ],
-                        "pagination": {"total": 2},
-                    },
-                ),
-                (
-                    200,
-                    {
-                        "items": [],
-                        "pagination": {"total": 0},
-                    },
-                ),
-                (
-                    200,
-                    {
-                        "items": [
-                            {"id": 2, "name": "Action Challenge", "group": {"id": 4, "name": "Meta"}, "games": [5]},
-                        ],
-                        "pagination": {"total": 1},
-                    },
-                ),
-                (
-                    200,
-                    {
-                        "items": [
-                            {"id": 5, "name": "Minecraft"},
-                        ],
-                        "pagination": {"total": 1},
-                    },
-                ),
+                (200, {"items": [
+                    {"id": 1, "name": "Action", "game_id": 5, "unused": True},
+                    {"id": 2, "name": "Challenge", "game_id": 5, "unused": False,
+                     "group": {"id": 4, "name": "Meta", "game_id": 5}},
+                ], "pagination": {"total": 2}}),
+                (200, {"items": [{"id": 4, "name": "Meta", "game_id": 5}],
+                       "pagination": {"total": 1}}),
             ],
         )
-
         with patch.object(main, "UserHandler", return_value=handler):
             with main.app.test_request_context("/tags?game_id=5&name=action"):
                 result = await main.tags_admin()
-
         self.assertEqual(result["template"], "tags.html")
         self.assertIn(("get_game_access", 5), handler.calls)
-        self.assertNotIn(("get_profile_access", 1), handler.calls)
-        self.assertEqual(
-            handler.fetch_calls[0][0],
-            "/tags?game_id=5&name=action&include=orphaned&include=group&include=games&page_size=50",
-        )
+        self.assertEqual(handler.fetch_calls[0][0],
+            "/tags?game_id=5&name=action&include=unused&include=group&page_size=50")
         self.assertEqual(handler.fetch_calls[1][0], "/tag-groups?game_id=5&page_size=50")
-        self.assertEqual(handler.fetch_calls[2][0], "/tag-groups/2/tags?name=action&game_id=5&page_size=50")
-        self.assertEqual(handler.fetch_calls[3][0], "/tag-groups/4/tags?name=action&game_id=5&page_size=50")
-        self.assertEqual(handler.fetch_calls[4][0], "/games?ids=5&page_size=50")
-        render_kwargs = handler.render_calls[0][1]
-        self.assertTrue(render_kwargs["tag_access"]["edit"]["value"])
-        self.assertEqual(render_kwargs["game_id"], 5)
-        self.assertEqual(render_kwargs["tags_total"], 2)
-        self.assertEqual(render_kwargs["tag_groups_total"], 2)
-        self.assertEqual([group["name"] for group in render_kwargs["tag_groups"]], ["Genre", "Meta"])
-        self.assertEqual([section["title"] for section in render_kwargs["tag_tree_sections"]], ["Без назначений", "Meta"])
-        self.assertEqual(render_kwargs["tag_tree_sections"][0]["count"], 1)
-        self.assertTrue(render_kwargs["tag_tree_sections"][0]["problem"])
-        self.assertEqual(render_kwargs["tag_tree_sections"][1]["tags"][0]["games"][0]["label"], "Minecraft")
-        self.assertEqual(render_kwargs["tags_with_group_total"], 1)
-        self.assertEqual(render_kwargs["tags_with_games_total"], 1)
-        self.assertEqual(render_kwargs["tags_orphaned_total"], 1)
-        self.assertEqual(render_kwargs["query_name"], "action")
-        self.assertTrue(render_kwargs["tags_search_active"])
-        self.assertTrue(render_kwargs["tags"][0]["is_global"])
-        self.assertTrue(render_kwargs["tags"][0]["is_orphaned"])
-        self.assertFalse(render_kwargs["tags"][1]["is_global"])
-        self.assertEqual(render_kwargs["tags"][1]["group_name"], "Meta")
-        self.assertEqual(render_kwargs["tags"][1]["games"][0]["id"], 5)
-        self.assertEqual(render_kwargs["tags"][1]["games"][0]["label"], "Minecraft")
-
-    async def test_tags_admin_route_ignores_legacy_orphaned_query_flag(self) -> None:
-        tag_access = build_tag_access(_tag_access_source(add=True, edit=True, delete=True))
-        handler = StubHandler(
-            authenticated=True,
-            handler_id=1,
-            tag_access=tag_access,
-            game_access={"edit": {"tags": {"value": True}}},
-            fetch_results=[
-                (
-                    200,
-                    {
-                        "items": [
-                            {"id": 7, "name": "Lonely", "orphaned": True, "games": []},
-                        ],
-                        "pagination": {"total": 2},
-                    },
-                ),
-                (
-                    200,
-                    {
-                        "items": [
-                            {"id": 3, "name": "Meta"},
-                        ],
-                        "pagination": {"total": 1},
-                    },
-                ),
-                (
-                    200,
-                    {
-                        "items": [],
-                        "pagination": {"total": 0},
-                    },
-                ),
-            ],
-        )
-
-        with patch.object(main, "UserHandler", return_value=handler):
-            with main.app.test_request_context("/tags?game_id=5&orphaned=true&name=lonely"):
-                result = await main.tags_admin()
-
-        self.assertEqual(result["template"], "tags.html")
-        self.assertEqual(
-            handler.fetch_calls[0][0],
-            "/tags?game_id=5&name=lonely&include=orphaned&include=group&include=games&page_size=50",
-        )
-        self.assertEqual(handler.fetch_calls[1][0], "/tag-groups?game_id=5&page_size=50")
-        self.assertEqual(handler.fetch_calls[2][0], "/tag-groups/3/tags?name=lonely&game_id=5&page_size=50")
-        self.assertEqual(len(handler.fetch_calls), 3)
-        render_kwargs = handler.render_calls[0][1]
-        self.assertEqual(render_kwargs["tag_groups_total"], 1)
-        self.assertEqual([section["title"] for section in render_kwargs["tag_tree_sections"]], ["Без назначений"])
-        self.assertTrue(render_kwargs["tags"][0]["is_orphaned"])
-        self.assertEqual(render_kwargs["tags"][0]["scope_label"], "Нет назначений")
+        self.assertEqual(len(handler.fetch_calls), 2)
+        rendered = handler.render_calls[0][1]
+        self.assertEqual(rendered["tags_total"], 2)
+        self.assertEqual(rendered["tags_unused_total"], 1)
+        self.assertEqual([x["title"] for x in rendered["tag_tree_sections"]], ["Без назначений", "Meta"])
+        self.assertEqual(rendered["game_id"], 5)
 
     async def test_tags_admin_route_denies_user_without_tag_crud_rights(self) -> None:
         handler = StubHandler(
@@ -1608,7 +1462,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('action="/tags"', template)
         self.assertNotIn('name="orphaned"', template)
         self.assertIn("использование тегов выбранной игры", template)
-        self.assertIn("tag.visible_games", template)
+        self.assertNotIn("tag.visible_games", template)
         self.assertIn("outline-container", template)
         self.assertNotIn("tags-admin__hero", template)
         self.assertIn(".tags-admin__header", styles)
@@ -1961,82 +1815,24 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
             script,
         )
 
-    async def test_game_edit_renders_grouped_tag_sections(self) -> None:
+    async def test_game_edit_no_longer_edits_game_tag_allowances(self) -> None:
         handler = StubHandler(
-            authenticated=True,
-            handler_id=1,
-            game_access={
-                "edit": {
-                    "title": {
-                        "value": True,
-                        "reason": "Можно редактировать игру",
-                        "reason_code": "allowed",
-                    }
-                }
-            },
+            authenticated=True, handler_id=1,
+            game_access={"edit": {"title": {"value": True}}},
             fetch_results=[
-                (
-                    200,
-                    {
-                        "id": 5,
-                        "name": "Test Game",
-                        "short_description": "Short description",
-                        "description": "Long description",
-                        "source": "steam",
-                        "source_id": 42,
-                    },
-                ),
-                (
-                    200,
-                    {
-                        "items": [
-                            {"id": 11, "name": "Action", "group": {"id": 2, "name": "Genre"}},
-                            {"id": 12, "name": "Challenge", "group": {"id": 4, "name": "Meta"}},
-                            {"id": 13, "name": "Loose Tag"},
-                        ],
-                        "pagination": {"total": 3},
-                    },
-                ),
-                (
-                    200,
-                    {
-                        "items": [],
-                        "pagination": {"total": 0},
-                    },
-                ),
-                (
-                    200,
-                    {
-                        "items": [],
-                        "pagination": {"total": 0},
-                    },
-                ),
-                (
-                    200,
-                    {
-                        "items": [],
-                        "pagination": {"total": 0},
-                    },
-                ),
+                (200, {"id": 5, "name": "Test Game", "short_description": "Short",
+                       "description": "Long", "source": "steam", "source_id": 42}),
+                (200, {"items": [], "pagination": {"total": 0}}),
+                (200, {"items": [], "pagination": {"total": 0}}),
+                (200, {"items": [], "pagination": {"total": 0}}),
             ],
         )
-
         with patch.object(main, "UserHandler", return_value=handler):
             with main.app.test_request_context("/game/5"):
                 result = await main.game_edit(5)
-
         self.assertEqual(result["template"], "mod-edit.html")
-        self.assertTrue(any(url.startswith("/games/5/tags?page_size=50") for url, _method in handler.fetch_calls))
-        self.assertFalse(any(url.startswith("/tag-groups") for url, _method in handler.fetch_calls))
-
-        render_kwargs = handler.render_calls[0][1]
-        self.assertEqual([section["title"] for section in render_kwargs["game_tag_sections"]], ["Genre", "Meta", "Без группы"])
-        self.assertEqual(render_kwargs["game_tag_sections"][0]["editor_id"], "game-tag-group-2-editor")
-        self.assertEqual(render_kwargs["game_tag_sections"][0]["context"]["game_id"], 5)
-        self.assertEqual(render_kwargs["game_tag_sections"][0]["tags"][0]["name"], "Action")
-        self.assertEqual(render_kwargs["game_tag_sections"][2]["kind"], "ungrouped")
-        self.assertEqual(render_kwargs["game_tag_sections"][2]["context"]["game_id"], 5)
-        self.assertEqual(render_kwargs["game_tag_sections"][2]["context"]["tag_ungrouped_only"], "true")
+        self.assertFalse(any("/tags" in url for url, _ in handler.fetch_calls))
+        self.assertNotIn("game_tag_sections", handler.render_calls[0][1])
 
     def test_game_edit_templates_and_scripts_expose_tag_group_ui(self) -> None:
         game_main = (ROOT / "website/html-partials/game-edit/page-main.html").read_text(encoding="utf-8")
@@ -2047,18 +1843,18 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertIn("render_grouped_tags_editor", taglike_macros)
         self.assertIn('data-game-tags-group-root="true"', taglike_macros)
-        self.assertIn("render_grouped_tags_editor", game_main)
-        self.assertIn("game-tags-editor", game_main)
+        self.assertNotIn("render_grouped_tags_editor", game_main)
+        self.assertIn("/tags?game_id=", game_main)
         self.assertIn("catalog-tags-filter-panel", taglike_macros)
         self.assertIn("catalog-tag-groups", taglike_macros)
         self.assertIn("catalog-tag-group-picker", taglike_macros)
         self.assertIn("Добавить базовый тег", taglike_macros)
         self.assertIn(".catalog-tags-filter-panel", mod_edit_styles)
         self.assertIn(".catalog-tag-group-picker", mod_edit_styles)
-        self.assertIn("collectTagChanges()", game_script)
-        self.assertIn("tags.editors", game_script)
-        self.assertIn('[data-picker-editor-kind="tags"]', game_script)
-        self.assertIn("group_id", game_script)
+        self.assertNotIn("collectTagChanges()", game_script)
+        self.assertNotIn("tags.editors", game_script)
+        self.assertNotIn('[data-picker-editor-kind="tags"]', game_script)
+        self.assertNotIn("group_id", game_script)
         self.assertIn("gameTagsEndpoint", tags_script)
         self.assertIn("page_size: 30", tags_script)
         self.assertIn("tagUngroupedOnly", tags_script)
@@ -2131,8 +1927,8 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('tags', footer)
         self.assertIn('История голосов', header)
         self.assertIn('История голосов', footer)
-        self.assertIn('session_access.tag_access.any', header)
-        self.assertIn('session_access.tag_access.any', footer)
+        self.assertIn('session_access.authenticated', header)
+        self.assertIn('session_access.authenticated', footer)
         self.assertIn('href": "/tags"', (ROOT / "app_config.py").read_text(encoding="utf-8"))
         self.assertIn('Создать модпак', header)
         self.assertIn('Создать модпак', footer)
@@ -2226,13 +2022,11 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_user_settings_admin_fetches_rights_and_private_data(self) -> None:
         profile_access = build_profile_access(_profile_access_source("admin", rights_value=True))
-        tag_access = build_tag_access(_tag_access_source(add=True, edit=True, delete=True))
         handler = StubHandler(
             authenticated=True,
             handler_id=1,
             response=None,
             profile_access=profile_access,
-            tag_access=tag_access,
             fetch_results=[
                 (200, _profile_payload(2, "Bob")),
             ],
@@ -2245,13 +2039,11 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["template"], "user-settings.html")
         self.assertEqual(handler.render_calls[0][0], "user-settings.html")
         self.assertIs(handler.render_calls[0][1]["user_access"], profile_access)
-        self.assertIs(handler.render_calls[0][1]["tag_access"], tag_access)
         self.assertEqual(handler.fetch_calls[0][0], "/profiles/2?include=general&include=rights&include=private")
-        self.assertEqual([call[0] for call in handler.calls], ["get_profile_access", "get_tag_access"])
+        self.assertEqual([call[0] for call in handler.calls], ["get_profile_access"])
         nav_html = main.app.jinja_env.get_template("html-partials/user-settings/nav.html").render(
             user_data={"general": {"id": 2}},
             user_access=profile_access,
-            tag_access=tag_access,
         )
         self.assertIn("page-tags-link-button", nav_html)
         self.assertIn('href="/tags"', nav_html)
@@ -2275,7 +2067,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(handler.render_calls[0][0], "user-settings.html")
         self.assertIs(handler.render_calls[0][1]["profile_access"], profile_access)
         self.assertEqual(handler.fetch_calls, [])
-        self.assertEqual([call[0] for call in handler.calls], ["get_profile_access", "get_tag_access"])
+        self.assertEqual([call[0] for call in handler.calls], ["get_profile_access"])
 
     def test_healthz_returns_ok(self) -> None:
         with main.app.test_client() as client:

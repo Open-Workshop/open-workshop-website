@@ -51,7 +51,7 @@
                           <a href="{{ href }}">{{ nav_labels[item.id] }}</a>
                           {% endif %}
                         {% elif item.id == 'tags' %}
-                          {% if session_access and session_access.tag_access.any %}
+                          {% if session_access and session_access.authenticated %}
                           <a href="{{ href }}">{{ nav_labels[item.id] }}</a>
                           {% endif %}
                         {% else %}

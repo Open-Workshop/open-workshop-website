@@ -10,8 +10,6 @@
   const saveButton = document.getElementById('save-game-button');
   const deleteButton = document.getElementById('delete-game-button');
   const genresEditorId = 'game-genres-editor';
-  const tagsGroupRootSelector = '[data-game-tags-group-root="true"]';
-  const tagsGroupEditorSelector = '[data-picker-editor-kind="tags"]';
 
   let saveInProgress = false;
   let deleteInProgress = false;
@@ -73,48 +71,8 @@
       .filter(Number.isFinite);
   }
 
-  function uniqueNumericIds(values) {
-    return Array.from(new Set((Array.isArray(values) ? values : [])
-      .map(function (value) {
-        return Number(value);
-      })
-      .filter(Number.isFinite)));
-  }
-
   function getPickerEditor(editorId) {
     return window.OWPickerEditors ? window.OWPickerEditors.get(editorId) : null;
-  }
-
-  function getTagEditorRoots() {
-    const tagGroupsRoot = root.querySelector(tagsGroupRootSelector);
-    if (!tagGroupsRoot) {
-      return [];
-    }
-
-    return Array.from(tagGroupsRoot.querySelectorAll(tagsGroupEditorSelector));
-  }
-
-  function getTagEditors() {
-    return getTagEditorRoots()
-      .map(function (editorRoot) {
-        const editor = getPickerEditor(editorRoot.id);
-        if (!editor || typeof editor.getState !== 'function') {
-          return null;
-        }
-
-        return {
-          key: editor.key || editorRoot.id,
-          editor,
-          state: clonePickerState(editor.getState()),
-          context: editor.getContext ? editor.getContext() : {},
-        };
-      })
-      .filter(Boolean);
-  }
-
-  function isUngroupedTagsContext(context) {
-    const normalized = String(context && (context.tagUngroupedOnly || context.tag_ungrouped_only) || '').trim().toLowerCase();
-    return normalized === 'true';
   }
 
   function emptyPickerState() {
@@ -148,15 +106,6 @@
       unsavedVisible: clonePickerItems(state.unsavedVisible),
       pendingVisible: clonePickerItems(state.pendingVisible),
     };
-  }
-
-  function readPickerState(editorId) {
-    const editor = getPickerEditor(editorId);
-    if (!editor || typeof editor.getState !== 'function') {
-      return emptyPickerState();
-    }
-
-    return clonePickerState(editor.getState());
   }
 
   function getPickerChangesFromState(state) {
@@ -205,41 +154,6 @@
     throw new Error('Не удалось разобрать ID для "' + entityLabel + '"');
   }
 
-  function collectTagChanges() {
-    const editors = getTagEditors();
-    const tagEditorsByKey = new Map();
-    const add = [];
-    const remove = [];
-    const create = [];
-
-    editors.forEach(function (entry) {
-      tagEditorsByKey.set(entry.key, entry.editor);
-      const currentState = entry.state || emptyPickerState();
-      const stateChanges = getPickerChangesFromState(currentState);
-      const context = entry.context || {};
-      const ungroupedOnly = isUngroupedTagsContext(context);
-      const groupId = ungroupedOnly ? '' : String(context.tagGroupId || context.tag_group_id || '').trim();
-
-      add.push(...stateChanges.add);
-      remove.push(...stateChanges.remove);
-      stateChanges.create.forEach(function (item) {
-        create.push({
-          tempId: item.tempId,
-          name: item.name,
-          groupId,
-          editorKey: entry.key,
-        });
-      });
-    });
-
-    return {
-      add: uniqueNumericIds(add),
-      remove: uniqueNumericIds(remove),
-      create,
-      editors: tagEditorsByKey,
-    };
-  }
-
   function initCatalogPreview() {
     if (!editRuntime) return null;
 
@@ -281,15 +195,13 @@
     throw new Error(parseResponseMessage(errorText, `Ошибка (${response.status})`));
   }
 
-  async function createNamedEntities(endpoint, fieldName, items, finalizeCallback, progress, stepKey, label, buildPayload) {
+  async function createNamedEntities(endpoint, fieldName, items, finalizeCallback, progress, stepKey, label) {
     const createdIds = [];
     const normalizedItems = Array.isArray(items)
       ? items.map(function (item) {
         return {
           tempId: item.tempId,
           name: normalizeEntityName(item.name),
-          groupId: String(item.groupId || '').trim(),
-          editorKey: String(item.editorKey || '').trim(),
         };
       }).filter(function (item) {
         return item.name !== '';
@@ -304,15 +216,7 @@
         progress.setStep(stepKey, 'active', `${label} ${index}/${total}`);
       }
 
-      const payload = typeof buildPayload === 'function'
-        ? buildPayload(item)
-        : (() => {
-          const nextPayload = { [fieldName]: item.name };
-          if (String(item.groupId || '').trim() !== '') {
-            nextPayload.group_id = Number(item.groupId);
-          }
-          return nextPayload;
-        })();
+      const payload = { [fieldName]: item.name };
       const response = await sendJson(endpoint, payload);
       const createdId = parseCreatedEntityId(response.data, item.name);
 
@@ -394,59 +298,20 @@
     const genresState = genresEditor && typeof genresEditor.getState === 'function'
       ? clonePickerState(genresEditor.getState())
       : emptyPickerState();
-    const tags = collectTagChanges();
     const genres = getPickerChangesFromState(genresState);
-    const createdTagDefinitions = Array.isArray(tags.create) ? tags.create : [];
     const createdGenreDefinitions = Array.isArray(genres.create) ? genres.create : [];
-    const tagsEditor = {
-      finalizeCreated(createdItem, realId) {
-        if (!createdItem) return;
-
-        const isObject = typeof createdItem === 'object';
-        const tempId = isObject
-          ? String(createdItem.tempId || '')
-          : String(createdItem || '');
-        const editorKey = isObject
-          ? String(createdItem.editorKey || '')
-          : '';
-
-        if (editorKey && tags.editors && typeof tags.editors.get === 'function') {
-          const editor = tags.editors.get(editorKey);
-          if (editor && typeof editor.finalizeCreated === 'function') {
-            editor.finalizeCreated(tempId, realId);
-            return;
-          }
-        }
-
-        if (!tempId || !tags.editors || typeof tags.editors.forEach !== 'function') {
-          return;
-        }
-
-        tags.editors.forEach(function (editor) {
-          if (editor && typeof editor.finalizeCreated === 'function') {
-            editor.finalizeCreated(tempId, realId);
-          }
-        });
-      },
-    };
 
     return {
       base,
       mediaState,
-      tags,
       genres,
-      tagsEditor,
       genresEditor,
-      createdTagDefinitions,
       createdGenreDefinitions,
       hasChanges:
         base.changed ||
         mediaState.changes.new.length > 0 ||
         mediaState.changes.changed.length > 0 ||
         mediaState.changes.deleted.length > 0 ||
-        tags.add.length > 0 ||
-        tags.remove.length > 0 ||
-        createdTagDefinitions.length > 0 ||
         genres.add.length > 0 ||
         genres.remove.length > 0 ||
         createdGenreDefinitions.length > 0,
@@ -465,15 +330,6 @@
         changes.mediaState.changes.deleted.length > 0
       ),
     );
-    const tagCreateChanged = Array.isArray(changes.createdTagDefinitions) && changes.createdTagDefinitions.length > 0;
-    const tagsChanged = Boolean(
-      changes.tags &&
-      (
-        changes.tags.add.length > 0 ||
-        changes.tags.remove.length > 0 ||
-        tagCreateChanged
-      ),
-    );
     const genreCreateChanged = Array.isArray(changes.createdGenreDefinitions) && changes.createdGenreDefinitions.length > 0;
     const genresChanged = Boolean(
       changes.genres &&
@@ -489,12 +345,6 @@
     }
     if (mediaChanged) {
       steps.push({ key: 'media', label: 'Обновляем изображения' });
-    }
-    if (tagCreateChanged) {
-      steps.push({ key: 'tag-create', label: 'Создаем теги' });
-    }
-    if (tagsChanged) {
-      steps.push({ key: 'tags', label: 'Синхронизируем теги' });
     }
     if (genreCreateChanged) {
       steps.push({ key: 'genre-create', label: 'Создаем жанры' });
@@ -670,41 +520,6 @@
           saveProgress.setStep('media', 'active');
         }
         await syncMedia(changes.mediaState.changes, saveProgress);
-      }
-
-      let createdTagIds = [];
-      if (hasStep('tag-create')) {
-        if (saveProgress) {
-          saveProgress.setStep('tag-create', 'active');
-        }
-        createdTagIds = changes.createdTagDefinitions.length > 0
-          ? await createNamedEntities(
-            apiPaths.tag.add,
-            'name',
-            changes.createdTagDefinitions,
-            function (tempId, realId) {
-              if (changes.tagsEditor) {
-                changes.tagsEditor.finalizeCreated(tempId, realId);
-              }
-            },
-            saveProgress,
-            'tag-create',
-            'Создаем теги',
-          )
-          : [];
-      }
-
-      const tagIdsToAdd = changes.tags.add.concat(createdTagIds);
-      if (hasStep('tags')) {
-        if (saveProgress) {
-          saveProgress.setStep('tags', 'active');
-        }
-        if (tagIdsToAdd.length > 0) {
-          await syncAssociations(apiPaths.game.tags_add, tagIdsToAdd, 'tag_id', saveProgress, 'tags', 'Привязываем теги');
-        }
-        if (changes.tags.remove.length > 0) {
-          await syncAssociations(apiPaths.game.tags_delete, changes.tags.remove, 'tag_id', saveProgress, 'tags', 'Удаляем теги');
-        }
       }
 
       let createdGenreIds = [];

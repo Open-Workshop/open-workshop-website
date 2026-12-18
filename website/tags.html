@@ -51,10 +51,9 @@
     <article>
       <h3>
         <span class="tag-link-blue">{{ tags_with_group_total|default(0, true) }} с группой</span>
-        <span class="tag-link-green">{{ tags_with_games_total|default(0, true) }} с играми</span>
         <span class="tag-link">{{ tag_groups_total|default(0, true) }} групп</span>
-        {% if tags_orphaned_total|default(0, true) > 0 %}
-        <span class="tag-link-orange">{{ tags_orphaned_total }} без назначений</span>
+        {% if tags_unused_total|default(0, true) > 0 %}
+        <span class="tag-link-orange">{{ tags_unused_total }} без назначений</span>
         {% endif %}
       </h3>
       <p>Связи из include API</p>
@@ -215,7 +214,7 @@
           >
             <span class="tags-admin__tree-title">{{ section.title }}</span>
             <span class="tag-link" translate="no">{{ section.count }}</span>
-            {% if section.kind == "orphaned" and section.count > 0 %}
+            {% if section.kind == "unused" and section.count > 0 %}
             <span class="tag-link-orange">разобрать</span>
             {% elif section.empty %}
             <span class="tag-link">пусто</span>
@@ -245,15 +244,7 @@
                     {% else %}
                     <span class="tag-link-blue">Без группы</span>
                     {% endif %}
-                    {% if tag.visible_games|length > 0 %}
-                      {% for game in tag.visible_games %}
-                      <span class="tag-link-green" title="Привязка к игре">{{ game.label }}</span>
-                      {% endfor %}
-                      {% if tag.games_extra_count > 0 %}
-                      <span class="tag-link-green" title="Еще игр">+{{ tag.games_extra_count }}</span>
-                      {% endif %}
-                    {% endif %}
-                    {% if tag.is_orphaned %}
+                    {% if tag.is_unused %}
                     <span class="tag-link-orange">без назначений</span>
                     {% endif %}
                   </div>

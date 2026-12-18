@@ -253,6 +253,9 @@
           if (gameId !== '' && (!gameTagsEndpoint || !gameTagsEndpoint.path || path !== formatPath(gameTagsEndpoint.path, { game_id: gameId }))) {
             params.game_id = gameId;
           }
+          if (isUngroupedTagsContext(context)) {
+            params.ungrouped = true;
+          }
 
           const data = await fetchTags(params, context);
           const normalized = window.OWCore.normalizeCollectionResponse(data);
@@ -271,6 +274,9 @@
           };
           if (gameId !== '' && (!gameTagsEndpoint || !gameTagsEndpoint.path || path !== formatPath(gameTagsEndpoint.path, { game_id: gameId }))) {
             params.game_id = gameId;
+          }
+          if (isUngroupedTagsContext(context)) {
+            params.ungrouped = true;
           }
 
           const data = await fetchTags(params, context);
