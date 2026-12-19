@@ -265,7 +265,7 @@
       aria-label="Результаты поиска модов"
     >
       {#if rows.length}<div class="action-legend">
-          {#each actions as action (action.label)}<span>
+          {#each actions as action (action.label)}<span class:disabled={action.disabled}>
               <Icon name={action.icon} size={13} />{action.icon === 'plus'
                 ? 'Зависимость'
                 : action.icon === 'minus'
@@ -381,6 +381,16 @@
     color: var(--danger);
     background: #3c292c;
     border-color: var(--danger);
+  }
+  .option-actions button:disabled {
+    color: var(--muted);
+    background: transparent;
+    border-color: var(--border);
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+  .action-legend span.disabled {
+    opacity: 0.45;
   }
   summary {
     cursor: pointer;

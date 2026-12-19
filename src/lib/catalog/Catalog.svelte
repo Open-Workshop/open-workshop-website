@@ -180,6 +180,12 @@
       ? navigating.to.url.searchParams.get('sort')
       : null) ?? data.query.sort,
   );
+  let independent = $derived(
+    navigating.to?.url.pathname === page.url.pathname
+      ? navigating.to.url.searchParams.get('independents') === 'yes' ||
+          navigating.to.url.searchParams.get('depen') === 'yes'
+      : data.query.independent,
+  );
   function navigate(values: Record<string, string | number | null | undefined>, reset = true) {
     const url = new URL(page.url.href);
     if (reset) url.searchParams.delete('page');
@@ -445,8 +451,9 @@
       <label class="check">
         <input
           type="checkbox"
-          checked={data.query.independent}
-          onchange={(e) => navigate({ independents: e.currentTarget.checked ? 'yes' : null })}
+          checked={independent}
+          onchange={(e) =>
+            navigate({ independents: e.currentTarget.checked ? 'yes' : null, depen: null })}
         />Независимые моды
       </label>
       <FilterOptions
@@ -458,14 +465,14 @@
             label: 'Требовать зависимость',
             icon: 'plus',
             active: (id) => data.query.dependencies.includes(id),
-            disabled: data.query.independent,
+            disabled: independent,
             run: (entry) => selectDependency('dependencies', entry, data.query.dependencies),
           },
           {
             label: 'Исключить зависимость',
             icon: 'minus',
             active: (id) => data.query.excludedDependencies.includes(id),
-            disabled: data.query.independent,
+            disabled: independent,
             danger: true,
             run: (entry) =>
               selectDependency('excluded_dependencies', entry, data.query.excludedDependencies),
@@ -480,20 +487,31 @@
           },
         ]}
       />
-      {#each [{ key: 'dependencies', label: 'Зависимости', ids: data.query.dependencies }, { key: 'excluded_dependencies', label: 'Исключённые зависимости', ids: data.query.excludedDependencies }, { key: 'excluded_conflicts', label: 'Без конфликтов с', ids: data.query.excludedConflicts }] as filter (filter.key)}
-        {#if filter.ids.length}<div class="chosen-filter">
-            <small>{filter.label}</small>
-            <div class="chips">
-              {#each filter.ids as id (id)}<button
-                  class="tag"
-                  title="Снять фильтр"
+      {#if data.query.dependencies.length || data.query.excludedDependencies.length || data.query.excludedConflicts.length}
+        <div class="chosen-filters">
+          {#each [{ key: 'dependencies', label: 'Зависимость', icon: 'plus', ids: data.query.dependencies }, { key: 'excluded_dependencies', label: 'Без зависимости', icon: 'minus', ids: data.query.excludedDependencies }, { key: 'excluded_conflicts', label: 'Без конфликта', icon: 'conflict', ids: data.query.excludedConflicts }] as filter (filter.key)}
+            {#each filter.ids as id (id)}
+              <div
+                class="chosen-filter"
+                class:disabled={independent && filter.key !== 'excluded_conflicts'}
+                class:excluded={filter.key !== 'dependencies'}
+              >
+                <div class="chosen-content">
+                  <span>{dependencyNames[id] ?? '#' + id}</span>
+                  <small><Icon name={filter.icon} size={12} />{filter.label}</small>
+                </div>
+                <button
+                  type="button"
+                  title={'Снять фильтр: ' + (dependencyNames[id] ?? '#' + id)}
+                  aria-label={'Снять фильтр «' + filter.label + '»: ' + (dependencyNames[id] ?? '#' + id)}
+                  disabled={independent && filter.key !== 'excluded_conflicts'}
                   onclick={() => toggleList(filter.key, id, filter.ids)}
-                >
-                  {dependencyNames[id] ?? '#' + id}<Icon name="close" size={13} />
-                </button>{/each}
-            </div>
-          </div>{/if}
-      {/each}
+                ><Icon name="close" size={14} /></button>
+              </div>
+            {/each}
+          {/each}
+        </div>
+      {/if}
     {/if}
     <div class="filter-head"><strong>Теги</strong></div>
     {#if data.game}
@@ -1206,12 +1224,64 @@
     left: 0;
     right: auto;
   }
-  .chosen-filter {
+  .chosen-filters {
     display: grid;
     gap: 4px;
   }
-  .chosen-filter small {
+  .chosen-filter {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 6px 5px 9px;
+    border: 1px solid var(--border);
+    border-left: 2px solid var(--success);
+    border-radius: 4px;
+    background: var(--card);
+  }
+  .chosen-filter.excluded {
+    border-left-color: var(--danger);
+  }
+  .chosen-content {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .chosen-content small {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 3px;
+    color: var(--success);
+    font-size: 11px;
+  }
+  .chosen-filter.excluded small {
+    color: var(--danger);
+  }
+  .chosen-filter button {
+    flex: none;
+    width: 25px;
+    height: 25px;
+    padding: 0;
+    color: var(--secondary);
+    background: transparent;
+    border-color: transparent;
+  }
+  .chosen-filter button:hover:enabled {
+    border-color: var(--line);
+    background: var(--control);
+  }
+  .chosen-filter.disabled {
+    opacity: 0.45;
+    border-left-color: var(--muted);
+    background: transparent;
+  }
+  .chosen-filter.disabled small {
     color: var(--muted);
+  }
+  .chosen-filter.disabled button {
+    opacity: 1;
+    cursor: not-allowed;
   }
 
   .preview-content {
