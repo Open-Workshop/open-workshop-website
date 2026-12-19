@@ -978,7 +978,7 @@
   }
   .filter-head a {
     font-size: 12px;
-    color: var(--muted);
+    color: var(--link);
   }
   .check {
     display: flex;
@@ -1094,6 +1094,7 @@
     border-color: var(--muted);
   }
   .card-button {
+    color: var(--text);
     width: 100%;
     padding: 0;
     display: block;

@@ -163,6 +163,7 @@
     background: var(--header);
   }
   .brand {
+    color: var(--text);
     display: flex;
     align-items: center;
     gap: 9px;
@@ -186,7 +187,7 @@
     align-items: center;
     font-size: 14px;
     padding: 0 7px;
-    color: var(--secondary);
+    color: var(--link);
     border-bottom: 0;
   }
   nav a.active {

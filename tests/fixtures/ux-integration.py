@@ -103,12 +103,27 @@ with sync_playwright() as pw:
             page.keyboard.press('Escape')
 
         page.goto(base + '/mod/3')
+        original_image = page.locator('.hero').get_attribute('src')
+        page.get_by_role('button', name='Следующее изображение', exact=True).click()
+        assert page.locator('.hero').get_attribute('src') != original_image
+        page.get_by_role('button', name='Предыдущее изображение', exact=True).click()
+        assert page.locator('.hero').get_attribute('src') == original_image
         page.locator('.hero-button').click()
-        page.locator('.gallery-overlay[open]').wait_for()
-        close = page.locator('.gallery-close').bounding_box()
+        viewer = page.locator('.pswp--open')
+        viewer.wait_for()
+        close = viewer.locator('.pswp__button--close').bounding_box()
         assert close['x'] + close['width'] <= width + 1
+        page.wait_for_timeout(500)
+        viewer.locator('.pswp__button--zoom').click()
+        page.wait_for_function("document.querySelector('.pswp')?.classList.contains('pswp--zoomed-in')")
+        viewer.locator('.pswp__button--zoom').click()
         page.keyboard.press('Escape')
-        assert page.locator('.gallery-overlay[open]').count() == 0
+        viewer.wait_for(state='hidden')
+        page.locator('.hero-button').click()
+        viewer.wait_for()
+        page.wait_for_timeout(400)
+        page.mouse.click(width / 2, 8)
+        viewer.wait_for(state='hidden')
 
         page.goto(base + '/mod/add')
         page.get_by_role('textbox', name='Название').fill('Unfinished mod')

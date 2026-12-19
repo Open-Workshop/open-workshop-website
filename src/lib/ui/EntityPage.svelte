@@ -7,6 +7,9 @@
   import Icon from './Icon.svelte';
   import { track } from '#lib/analytics.ts';
   import { snapshot } from '$app/navigation';
+  import { onDestroy } from 'svelte';
+  import PhotoSwipe from 'photoswipe';
+  import 'photoswipe/style.css';
   let {
     data,
     config,
@@ -35,19 +38,87 @@
   });
   let canEdit = $derived(Object.values(data.permissions.edit).some((right) => right.value));
   let activeImage = $state(0);
-  let galleryOpen = $state(false);
-  let galleryDialog = $state<HTMLDialogElement>();
-  $effect(() => {
-    if (galleryOpen && galleryDialog && !galleryDialog.open) galleryDialog.showModal();
-  });
-  function galleryKey(event: KeyboardEvent) {
-    if (event.key === 'Tab' && images.length < 2) {
-      event.preventDefault();
-      return;
-    }
-    if (images.length < 2) return;
-    if (event.key === 'ArrowLeft') activeImage = (activeImage + images.length - 1) % images.length;
-    if (event.key === 'ArrowRight') activeImage = (activeImage + 1) % images.length;
+  let galleryViewer: PhotoSwipe | undefined;
+  let thumbnails = $state<HTMLDivElement>();
+  const imageSizes = new Map<string, { width: number; height: number }>();
+  onDestroy(() => galleryViewer?.destroy());
+
+  function rememberSize(event: Event) {
+    const image = event.currentTarget as HTMLImageElement;
+    if (image.naturalWidth && image.naturalHeight)
+      imageSizes.set(image.getAttribute('src') ?? '', {
+        width: image.naturalWidth,
+        height: image.naturalHeight,
+      });
+  }
+  function selectImage(index: number) {
+    if (!images.length) return;
+    activeImage = (index + images.length) % images.length;
+    if (!thumbnails) return;
+    const thumb = thumbnails.children[activeImage];
+    if (!thumb) return;
+    const rect = thumb.getBoundingClientRect();
+    const strip = thumbnails.getBoundingClientRect();
+    const zoom = Number(getComputedStyle(document.documentElement).zoom) || 1;
+    if (rect.left < strip.left) thumbnails.scrollBy({ left: (rect.left - strip.left) / zoom });
+    else if (rect.right > strip.right)
+      thumbnails.scrollBy({ left: (rect.right - strip.right) / zoom });
+  }
+  function openGallery() {
+    if (galleryViewer) return;
+    const urls = images.length ? images.map((image) => image.url) : [data.card.logo];
+    const slides = urls.map((src) => ({
+      src,
+      alt: data.entity.name,
+      ...(imageSizes.get(src) ?? { width: 1600, height: 900 }),
+    }));
+    const host = document.createElement('div');
+    host.style.zoom = String(1 / (Number(getComputedStyle(document.documentElement).zoom) || 1));
+    document.body.append(host);
+    const viewer = new PhotoSwipe({
+      appendToEl: host,
+      dataSource: slides,
+      index: Math.min(activeImage, slides.length - 1),
+      wheelToZoom: true,
+      bgClickAction: 'close',
+      tapAction: (_point, event) => {
+        if (event.target instanceof Element && !event.target.closest('.pswp__img')) viewer.close();
+      },
+      imageClickAction: 'zoom',
+      doubleTapAction: 'zoom',
+      clickToCloseNonZoomable: false,
+      bgOpacity: 0.97,
+      showHideAnimationType: 'fade',
+      padding: { top: 52, bottom: 24, left: 16, right: 16 },
+      secondaryZoomLevel: (level) => Math.max(1, level.initial * 2),
+      maxZoomLevel: (level) => Math.max(3, level.initial * 4),
+      closeTitle: 'Закрыть',
+      zoomTitle: 'Увеличить или уменьшить',
+      arrowPrevTitle: 'Предыдущее изображение',
+      arrowNextTitle: 'Следующее изображение',
+      errorMsg: 'Не удалось загрузить изображение',
+    });
+    galleryViewer = viewer;
+    viewer.on('change', () => selectImage(viewer.currIndex));
+    viewer.on('loadComplete', ({ content, isError }) => {
+      const image = content.element;
+      if (isError || !(image instanceof HTMLImageElement) || !image.naturalWidth) return;
+      const slide = slides[content.index];
+      const size = { width: image.naturalWidth, height: image.naturalHeight };
+      imageSizes.set(slide.src, size);
+      if (slide.width === size.width && slide.height === size.height) return;
+      Object.assign(slide, size);
+      requestAnimationFrame(() => {
+        if (galleryViewer === viewer) viewer.refreshSlideContent(content.index);
+      });
+    });
+    viewer.on('destroy', () => {
+      document.documentElement.classList.remove('image-viewer-open');
+      galleryViewer = undefined;
+      host.remove();
+    });
+    document.documentElement.classList.add('image-viewer-open');
+    viewer.init();
   }
   let activeTab = $state('tags');
   let selected = $state<number[]>([]);
@@ -71,6 +142,8 @@
   $effect(() => {
     const key = data.kind + ':' + data.entity.id;
     if (previousEntity !== key) {
+      galleryViewer?.destroy();
+      imageSizes.clear();
       previousEntity = key;
       selected = data.packMods.map((card) => card.id);
       activeImage = 0;
@@ -227,24 +300,42 @@
   <div class="detail-grid">
     <div class="main-content">
       <div class="gallery">
-        <button
-          class="hero-button"
-          onclick={() => (galleryOpen = true)}
-          aria-label="Увеличить изображение"
-        >
-          <img
-            class="hero"
-            src={images[activeImage]?.url ?? data.card.logo}
-            alt={data.entity.name}
-          />
-        </button>
-        {#if images.length > 1}<div class="thumbnails">
+        <div class="hero-stage">
+          <button class="hero-button" onclick={openGallery} aria-label="Увеличить изображение">
+            <img
+              class="hero"
+              src={images[activeImage]?.url ?? data.card.logo}
+              alt={data.entity.name}
+              onload={rememberSize}
+            />
+          </button>
+          {#if images.length > 1}
+            <button
+              type="button"
+              class="hero-arrow previous"
+              aria-label="Предыдущее изображение"
+              onclick={() => selectImage(activeImage - 1)}
+            >
+              <Icon name="chevron" size={22} />
+            </button>
+            <button
+              type="button"
+              class="hero-arrow next"
+              aria-label="Следующее изображение"
+              onclick={() => selectImage(activeImage + 1)}
+            >
+              <Icon name="chevron" size={22} />
+            </button>
+          {/if}
+        </div>
+        {#if images.length > 1}<div class="thumbnails" bind:this={thumbnails}>
             {#each images as image, index (image.id)}<button
                 class:active={index === activeImage}
                 aria-label={'Изображение ' + (index + 1)}
-                onclick={() => (activeImage = index)}
+                aria-pressed={index === activeImage}
+                onclick={() => selectImage(index)}
               >
-                <img src={image.url} alt="" loading="lazy" />
+                <img src={image.url} alt="" loading="lazy" onload={rememberSize} />
               </button>{/each}
           </div>{/if}
       </div>
@@ -321,9 +412,10 @@
               data.plugins,
               'plugins',
             )}{#if data.pluginsTotal > data.plugins.length}<a
+                class="all-plugins"
                 href={'/?kind=mod&game=' + mod.game_id + '&dependencies=' + mod.id}
               >
-                Все плагины
+                Все плагины <Icon name="chevron" size={16} />
               </a>{/if}
           </div>
         {/if}
@@ -342,33 +434,6 @@
     </aside>
   </div>
 </main>
-{#if galleryOpen}<dialog
-    class="gallery-overlay"
-    bind:this={galleryDialog}
-    aria-label="Просмотр изображения"
-    oncancel={() => (galleryOpen = false)}
-    onkeydown={galleryKey}
-    onclick={(e) => {
-      if (e.target === e.currentTarget) galleryOpen = false;
-    }}
-  >
-    <section class="gallery-dialog" aria-label="Просмотр изображения">
-      <button class="gallery-close" aria-label="Закрыть" onclick={() => (galleryOpen = false)}>
-        <Icon name="close" />
-      </button><img
-        src={images[activeImage]?.url ?? data.card.logo}
-        alt={data.entity.name}
-      />{#if images.length > 1}<div class="gallery-navigation">
-          <button onclick={() => (activeImage = (activeImage + images.length - 1) % images.length)}>
-            ←
-          </button><span>{activeImage + 1} / {images.length}</span><button
-            onclick={() => (activeImage = (activeImage + 1) % images.length)}
-          >
-            →
-          </button>
-        </div>{/if}
-    </section>
-  </dialog>{/if}
 {#snippet actions()}
   <section class="panel action-panel">
     {#if mod}
@@ -430,7 +495,9 @@
       </div>
       {#if count > 0}<div class="rating-bar"><span style:width={rating + '%'}></span></div>{/if}
       {#if !session.authenticated}<a class="login-hint" href="/login">
-          Войдите, чтобы поставить оценку
+          <Icon name="user" size={19} />
+          <span><strong>Войдите</strong>, чтобы поставить оценку</span>
+          <Icon name="chevron" size={16} />
         </a>{/if}
     {/if}
     {#if message}<p class="error-text">{message}</p>{/if}
@@ -445,49 +512,37 @@
     border: 0;
     border-radius: 0;
     background: transparent;
+    cursor: zoom-in;
   }
-  .gallery-overlay {
-    position: fixed;
-    inset: 0;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    max-width: none;
-    max-height: none;
-    width: 100%;
-    height: 100%;
-    display: grid;
-    place-items: center;
-    padding: 8px;
-  }
-  .gallery-overlay::backdrop {
-    background: #000d;
-  }
-  .gallery-dialog {
+  .hero-stage {
     position: relative;
-    display: grid;
-    justify-items: center;
-    gap: 12px;
-    width: calc(95vw / 1.2);
-    max-width: 100%;
-    max-height: calc(92dvh / 1.2);
   }
-  .gallery-dialog img {
-    max-height: calc(80dvh / 1.2);
-    width: 100%;
-    max-width: 100%;
-    object-fit: contain;
-  }
-  .gallery-close {
+  .hero-arrow {
     position: absolute;
-    right: 5px;
-    top: 5px;
-    background: var(--card);
+    top: 50%;
+    transform: translateY(-50%);
+    border: 1px solid #ffffff50;
+    background: #111214c9;
+    color: #fff;
+    border-radius: 50%;
+    width: 38px;
+    height: 38px;
+    padding: 0;
   }
-  .gallery-navigation {
-    display: flex;
-    align-items: center;
-    gap: 12px;
+  .hero-arrow:hover:enabled {
+    background: #111214;
+  }
+  .hero-arrow.previous {
+    left: 9px;
+  }
+  .hero-arrow.previous :global(svg) {
+    transform: rotate(180deg);
+  }
+  .hero-arrow.next {
+    right: 9px;
+  }
+  :global(.pswp__button:hover:enabled) {
+    background: #ffffff20;
   }
   .entity-heading {
     display: flex;
@@ -694,8 +749,26 @@
     height: 100%;
   }
   .login-hint {
-    color: var(--muted);
-    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--card);
+    color: var(--text);
+    font-size: 14px;
+  }
+  .login-hint span {
+    flex: 1;
+    min-width: 0;
+  }
+  .login-hint strong {
+    color: var(--link);
+  }
+  .login-hint:hover {
+    background: var(--control);
+    border-color: var(--focus);
   }
   .details {
     padding: 0;
@@ -763,7 +836,20 @@
     display: flex;
     gap: 6px;
     align-items: center;
-    color: var(--focus);
+    color: var(--link);
+  }
+  .all-plugins {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 10px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--link);
+  }
+  .all-plugins:hover {
+    border-color: var(--link);
   }
   .mobile-actions,
   .mobile-tabs {

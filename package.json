@@ -27,6 +27,7 @@
     "@sveltejs/kit": "3.5.3",
     "mysql2": "3.27.0",
     "openapi-fetch": "0.17.0",
+    "photoswipe": "5.4.4",
     "quill": "2.0.3",
     "sanitize-html": "2.19.0",
     "svelte": "5.61.1"

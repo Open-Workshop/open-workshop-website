@@ -16,6 +16,8 @@
   --danger: #e3a0a0;
   --success: #93c0a2;
   --focus: #b9c9e9;
+  --link: #9abff4;
+  --link-hover: #c2dcff;
   font-family: 'PT Sans', sans-serif;
   font-size: 15px;
   line-height: 1.45;
@@ -25,7 +27,8 @@
 * {
   box-sizing: border-box;
 }
-html:has(dialog[open]) {
+html:has(dialog[open]),
+html.image-viewer-open {
   overflow: hidden;
 }
 body {
@@ -55,7 +58,7 @@ button:disabled {
   cursor: default;
 }
 a {
-  color: inherit;
+  color: var(--link);
   text-decoration: none;
 }
 a {
@@ -66,7 +69,7 @@ a {
     box-shadow 140ms ease;
 }
 a:hover {
-  color: var(--text);
+  color: var(--link-hover);
   background-color: var(--control);
   text-decoration: none;
 }
@@ -210,6 +213,9 @@ h3 {
   border-radius: 4px;
   color: var(--secondary);
 }
+a.tag {
+  color: var(--link);
+}
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -240,7 +246,7 @@ h3 {
   overflow-wrap: anywhere;
 }
 .description a {
-  color: var(--focus);
+  color: var(--link);
   text-decoration: none;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;

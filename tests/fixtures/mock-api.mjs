@@ -213,7 +213,13 @@ const server = createServer(async (req, res) => {
     return send({
       ...(id === source.detail.id ? source.detail : {}),
       ...mod,
-      resources: mod.resources,
+      resources:
+        id === 3
+          ? [
+              ...mod.resources,
+              { ...resource(137), id: 1000001, owner_id: id, type: 'screenshot', sort_order: 1 },
+            ]
+          : mod.resources,
       game,
       authors: { 17: { owner: true } },
       tags: tagList,
