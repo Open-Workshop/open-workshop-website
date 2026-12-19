@@ -37,6 +37,9 @@
     function sendEvent(name, properties) {
         try {
             if (!window.rybbit || typeof window.rybbit.event !== 'function') return false;
+            if (name === 'mod_download_click' && readCookie('ow_ui') === 'old') {
+                window.rybbit.event('ow_ui_download', { ...properties, variant: 'old' });
+            }
             window.rybbit.event(name, properties || {});
             return true;
         } catch (_) {
@@ -83,6 +86,10 @@
     tracker.src = trackerUrl.toString();
     tracker.async = true;
     tracker.onload = function () {
+        if (readCookie('ow_ui') === 'old') {
+            sendEvent('feature_flag_exposure', { key: 'ow_website_ui_202612', value: 'old', reason: 'variant' });
+            sendEvent('ow_ui_pageview', { variant: 'old' });
+        }
         if (userId && window.rybbit) {
             const traits = {};
             if (userName) traits.username = userName;
