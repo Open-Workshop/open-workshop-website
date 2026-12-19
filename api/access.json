@@ -1,0 +1,2278 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Open Workshop Access",
+    "contact": {
+      "name": "GitHub",
+      "url": "https://github.com/Open-Workshop"
+    },
+    "license": {
+      "name": "GPL-3.0 license",
+      "identifier": "GPL-3.0"
+    },
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/context": {
+      "post": {
+        "summary": "Get current access context from active cookies",
+        "operationId": "context_context_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessContext"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mod": {
+      "put": {
+        "summary": "Get mod add access permissions",
+        "operationId": "mod_add_mod_put",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModAddResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mod/{mod_id}": {
+      "post": {
+        "summary": "Get mod access permissions",
+        "operationId": "mod_mod__mod_id__post",
+        "parameters": [
+          {
+            "name": "mod_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "ID мода",
+              "title": "Mod Id"
+            },
+            "description": "ID мода"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mods": {
+      "post": {
+        "summary": "Get batch mod access permissions",
+        "operationId": "mods_mods_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/ModResponse"
+                  },
+                  "type": "object",
+                  "title": "Response Mods Mods Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/modpack": {
+      "put": {
+        "summary": "Get modpack add access permissions",
+        "operationId": "modpack_add_modpack_put",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModpackAddResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/modpack/{modpack_id}": {
+      "post": {
+        "summary": "Get modpack access permissions",
+        "operationId": "modpack_modpack__modpack_id__post",
+        "parameters": [
+          {
+            "name": "modpack_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "ID модпака",
+              "title": "Modpack Id"
+            },
+            "description": "ID модпака"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModpackRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModpackResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/modpacks": {
+      "post": {
+        "summary": "Get batch modpack access permissions",
+        "operationId": "modpacks_modpacks_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModpacksRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/ModpackResponse"
+                  },
+                  "type": "object",
+                  "title": "Response Modpacks Modpacks Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin": {
+      "get": {
+        "summary": "Check administrator access",
+        "operationId": "admin_access_admin_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAccessResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/genres": {
+      "patch": {
+        "summary": "Get genres access permissions",
+        "operationId": "genres_genres_patch",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimpleCrudResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/game": {
+      "put": {
+        "summary": "Get game add permissions",
+        "operationId": "game_add_game_put",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameAddResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/game/{game_id}": {
+      "post": {
+        "summary": "Get game access permissions",
+        "operationId": "game_game__game_id__post",
+        "parameters": [
+          {
+            "name": "game_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "ID игры/приложения",
+              "title": "Game Id"
+            },
+            "description": "ID игры/приложения"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profile/{profile_id}": {
+      "post": {
+        "summary": "Get profile access permissions",
+        "operationId": "profile_profile__profile_id__post",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "ID профиля",
+              "title": "Profile Id"
+            },
+            "description": "ID профиля"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AccessContext": {
+        "properties": {
+          "authenticated": {
+            "type": "boolean",
+            "title": "Authenticated",
+            "default": false
+          },
+          "owner_id": {
+            "type": "integer",
+            "title": "Owner Id",
+            "default": -1
+          },
+          "login_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Method"
+          },
+          "mute_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mute Until"
+          },
+          "last_username_reset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Username Reset"
+          },
+          "last_password_reset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Password Reset"
+          },
+          "password_change_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password Change Available At"
+          },
+          "username_change_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username Change Available At"
+          }
+        },
+        "type": "object",
+        "title": "AccessContext",
+        "example": {
+          "authenticated": true,
+          "last_password_reset": "2026-02-07T18:15:45",
+          "last_username_reset": "2026-02-07T18:20:45",
+          "login_method": "password",
+          "mute_until": "2026-02-07T18:20:45",
+          "owner_id": 7,
+          "password_change_available_at": "2026-02-07T18:20:45",
+          "username_change_available_at": "2026-03-09T18:20:45"
+        }
+      },
+      "AdminAccessResponse": {
+        "properties": {
+          "authenticated": {
+            "type": "boolean",
+            "title": "Authenticated",
+            "default": false
+          },
+          "owner_id": {
+            "type": "integer",
+            "title": "Owner Id",
+            "default": -1
+          },
+          "login_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Method"
+          },
+          "mute_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mute Until"
+          },
+          "last_username_reset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Username Reset"
+          },
+          "last_password_reset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Password Reset"
+          },
+          "password_change_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password Change Available At"
+          },
+          "username_change_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username Change Available At"
+          },
+          "allowed": {
+            "$ref": "#/components/schemas/BaseRight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "allowed"
+        ],
+        "title": "AdminAccessResponse",
+        "example": {
+          "authenticated": true,
+          "last_password_reset": "2026-02-07T18:15:45",
+          "last_username_reset": "2026-02-07T18:20:45",
+          "login_method": "password",
+          "mute_until": "2026-02-07T18:20:45",
+          "owner_id": 7,
+          "password_change_available_at": "2026-02-07T18:20:45",
+          "username_change_available_at": "2026-03-09T18:20:45"
+        }
+      },
+      "BaseRight": {
+        "properties": {
+          "value": {
+            "type": "boolean",
+            "title": "Value"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "reason_code": {
+            "type": "string",
+            "title": "Reason Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "reason",
+          "reason_code"
+        ],
+        "title": "BaseRight",
+        "example": {
+          "reason": "Это право доступно этой учетной записи",
+          "reason_code": "allowed",
+          "value": true
+        }
+      },
+      "GameAddResponse": {
+        "properties": {
+          "authenticated": {
+            "type": "boolean",
+            "title": "Authenticated",
+            "default": false
+          },
+          "owner_id": {
+            "type": "integer",
+            "title": "Owner Id",
+            "default": -1
+          },
+          "login_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Method"
+          },
+          "mute_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mute Until"
+          },
+          "last_username_reset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Username Reset"
+          },
+          "last_password_reset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Password Reset"
+          },
+          "password_change_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password Change Available At"
+          },
+          "username_change_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username Change Available At"
+          },
+          "add": {
+            "$ref": "#/components/schemas/BaseRight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "add"
+        ],
+        "title": "GameAddResponse",
+        "example": {
+          "add": {
+            "reason": "Администратор может управлять этим разделом",
+            "reason_code": "admin",
+            "value": true
+          },
+          "authenticated": true,
+          "last_password_reset": "2026-02-07T18:15:45",
+          "last_username_reset": "2026-02-07T18:20:45",
+          "login_method": "password",
+          "mute_until": "2026-02-07T18:20:45",
+          "owner_id": 7,
+          "password_change_available_at": "2026-02-07T18:20:45",
+          "username_change_available_at": "2026-03-09T18:20:45"
+        }
+      },
+      "GameEditResponse": {
+        "properties": {
+          "title": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "description": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "short_description": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "screenshots": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "tags": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "genres": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "authors": {
+            "$ref": "#/components/schemas/BaseRight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "description",
+          "short_description",
+          "screenshots",
+          "tags",
+          "genres",
+          "authors"
+        ],
+        "title": "GameEditResponse",
+        "example": {
+          "authors": {
+            "reason": "Администратор может управлять этим разделом",
+            "reason_code": "admin",
+            "value": true
+          },
+          "description": {
+            "reason": "Администратор может управлять этим разделом",
+            "reason_code": "admin",
+            "value": true
+          },
+          "genres": {
+            "reason": "Администратор может управлять этим разделом",
+            "reason_code": "admin",
+            "value": true
+          },
+          "screenshots": {
+            "reason": "Администратор может управлять этим разделом",
+            "reason_code": "admin",
+            "value": true
+          },
+          "short_description": {
+            "reason": "Администратор может управлять этим разделом",
+            "reason_code": "admin",
+            "value": true
+          },
+          "tags": {
+            "reason": "Администратор может управлять этим разделом",
+            "reason_code": "admin",
+            "value": true
+          },
+          "title": {
+            "reason": "Администратор может управлять этим разделом",
+            "reason_code": "admin",
+            "value": true
+          }
+        }
+      },
+      "GameResponse": {
+        "properties": {
+          "authenticated": {
+            "type": "boolean",
+            "title": "Authenticated",
+            "default": false
+          },
+          "owner_id": {
+            "type": "integer",
+            "title": "Owner Id",
+            "default": -1
+          },
+          "login_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Method"
+          },
+          "mute_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mute Until"
+          },
+          "last_username_reset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Username Reset"
+          },
+          "last_password_reset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Password Reset"
+          },
+          "password_change_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password Change Available At"
+          },
+          "username_change_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username Change Available At"
+          },
+          "edit": {
+            "$ref": "#/components/schemas/GameEditResponse"
+          },
+          "delete": {
+            "$ref": "#/components/schemas/BaseRight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "edit",
+          "delete"
+        ],
+        "title": "GameResponse",
+        "example": {
+          "authenticated": true,
+          "delete": {
+            "reason": "Администратор может управлять этим разделом",
+            "reason_code": "admin",
+            "value": true
+          },
+          "edit": {
+            "authors": {
+              "reason": "Администратор может управлять этим разделом",
+              "reason_code": "admin",
+              "value": true
+            },
+            "description": {
+              "reason": "Администратор может управлять этим разделом",
+              "reason_code": "admin",
+              "value": true
+            },
+            "genres": {
+              "reason": "Администратор может управлять этим разделом",
+              "reason_code": "admin",
+              "value": true
+            },
+            "screenshots": {
+              "reason": "Администратор может управлять этим разделом",
+              "reason_code": "admin",
+              "value": true
+            },
+            "short_description": {
+              "reason": "Администратор может управлять этим разделом",
+              "reason_code": "admin",
+              "value": true
+            },
+            "tags": {
+              "reason": "Администратор может управлять этим разделом",
+              "reason_code": "admin",
+              "value": true
+            },
+            "title": {
+              "reason": "Администратор может управлять этим разделом",
+              "reason_code": "admin",
+              "value": true
+            }
+          },
+          "last_password_reset": "2026-02-07T18:15:45",
+          "last_username_reset": "2026-02-07T18:20:45",
+          "login_method": "password",
+          "mute_until": "2026-02-07T18:20:45",
+          "owner_id": 7,
+          "password_change_available_at": "2026-02-07T18:20:45",
+          "username_change_available_at": "2026-03-09T18:20:45"
+        }
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ModAddResponse": {
+        "properties": {
+          "authenticated": {
+            "type": "boolean",
+            "title": "Authenticated",
+            "default": false
+          },
+          "owner_id": {
+            "type": "integer",
+            "title": "Owner Id",
+            "default": -1
+          },
+          "login_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Method"
+          },
+          "mute_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mute Until"
+          },
+          "last_username_reset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Username Reset"
+          },
+          "last_password_reset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Password Reset"
+          },
+          "password_change_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password Change Available At"
+          },
+          "username_change_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username Change Available At"
+          },
+          "add": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "anonymous_add": {
+            "$ref": "#/components/schemas/BaseRight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "add",
+          "anonymous_add"
+        ],
+        "title": "ModAddResponse",
+        "example": {
+          "add": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "anonymous_add": {
+            "reason": "Для этого действия требуются дополнительные права",
+            "reason_code": "admin_required",
+            "value": false
+          },
+          "authenticated": true,
+          "last_password_reset": "2026-02-07T18:15:45",
+          "last_username_reset": "2026-02-07T18:20:45",
+          "login_method": "password",
+          "mute_until": "2026-02-07T18:20:45",
+          "owner_id": 7,
+          "password_change_available_at": "2026-02-07T18:20:45",
+          "username_change_available_at": "2026-03-09T18:20:45"
+        }
+      },
+      "ModEditResponse": {
+        "properties": {
+          "title": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "description": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "short_description": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "screenshots": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "new_version": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "authors": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "tags": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "dependencies": {
+            "$ref": "#/components/schemas/BaseRight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "description",
+          "short_description",
+          "screenshots",
+          "new_version",
+          "authors",
+          "tags",
+          "dependencies"
+        ],
+        "title": "ModEditResponse",
+        "example": {
+          "authors": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "dependencies": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "description": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "new_version": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "screenshots": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "short_description": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "tags": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "title": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          }
+        }
+      },
+      "ModRequest": {
+        "properties": {
+          "author_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Id"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          }
+        },
+        "type": "object",
+        "title": "ModRequest",
+        "example": {
+          "author_id": 15,
+          "mode": false
+        }
+      },
+      "ModResponse": {
+        "properties": {
+          "authenticated": {
+            "type": "boolean",
+            "title": "Authenticated",
+            "default": false
+          },
+          "owner_id": {
+            "type": "integer",
+            "title": "Owner Id",
+            "default": -1
+          },
+          "login_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Method"
+          },
+          "mute_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mute Until"
+          },
+          "last_username_reset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Username Reset"
+          },
+          "last_password_reset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Password Reset"
+          },
+          "password_change_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password Change Available At"
+          },
+          "username_change_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username Change Available At"
+          },
+          "info": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "catalog": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "edit": {
+            "$ref": "#/components/schemas/ModEditResponse"
+          },
+          "delete": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "download": {
+            "$ref": "#/components/schemas/BaseRight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "info",
+          "catalog",
+          "edit",
+          "delete",
+          "download"
+        ],
+        "title": "ModResponse",
+        "example": {
+          "authenticated": true,
+          "catalog": {
+            "reason": "Мод можно показывать в каталоге",
+            "reason_code": "catalog",
+            "value": true
+          },
+          "delete": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "download": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "edit": {
+            "authors": {
+              "reason": "Это право доступно этой учетной записи",
+              "reason_code": "allowed",
+              "value": true
+            },
+            "dependencies": {
+              "reason": "Это право доступно этой учетной записи",
+              "reason_code": "allowed",
+              "value": true
+            },
+            "description": {
+              "reason": "Это право доступно этой учетной записи",
+              "reason_code": "allowed",
+              "value": true
+            },
+            "new_version": {
+              "reason": "Это право доступно этой учетной записи",
+              "reason_code": "allowed",
+              "value": true
+            },
+            "screenshots": {
+              "reason": "Это право доступно этой учетной записи",
+              "reason_code": "allowed",
+              "value": true
+            },
+            "short_description": {
+              "reason": "Это право доступно этой учетной записи",
+              "reason_code": "allowed",
+              "value": true
+            },
+            "tags": {
+              "reason": "Это право доступно этой учетной записи",
+              "reason_code": "allowed",
+              "value": true
+            },
+            "title": {
+              "reason": "Это право доступно этой учетной записи",
+              "reason_code": "allowed",
+              "value": true
+            }
+          },
+          "info": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "last_password_reset": "2026-02-07T18:15:45",
+          "last_username_reset": "2026-02-07T18:20:45",
+          "login_method": "password",
+          "mute_until": "2026-02-07T18:20:45",
+          "owner_id": 7,
+          "password_change_available_at": "2026-02-07T18:20:45",
+          "username_change_available_at": "2026-03-09T18:20:45"
+        }
+      },
+      "ModpackAddResponse": {
+        "properties": {
+          "authenticated": {
+            "type": "boolean",
+            "title": "Authenticated",
+            "default": false
+          },
+          "owner_id": {
+            "type": "integer",
+            "title": "Owner Id",
+            "default": -1
+          },
+          "login_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Method"
+          },
+          "mute_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mute Until"
+          },
+          "last_username_reset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Username Reset"
+          },
+          "last_password_reset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Password Reset"
+          },
+          "password_change_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password Change Available At"
+          },
+          "username_change_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username Change Available At"
+          },
+          "add": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "anonymous_add": {
+            "$ref": "#/components/schemas/BaseRight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "add",
+          "anonymous_add"
+        ],
+        "title": "ModpackAddResponse",
+        "example": {
+          "add": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "anonymous_add": {
+            "reason": "Для этого действия требуются дополнительные права",
+            "reason_code": "admin_required",
+            "value": false
+          },
+          "authenticated": true,
+          "last_password_reset": "2026-02-07T18:15:45",
+          "last_username_reset": "2026-02-07T18:20:45",
+          "login_method": "password",
+          "mute_until": "2026-02-07T18:20:45",
+          "owner_id": 7,
+          "password_change_available_at": "2026-02-07T18:20:45",
+          "username_change_available_at": "2026-03-09T18:20:45"
+        }
+      },
+      "ModpackEditResponse": {
+        "properties": {
+          "title": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "description": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "short_description": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "authors": {
+            "$ref": "#/components/schemas/BaseRight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "description",
+          "short_description",
+          "authors"
+        ],
+        "title": "ModpackEditResponse",
+        "example": {
+          "authors": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "description": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "short_description": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "title": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          }
+        }
+      },
+      "ModpackRequest": {
+        "properties": {
+          "author_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Id"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          }
+        },
+        "type": "object",
+        "title": "ModpackRequest",
+        "example": {
+          "author_id": 15,
+          "mode": false
+        }
+      },
+      "ModpackResponse": {
+        "properties": {
+          "authenticated": {
+            "type": "boolean",
+            "title": "Authenticated",
+            "default": false
+          },
+          "owner_id": {
+            "type": "integer",
+            "title": "Owner Id",
+            "default": -1
+          },
+          "login_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Method"
+          },
+          "mute_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mute Until"
+          },
+          "last_username_reset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Username Reset"
+          },
+          "last_password_reset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Password Reset"
+          },
+          "password_change_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password Change Available At"
+          },
+          "username_change_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username Change Available At"
+          },
+          "info": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "catalog": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "edit": {
+            "$ref": "#/components/schemas/ModpackEditResponse"
+          },
+          "delete": {
+            "$ref": "#/components/schemas/BaseRight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "info",
+          "catalog",
+          "edit",
+          "delete"
+        ],
+        "title": "ModpackResponse",
+        "example": {
+          "authenticated": true,
+          "catalog": {
+            "reason": "Мод можно показывать в каталоге",
+            "reason_code": "catalog",
+            "value": true
+          },
+          "delete": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "edit": {
+            "authors": {
+              "reason": "Это право доступно этой учетной записи",
+              "reason_code": "allowed",
+              "value": true
+            },
+            "description": {
+              "reason": "Это право доступно этой учетной записи",
+              "reason_code": "allowed",
+              "value": true
+            },
+            "short_description": {
+              "reason": "Это право доступно этой учетной записи",
+              "reason_code": "allowed",
+              "value": true
+            },
+            "title": {
+              "reason": "Это право доступно этой учетной записи",
+              "reason_code": "allowed",
+              "value": true
+            }
+          },
+          "info": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "last_password_reset": "2026-02-07T18:15:45",
+          "last_username_reset": "2026-02-07T18:20:45",
+          "login_method": "password",
+          "mute_until": "2026-02-07T18:20:45",
+          "owner_id": 7,
+          "password_change_available_at": "2026-02-07T18:20:45",
+          "username_change_available_at": "2026-03-09T18:20:45"
+        }
+      },
+      "ModpacksRequest": {
+        "properties": {
+          "modpacks_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 1024,
+            "title": "Modpacks Ids"
+          },
+          "author_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Id"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          }
+        },
+        "type": "object",
+        "required": [
+          "modpacks_ids"
+        ],
+        "title": "ModpacksRequest",
+        "example": {
+          "modpacks_ids": [
+            1,
+            2,
+            3
+          ]
+        }
+      },
+      "ModsRequest": {
+        "properties": {
+          "mods_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 1024,
+            "title": "Mods Ids"
+          },
+          "author_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Id"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mods_ids"
+        ],
+        "title": "ModsRequest",
+        "example": {
+          "mods_ids": [
+            1,
+            2,
+            3
+          ]
+        }
+      },
+      "ProfileEditResponse": {
+        "properties": {
+          "nickname": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "grade": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "description": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "avatar": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "mute": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "password": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "rights": {
+            "$ref": "#/components/schemas/BaseRight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nickname",
+          "grade",
+          "description",
+          "avatar",
+          "mute",
+          "password",
+          "rights"
+        ],
+        "title": "ProfileEditResponse",
+        "example": {
+          "avatar": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "description": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "grade": {
+            "reason": "Администратор может управлять этим разделом",
+            "reason_code": "admin",
+            "value": true
+          },
+          "mute": {
+            "reason": "Администратор может управлять этим разделом",
+            "reason_code": "admin",
+            "value": true
+          },
+          "nickname": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "password": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "rights": {
+            "reason": "Администратор может управлять этим разделом",
+            "reason_code": "admin",
+            "value": true
+          }
+        }
+      },
+      "ProfileInfoResponse": {
+        "properties": {
+          "public": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/BaseRight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "public",
+          "meta"
+        ],
+        "title": "ProfileInfoResponse",
+        "example": {
+          "meta": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "public": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          }
+        }
+      },
+      "ProfileResponse": {
+        "properties": {
+          "authenticated": {
+            "type": "boolean",
+            "title": "Authenticated",
+            "default": false
+          },
+          "owner_id": {
+            "type": "integer",
+            "title": "Owner Id",
+            "default": -1
+          },
+          "login_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Method"
+          },
+          "mute_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mute Until"
+          },
+          "last_username_reset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Username Reset"
+          },
+          "last_password_reset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Password Reset"
+          },
+          "password_change_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password Change Available At"
+          },
+          "username_change_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username Change Available At"
+          },
+          "info": {
+            "$ref": "#/components/schemas/ProfileInfoResponse"
+          },
+          "edit": {
+            "$ref": "#/components/schemas/ProfileEditResponse"
+          },
+          "vote_for_reputation": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "write_comments": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "set_reactions": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "delete": {
+            "$ref": "#/components/schemas/BaseRight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "info",
+          "edit",
+          "vote_for_reputation",
+          "write_comments",
+          "set_reactions",
+          "delete"
+        ],
+        "title": "ProfileResponse",
+        "example": {
+          "authenticated": true,
+          "delete": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "edit": {
+            "avatar": {
+              "reason": "Это право доступно этой учетной записи",
+              "reason_code": "allowed",
+              "value": true
+            },
+            "description": {
+              "reason": "Это право доступно этой учетной записи",
+              "reason_code": "allowed",
+              "value": true
+            },
+            "grade": {
+              "reason": "Администратор может управлять этим разделом",
+              "reason_code": "admin",
+              "value": true
+            },
+            "mute": {
+              "reason": "Администратор может управлять этим разделом",
+              "reason_code": "admin",
+              "value": true
+            },
+            "nickname": {
+              "reason": "Это право доступно этой учетной записи",
+              "reason_code": "allowed",
+              "value": true
+            },
+            "password": {
+              "reason": "Это право доступно этой учетной записи",
+              "reason_code": "allowed",
+              "value": true
+            },
+            "rights": {
+              "reason": "Администратор может управлять этим разделом",
+              "reason_code": "admin",
+              "value": true
+            }
+          },
+          "info": {
+            "meta": {
+              "reason": "Это право доступно этой учетной записи",
+              "reason_code": "allowed",
+              "value": true
+            },
+            "public": {
+              "reason": "Это право доступно этой учетной записи",
+              "reason_code": "allowed",
+              "value": true
+            }
+          },
+          "last_password_reset": "2026-02-07T18:15:45",
+          "last_username_reset": "2026-02-07T18:20:45",
+          "login_method": "password",
+          "mute_until": "2026-02-07T18:20:45",
+          "owner_id": 7,
+          "password_change_available_at": "2026-02-07T18:20:45",
+          "set_reactions": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "username_change_available_at": "2026-03-09T18:20:45",
+          "vote_for_reputation": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
+          "write_comments": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          }
+        }
+      },
+      "SimpleCrudResponse": {
+        "properties": {
+          "authenticated": {
+            "type": "boolean",
+            "title": "Authenticated",
+            "default": false
+          },
+          "owner_id": {
+            "type": "integer",
+            "title": "Owner Id",
+            "default": -1
+          },
+          "login_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Method"
+          },
+          "mute_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mute Until"
+          },
+          "last_username_reset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Username Reset"
+          },
+          "last_password_reset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Password Reset"
+          },
+          "password_change_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password Change Available At"
+          },
+          "username_change_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username Change Available At"
+          },
+          "add": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "edit": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
+          "delete": {
+            "$ref": "#/components/schemas/BaseRight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "add",
+          "edit",
+          "delete"
+        ],
+        "title": "SimpleCrudResponse",
+        "example": {
+          "add": {
+            "reason": "Администратор может управлять этим разделом",
+            "reason_code": "admin",
+            "value": true
+          },
+          "authenticated": true,
+          "delete": {
+            "reason": "Администратор может управлять этим разделом",
+            "reason_code": "admin",
+            "value": true
+          },
+          "edit": {
+            "reason": "Администратор может управлять этим разделом",
+            "reason_code": "admin",
+            "value": true
+          },
+          "last_password_reset": "2026-02-07T18:15:45",
+          "last_username_reset": "2026-02-07T18:20:45",
+          "login_method": "password",
+          "mute_until": "2026-02-07T18:20:45",
+          "owner_id": 7,
+          "password_change_available_at": "2026-02-07T18:20:45",
+          "username_change_available_at": "2026-03-09T18:20:45"
+        }
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

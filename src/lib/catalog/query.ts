@@ -1,0 +1,45 @@
+import type { CatalogKind } from '#lib/api/types.ts';
+
+export const PAGE_SIZE = 30;
+const allowedSort = {
+  mod: ['downloads','name','rating','size_direct','size_torrent','size_unpacked','created_at','file_updated_at','updated_at','dependents_count'],
+  game: ['mods_downloads','mods_count','name','created_at'],
+  modpack: ['downloads','name','rating','created_at','updated_at']
+};
+export function positiveId(value: string | null): number | undefined {
+  if (!value || !/^\d+$/.test(value)) return undefined;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed>0 ? parsed : undefined;
+}
+function numericList(params: URLSearchParams, name: string) {
+  return [...new Set(params.getAll(name).flatMap(v=>v.split(/[,_]/)).map(positiveId).filter((v):v is number=>v!==undefined))];
+}
+export function catalogKind(params: URLSearchParams): CatalogKind {
+  const kind=params.get('kind');
+  if(kind==='game'||kind==='mod'||kind==='modpack')return kind;
+  if(params.get('sgame')==='yes')return 'game';
+  return params.get('catalog_kind')==='modpack'?'modpack':params.has('game')||params.get('sgame')==='no'?'mod':'game';
+}
+export function parseCatalog(params: URLSearchParams, authorId?:number, forcedKind?:CatalogKind) {
+  const kind=forcedKind??catalogKind(params);
+  const rawSort=params.get('sort')??'';
+  const sort=allowedSort[kind].includes(rawSort.replace(/^-/,'').toLowerCase()) ? rawSort.toLowerCase() : kind==='game'?'-mods_downloads':'-downloads';
+  const page=Number(params.get('page')??0);
+  const game=positiveId(params.get('game')??params.get('game_id'));
+  const author=authorId??positiveId(params.get('author_id')??params.get('user'));
+  const adult=Number(params.get('adult')??0);
+  const size=(name:string)=>{
+    const raw=params.get(name);
+    if(raw===null||!/^\d+$/.test(raw))return undefined;
+    const n=Number(raw);
+    return Number.isSafeInteger(n)?n:undefined;
+  };
+  return {kind,sort,page:Number.isSafeInteger(page)&&page>=0?page:0,game,author,name:(params.get('name')??'').trim().slice(0,128),
+    adult:[-1,0,1].includes(adult)?adult:0,showNotPublic:params.get('show_not_public')==='true',
+    tags:numericList(params,'tags'),excludedTags:numericList(params,'excluded_tags'),
+    dependencies:numericList(params,'dependencies'),excludedDependencies:numericList(params,'excluded_dependencies'),excludedConflicts:numericList(params,'excluded_conflicts'),
+    independent:params.get('independents')==='yes'||params.get('depen')==='yes',
+    genres:numericList(params,'genres'),gameType:params.get('game_type')??params.get('types')??'all',
+    directMin:size('size_direct_min'),directMax:size('size_direct_max'),torrentMin:size('size_torrent_min'),torrentMax:size('size_torrent_max'),unpackedMin:size('size_unpacked_min'),unpackedMax:size('size_unpacked_max')};
+}
+export type CatalogQuery=ReturnType<typeof parseCatalog>;

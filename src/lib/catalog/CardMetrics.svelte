@@ -1,0 +1,28 @@
+<script lang="ts">
+  import type {CatalogCard} from '#lib/api/types.ts';
+  import {formatNumber,formatSize} from '#lib/format.ts';
+  import Icon from '#lib/ui/Icon.svelte';
+  let {card,table=false}:{card:CatalogCard;table?:boolean}=$props();
+</script>
+{#if table}
+  <div class="table-metrics">
+    <span><Icon name="download"/>{formatNumber(card.downloads)}</span>
+    {#if card.kind==='mod'}<span><small title="Прямое скачивание">{formatSize(card.sizeDirect)}</small><small title="Распакованный размер">{formatSize(card.sizeUnpacked)}</small></span>
+    {:else if card.kind==='game'}<span>{formatNumber(card.modsCount)} модов</span>
+    {:else}<span>{card.rating??0}%</span>{/if}
+  </div>
+{:else}
+  <div class="metrics">
+    <span title="Скачивания"><Icon name="download" size={14}/>{formatNumber(card.downloads)}</span>
+    {#if card.kind==='mod'}<span title="Размер прямого скачивания">{formatSize(card.sizeDirect)}</span>
+    {:else if card.kind==='game'}<span>{formatNumber(card.modsCount)} модов</span>{/if}
+  </div>
+{/if}
+<style>
+  .metrics{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--muted);gap:5px}
+  .metrics span,.table-metrics span{display:flex;align-items:center;gap:3px}
+  .table-metrics{display:grid;grid-template-columns:110px 130px;align-items:center;gap:8px;text-align:right;font-size:14px;color:var(--secondary)}
+  .table-metrics span{justify-content:flex-end}.table-metrics span:last-child{flex-direction:column;align-items:flex-end;gap:1px}
+  small{font-size:12px;color:var(--muted)}
+  @media(max-width:620px){.table-metrics{display:none}}
+</style>

@@ -1,0 +1,12 @@
+{
+  "name": "ow-openapi-generation",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "openapi-typescript ../../api/manager.json -o ../../src/lib/api/manager.d.ts && openapi-typescript ../../api/access.json -o ../../src/lib/api/access.d.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}
