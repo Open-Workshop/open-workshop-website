@@ -16,6 +16,8 @@
     close: 'm5 5 14 14M19 5 5 19',
     chevron: 'm9 5 7 7-7 7',
     plus: 'M12 4v16M4 12h16',
+    minus: 'M4 12h16',
+    conflict: 'M12 3 2 21h20L12 3Zm0 6v5m0 3v1',
     check: 'm4 12 5 5L20 6',
     edit: 'm3 17 14-14 4 4L7 21H3zM14 6l4 4',
     link: 'M8 16l8-8M10 6l2-2a6 6 0 0 1 8 8l-2 2M14 18l-2 2a6 6 0 0 1-8-8l2-2',

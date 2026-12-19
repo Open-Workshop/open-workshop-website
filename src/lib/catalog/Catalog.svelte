@@ -12,7 +12,8 @@
   import CardMetrics from './CardMetrics.svelte';
   import RangeFilter from './RangeFilter.svelte';
   import { scrollCatalog } from './scroll';
-  import EntityPicker from '#lib/ui/EntityPicker.svelte';
+  import FilterOptions from './FilterOptions.svelte';
+  import { PAGE_SIZE } from './query';
   import CardImage from './CardImage.svelte';
   import { fetchBlurhashes, type Hash } from './blurhash-client';
   import type { PublicConfig } from '#lib/config.ts';
@@ -28,7 +29,9 @@
   let filterDialog = $state<HTMLDialogElement>();
   let filterButton: HTMLButtonElement;
   let previewTrigger: HTMLElement | null = null;
-  let isNavigating = $derived(Boolean(navigating.to));
+  let isNavigating = $derived(
+    Boolean(navigating.to && navigating.to.url.pathname === page.url.pathname),
+  );
   $effect(() => {
     if (mobile && selected && previewDialog && !previewDialog.open) previewDialog.showModal();
   });
@@ -46,6 +49,10 @@
   let extra = $state<CatalogCard[]>([]);
   let extraPagination = $state<Data['pagination'] | null>(null);
   let loadingMore = $state(false);
+  let dependencyNames = $state<Record<number, string>>({});
+  $effect(() => {
+    for (const entry of data.dependencyOptions) dependencyNames[entry.id] = entry.name;
+  });
   let loadError = $state('');
   let generation = 0;
   let previousItems = untrack(() => data.items);
@@ -125,6 +132,14 @@
   });
   let pagination = $derived(extraPagination ?? data.pagination);
   let list = $derived([...data.items, ...extra]);
+  let placeholders = $derived(
+    loadingMore
+      ? Math.min(
+          PAGE_SIZE,
+          Math.max(0, pagination.total - (pagination.page + 1) * pagination.page_size),
+        )
+      : 0,
+  );
   let hashes = $state<Record<string, Hash>>({});
   let requested = new Set<string>();
   $effect(() => {
@@ -213,7 +228,7 @@
     return url.pathname + url.search;
   }
   async function loadMore() {
-    if (loadingMore || !pagination.has_next) return;
+    if (loadingMore || isNavigating || !pagination.has_next) return;
     loadingMore = true;
     loadError = '';
     const current = generation;
@@ -223,7 +238,9 @@
     if (data.query.author) url.searchParams.set('author_id', String(data.query.author));
     url.searchParams.set('page', String(pagination.page + 1));
     try {
-      const response = await fetch(url);
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(data.config.requestTimeoutMs),
+      });
       if (!response.ok) throw new Error('Не удалось загрузить каталог');
       const result = (await response.json()) as {
         items: CatalogCard[];
@@ -273,6 +290,10 @@
       changes.dependencies = data.query.dependencies.filter((v) => v !== id).join(',');
     navigate(changes);
   }
+  function selectDependency(key: string, entry: { id: number; name: string }, values: number[]) {
+    dependencyNames[entry.id] = entry.name;
+    toggleList(key, entry.id, values);
+  }
   function setMode(value: 'grid' | 'table') {
     mode = value;
     selected = null;
@@ -302,6 +323,39 @@
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return { destroy: () => observer.disconnect() };
+  }
+  function placePreview(node: HTMLElement) {
+    const parent = node.parentElement!;
+    function measure() {
+      const rect = parent.getBoundingClientRect();
+      const top = Math.max(
+        catalogHeader.getBoundingClientRect().bottom,
+        document.querySelector('.site-header')?.getBoundingClientRect().bottom ?? 0,
+      );
+      const bottomSpace = window.innerHeight - rect.bottom;
+      const topSpace = rect.top - Math.max(0, top);
+      const above = bottomSpace < 180 && topSpace > bottomSpace;
+      node.classList.toggle('above', above);
+      node.style.maxHeight =
+        Math.max(
+          100,
+          (above ? topSpace : bottomSpace) /
+            (Number(getComputedStyle(document.documentElement).zoom) || 1) -
+            6,
+        ) + 'px';
+    }
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(parent);
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, { passive: true });
+    return {
+      destroy: () => {
+        observer.disconnect();
+        window.removeEventListener('resize', measure);
+        window.removeEventListener('scroll', measure);
+      },
+    };
   }
   function show(card: CatalogCard, trigger?: EventTarget | null) {
     previewTrigger = trigger instanceof HTMLElement ? trigger : null;
@@ -391,66 +445,75 @@
           onchange={(e) => navigate({ independents: e.currentTarget.checked ? 'yes' : null })}
         />Независимые моды
       </label>
-      {#each [{ key: 'dependencies', label: 'Зависимости', ids: data.query.dependencies }, { key: 'excluded_dependencies', label: 'Исключить зависимость', ids: data.query.excludedDependencies }, { key: 'excluded_conflicts', label: 'Исключить конфликт', ids: data.query.excludedConflicts }] as filter}
-        <details>
-          <summary>{filter.label}</summary>
-          <div class="chips">
-            {#each filter.ids as id}<button
-                class="tag"
-                onclick={() => toggleList(filter.key, id, filter.ids)}
-              >
-                #{id} ×
-              </button>{/each}
-          </div>
-          <EntityPicker
-            config={data.config}
-            kind="mod"
-            gameId={data.query.game}
-            placeholder="Найти мод"
-            onselect={(v) => toggleList(filter.key, v.id, filter.ids)}
-            disabled={data.query.independent && filter.key !== 'excluded_conflicts'}
-          />
-        </details>
+      <FilterOptions
+        config={data.config}
+        kind="mod"
+        gameId={data.query.game}
+        actions={[
+          {
+            label: 'Требовать зависимость',
+            icon: 'plus',
+            active: (id) => data.query.dependencies.includes(id),
+            disabled: data.query.independent,
+            run: (entry) => selectDependency('dependencies', entry, data.query.dependencies),
+          },
+          {
+            label: 'Исключить зависимость',
+            icon: 'minus',
+            active: (id) => data.query.excludedDependencies.includes(id),
+            disabled: data.query.independent,
+            danger: true,
+            run: (entry) =>
+              selectDependency('excluded_dependencies', entry, data.query.excludedDependencies),
+          },
+          {
+            label: 'Исключить конфликтующие моды',
+            icon: 'conflict',
+            active: (id) => data.query.excludedConflicts.includes(id),
+            danger: true,
+            run: (entry) =>
+              selectDependency('excluded_conflicts', entry, data.query.excludedConflicts),
+          },
+        ]}
+      />
+      {#each [{ key: 'dependencies', label: 'Зависимости', ids: data.query.dependencies }, { key: 'excluded_dependencies', label: 'Исключённые зависимости', ids: data.query.excludedDependencies }, { key: 'excluded_conflicts', label: 'Без конфликтов с', ids: data.query.excludedConflicts }] as filter (filter.key)}
+        {#if filter.ids.length}<div class="chosen-filter">
+            <small>{filter.label}</small>
+            <div class="chips">
+              {#each filter.ids as id (id)}<button
+                  class="tag"
+                  title="Снять фильтр"
+                  onclick={() => toggleList(filter.key, id, filter.ids)}
+                >
+                  {dependencyNames[id] ?? '#' + id}<Icon name="close" size={13} />
+                </button>{/each}
+            </div>
+          </div>{/if}
       {/each}
     {/if}
     <div class="filter-head"><strong>Теги</strong></div>
     {#if data.game}
-      <EntityPicker
+      <FilterOptions
         config={data.config}
         kind="tag"
         gameId={data.query.game}
-        placeholder="Найти тег"
-        onselect={(v) => {
-          if (!data.query.tags.includes(v.id)) toggleList('tags', v.id, data.query.tags);
-        }}
+        initial={data.tags}
+        actions={[
+          {
+            label: 'Включить',
+            icon: 'plus',
+            active: (id) => data.query.tags.includes(id),
+            run: (entry) => toggleList('tags', entry.id, data.query.tags),
+          },
+          {
+            label: 'Исключить',
+            icon: 'minus',
+            active: (id) => data.query.excludedTags.includes(id),
+            danger: true,
+            run: (entry) => toggleList('excluded_tags', entry.id, data.query.excludedTags),
+          },
+        ]}
       />
-      {#each Array.from(new Map(data.tags.map( (tag) => [tag.group?.id ?? 0, tag.group?.name ?? 'Основные'] ))) as [groupId, groupName]}
-        <details open>
-          <summary>
-            {groupName}
-          </summary>{#each data.tags.filter((tag) => (tag.group?.id ?? 0) === groupId) as tag (tag.id)}
-            <div class="tag-row">
-              <label class="check">
-                <input
-                  type="checkbox"
-                  checked={data.query.tags.includes(tag.id)}
-                  onchange={() => toggleList('tags', tag.id, data.query.tags)}
-                />{tag.name}
-              </label><button
-                aria-label={'Исключить ' + tag.name}
-                title={data.query.excludedTags.includes(tag.id)
-                  ? 'Вернуть тег в выдачу'
-                  : 'Исключить тег'}
-                aria-pressed={data.query.excludedTags.includes(tag.id)}
-                class:excluded={data.query.excludedTags.includes(tag.id)}
-                onclick={() => toggleList('excluded_tags', tag.id, data.query.excludedTags)}
-              >
-                {data.query.excludedTags.includes(tag.id) ? '×' : '−'}
-              </button>
-            </div>
-          {/each}
-        </details>
-      {/each}
     {:else}<p class="muted">Выберите игру, чтобы увидеть её теги.</p>{/if}
   {/if}
 {/snippet}
@@ -477,8 +540,17 @@
   </div>
 {/snippet}
 <svelte:window
+  onpointerdown={(e) => {
+    if (
+      selected &&
+      !mobile &&
+      e.target instanceof Element &&
+      !e.target.closest('[data-card-id], .inline-preview')
+    )
+      closePreview();
+  }}
   onkeydown={(e) => {
-    if (e.key === 'Escape' && !mobile) closePreview();
+    if (e.key === 'Escape' && !mobile && selected && !e.defaultPrevented) closePreview();
   }}
 />
 <section class="catalog-header" bind:this={catalogHeader}>
@@ -585,11 +657,26 @@
               <CardImage src={card.logo} hash={hashes[card.logo]} />
               <div class="card-body"><strong>{card.name}</strong><CardMetrics {card} /></div>
             </a>
-            {#if selected?.id === card.id}<div class="inline-preview">
+            {#if selected?.id === card.id && !mobile}<div class="inline-preview" use:placePreview>
                 {@render preview(card)}
               </div>{/if}
           </article>
         {/each}
+        {#each Array.from({ length: placeholders }) as _, index (index)}<article
+            class="card skeleton-card"
+            use:masonry
+            aria-hidden="true"
+          >
+            <div class="skeleton-media skeleton-shimmer"></div>
+            <div class="card-body">
+              <span class="skeleton-title skeleton-shimmer"></span>
+              <div class="skeleton-metrics">
+                <span class="skeleton-shimmer"></span><span class="skeleton-shimmer"></span><span
+                  class="skeleton-shimmer"
+                ></span>
+              </div>
+            </div>
+          </article>{/each}
       </div>
     {:else}
       <div class="table-heading">
@@ -609,8 +696,8 @@
       <div class="catalog-table">
         {#each list as card (card.id)}
           <article data-card-id={card.id} class:selected={selected?.id === card.id}>
-            <div class="table-row" class:expanded={selected?.id === card.id}>
-              <img src={card.logo} loading="lazy" alt="" />
+            <div class="table-row">
+              <div class="row-image"><CardImage src={card.logo} hash={hashes[card.logo]} /></div>
               <div class="row-title">
                 <a
                   href={cardLink(card)}
@@ -624,19 +711,11 @@
                   aria-expanded={selected?.id === card.id}
                 >
                   <strong>{card.name}</strong>
-                </a>{#if selected?.id === card.id}<div class="description row-full">
-                    {@html card.shortHtml}
-                  </div>{:else}<div class="short">
-                    {shortText(card.shortDescription)}
-                  </div>{/if}
+                </a>
+                <div class="short">{shortText(card.shortDescription)}</div>
               </div>
               <div class="row-side">
-                <CardMetrics {card} table />{#if selected?.id === card.id}<a
-                    class="primary row-open"
-                    href={cardLink(card)}
-                  >
-                    Открыть <Icon name="chevron" />
-                  </a>{/if}
+                <CardMetrics {card} table />
               </div>
               <button
                 type="button"
@@ -651,11 +730,28 @@
                   />{/if}
               </button>
             </div>
+            {#if selected?.id === card.id && !mobile}<div
+                class="inline-preview table-preview row-full"
+                use:placePreview
+              >
+                {@render preview(card)}
+              </div>{/if}
           </article>
         {/each}
+        {#each Array.from({ length: placeholders }) as _, index (index)}<div
+            class="table-row skeleton-row"
+            aria-hidden="true"
+          >
+            <span class="skeleton-thumb skeleton-shimmer"></span>
+            <div class="row-title">
+              <span class="skeleton-title skeleton-shimmer"></span><span
+                class="skeleton-line skeleton-shimmer"
+              ></span>
+            </div>
+          </div>{/each}
       </div>
     {/if}
-    {#if !list.length}<div class="empty stack">
+    {#if !list.length && !isNavigating}<div class="empty stack">
         <strong>Ничего не найдено</strong>
         {#if data.query.name}<div class="empty-links">
             {#each [['mod', 'Искать в модах'], ['modpack', 'Искать в модпаках'], ['game', 'Искать в играх']] as [kind, label]}{#if kind !== data.query.kind}<a
@@ -764,10 +860,6 @@
   }
   .filters .filter-head strong {
     font-size: 14px;
-  }
-  .filters details summary {
-    font-weight: 400;
-    color: var(--secondary);
   }
   .filters .check {
     color: var(--secondary);
@@ -902,27 +994,6 @@
     height: 15px;
     flex: none;
   }
-  details summary {
-    cursor: pointer;
-    font-weight: 700;
-    font-size: 13px;
-    margin: 6px 0;
-  }
-  .tag-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 5px;
-    padding: 3px 0;
-  }
-  .tag-row button {
-    padding: 0 6px;
-    font-size: 14px;
-  }
-  .tag-row .excluded {
-    color: var(--danger);
-    border-color: var(--danger);
-  }
   .catalog-main .empty.stack {
     align-items: center;
   }
@@ -977,10 +1048,47 @@
     min-width: 0;
     border: 1px solid var(--border);
     border-radius: 4px;
-    overflow: hidden;
+    position: relative;
     background: var(--card);
     align-self: start;
     grid-row-end: span 38;
+  }
+  .skeleton-card {
+    pointer-events: none;
+  }
+  .skeleton-media {
+    aspect-ratio: 518/281;
+  }
+  .skeleton-title {
+    display: block;
+    height: 15px;
+    width: 76%;
+    margin: 4px 0;
+    border-radius: 4px;
+  }
+  .skeleton-metrics {
+    display: flex;
+    gap: 8px;
+  }
+  .skeleton-metrics span {
+    display: block;
+    width: 28%;
+    height: 12px;
+    border-radius: 4px;
+  }
+  .skeleton-thumb {
+    width: 80px;
+    height: 45px;
+    flex: none;
+    border-radius: 3px;
+  }
+  .skeleton-line {
+    height: 11px;
+    width: 90%;
+    border-radius: 3px;
+  }
+  .skeleton-row {
+    border-bottom: 1px solid var(--border);
   }
   .card:hover {
     border-color: var(--muted);
@@ -992,7 +1100,8 @@
     text-align: left;
     background: transparent;
     border: 0;
-    border-radius: 0;
+    border-radius: 3px;
+    overflow: hidden;
   }
   .card-body {
     display: flex;
@@ -1007,6 +1116,8 @@
     display: block;
   }
   .selected {
+    position: relative;
+    z-index: 12;
     outline: 1px solid var(--focus);
     outline-offset: -1px;
   }
@@ -1025,6 +1136,7 @@
     gap: 8px;
   }
   .catalog-table article {
+    position: relative;
     border-bottom: 1px solid var(--border);
   }
   .table-row {
@@ -1038,14 +1150,6 @@
     border-radius: 0;
     background: transparent;
     text-align: left;
-  }
-  .table-row img {
-    width: 105px;
-    height: 60px;
-    object-fit: contain;
-    border-radius: 3px;
-    background: var(--surface);
-    flex: none;
   }
   .row-title {
     flex: 1;
@@ -1075,10 +1179,37 @@
     vertical-align: middle;
   }
   .inline-preview {
+    position: absolute;
+    overflow: auto;
+    overscroll-behavior: contain;
+    z-index: 13;
+    top: 100%;
+    left: -1px;
+    right: -1px;
     padding: 12px;
-    border-top: 1px solid var(--border);
-    background: var(--surface);
+    border: 1px solid var(--focus);
+    border-radius: 0 0 5px 5px;
+    background: var(--card);
+    box-shadow: 0 12px 24px #0007;
   }
+  .inline-preview:global(.above) {
+    top: auto;
+    bottom: 100%;
+    border-radius: 5px 5px 0 0;
+  }
+  .table-preview {
+    width: min(600px, 100%);
+    left: 0;
+    right: auto;
+  }
+  .chosen-filter {
+    display: grid;
+    gap: 4px;
+  }
+  .chosen-filter small {
+    color: var(--muted);
+  }
+
   .preview-content {
     animation: preview-in 150ms ease-out;
     display: grid;
@@ -1257,10 +1388,6 @@
       gap: 9px;
       padding: 7px 4px;
     }
-    .table-row img {
-      width: 84px;
-      height: 50px;
-    }
     .table-heading div {
       display: none;
     }
@@ -1303,9 +1430,6 @@
       object-fit: contain;
       border-radius: 4px;
     }
-    .filter-sheet .tag-row {
-      padding: 5px 0;
-    }
     .pagination {
       font-size: 12px;
       gap: 6px;
@@ -1316,19 +1440,21 @@
     padding: 6px 7px;
     min-height: 54px;
   }
-  .table-row > img {
+  .row-image {
     width: 80px;
     height: 45px;
+    flex: none;
+    overflow: hidden;
+    border-radius: 3px;
   }
-  .table-row.expanded {
-    align-items: flex-start;
-    background: var(--card);
-    padding: 11px 9px;
-    min-height: 115px;
+  .row-image :global(.media) {
+    min-height: 0;
+    height: 100%;
   }
-  .table-row.expanded > img {
-    width: 105px;
-    height: 60px;
+  .row-image :global(img) {
+    height: 100%;
+    width: 100%;
+    object-fit: contain;
   }
   .row-toggle {
     display: block;
@@ -1350,7 +1476,6 @@
     color: var(--muted);
   }
   .row-full {
-    max-height: 275px;
     overflow: auto;
   }
   .row-full :global(img) {
@@ -1363,20 +1488,12 @@
     gap: 10px;
     align-self: stretch;
   }
-  .row-open {
-    margin-left: auto;
-    width: 100%;
-    font-size: 13px;
-  }
   .row-arrow {
     border: 0;
     background: transparent;
     padding: 4px;
     align-self: center;
     color: var(--muted);
-  }
-  .expanded .row-arrow {
-    align-self: flex-start;
   }
   .table-heading div {
     padding-right: 34px;
@@ -1415,18 +1532,13 @@
     .catalog-main {
       padding-top: 5px;
     }
-    .table-row.expanded > img,
-    .table-row > img {
+    .row-image {
       width: 74px;
       height: 44px;
     }
     .row-side,
     .row-full {
       display: none;
-    }
-    .table-row.expanded {
-      min-height: 54px;
-      padding: 6px 7px;
     }
     .row-arrow {
       margin-left: auto;

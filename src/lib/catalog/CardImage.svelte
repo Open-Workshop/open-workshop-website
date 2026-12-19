@@ -29,8 +29,10 @@
 
 <div
   class="media"
-  style:aspect-ratio={!loaded && hash ? hash.width + ' / ' + hash.height : undefined}
+  class:waiting={!loaded}
+  style:aspect-ratio={!loaded ? (hash ? hash.width + ' / ' + hash.height : '518 / 281') : undefined}
 >
+  {#if !loaded}<div class="image-skeleton skeleton-shimmer" aria-hidden="true"></div>{/if}
   {#if hash && !loaded}<canvas bind:this={canvas} hidden={!painted} aria-hidden="true"
     ></canvas>{/if}
   <img
@@ -38,10 +40,16 @@
     src={actual || src}
     alt=""
     loading="lazy"
-    class:visible={loaded || !painted}
+    class:visible={loaded}
     onload={() => (loaded = true)}
     onerror={() => {
-      if (actual !== fallbackImage) actual = fallbackImage;
+      if (actual !== fallbackImage) {
+        actual = fallbackImage;
+        loaded = false;
+        painted = false;
+      } else {
+        loaded = true;
+      }
     }}
   />
 </div>
@@ -61,9 +69,14 @@
     max-height: 300px;
     object-fit: contain;
     opacity: 0;
+    transition: opacity 180ms ease;
   }
   img.visible {
     opacity: 1;
+  }
+  .image-skeleton {
+    position: absolute;
+    inset: 0;
   }
   canvas {
     position: absolute;
@@ -72,10 +85,22 @@
     inset: 0;
     object-fit: cover;
   }
-  .media:has(canvas) img {
+  .media.waiting img {
     position: absolute;
     inset: 0;
     height: 100%;
+  }
+  @media (scripting: none) {
+    img {
+      opacity: 1;
+    }
+    .image-skeleton {
+      display: none;
+    }
+    .media.waiting img {
+      position: static;
+      height: auto;
+    }
   }
   @media (max-width: 912px) {
     .media,

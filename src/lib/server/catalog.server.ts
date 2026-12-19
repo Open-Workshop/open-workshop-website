@@ -148,7 +148,10 @@ export async function fetchCatalogFilters(
   query: ReturnType<typeof parseCatalog>,
 ) {
   const { manager } = requestClients(event);
-  const [game, tags, genres, feed] = await Promise.all([
+  const dependencyIds = [
+    ...new Set([...query.dependencies, ...query.excludedDependencies, ...query.excludedConflicts]),
+  ];
+  const [game, tags, genres, feed, dependencies] = await Promise.all([
     query.game && query.kind !== 'game'
       ? manager
           .GET('/games/{game_id}', {
@@ -179,6 +182,15 @@ export async function fetchCatalogFilters(
           })
           .then(unwrap)
       : null,
+    dependencyIds.length
+      ? manager
+          .GET('/mods', {
+            params: {
+              query: { ids: dependencyIds, page_size: Math.min(50, dependencyIds.length) },
+            },
+          })
+          .then(unwrap)
+      : null,
   ]);
   // The initial filter list is deliberately bounded. Search additional tags
   // through the scoped picker and retain selected tags outside that first page.
@@ -201,5 +213,6 @@ export async function fetchCatalogFilters(
     tags: [...found, ...selected],
     genres: genres?.items ?? [],
     feed,
+    dependencyOptions: dependencies?.items.map(({ id, name }) => ({ id, name })) ?? [],
   };
 }

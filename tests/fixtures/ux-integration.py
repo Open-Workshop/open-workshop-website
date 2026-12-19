@@ -19,6 +19,27 @@ with sync_playwright() as pw:
         page.locator('.card-button').first.wait_for()
         assert page.evaluate('getComputedStyle(document.documentElement).zoom') == '1.2'
 
+        if mobile:
+            page.locator('.filter-button').click()
+        search = page.get_by_role('searchbox', name='Найти мод', exact=True)
+        search.scroll_into_view_if_needed()
+        search_height = search.locator('..').bounding_box()['height']
+        search.fill('a')
+        results = page.get_by_role('region', name='Результаты поиска модов')
+        results.locator('.option-row').first.wait_for()
+        count = results.locator('.option-row').count()
+        assert 0 < count <= 10
+        assert results.locator('.option-logo').count() == count
+        assert results.get_by_text('Показать ещё').count() == 0
+        assert abs(search.locator('..').bounding_box()['height'] - search_height) < 1
+        bounds = results.bounding_box()
+        assert 0 <= bounds['x'] and bounds['x'] + bounds['width'] <= width + 1
+        page.keyboard.press('Escape')
+        results.wait_for(state='hidden')
+        if mobile:
+            page.get_by_role('button', name='Показать результаты').click()
+        page.evaluate('window.scrollTo(0, 0)')
+
         def login_trigger():
             if mobile:
                 page.locator('.account-toggle').click()

@@ -23,12 +23,31 @@ export function openAuthWindow(
   const initial = cookie('accessJS');
   const initialUser = cookie('userID');
   const authMarker = cookie('owAuthEvent');
-  const popup = window.open(path, 'ow-login', 'popup,width=440,height=620');
+  const width = Math.min(480, window.screen.availWidth);
+  const height = Math.min(710, Math.max(100, window.screen.availHeight - 80));
+  const centerX = window.screenX + window.outerWidth / 2;
+  const centerY = window.screenY + window.outerHeight / 2;
+  const left = Math.round(centerX - width / 2);
+  const top = Math.round(centerY - (height + 80) / 2);
+  const popup = window.open(
+    path,
+    'ow-login',
+    `popup,width=${width},height=${height},left=${left},top=${top}`,
+  );
   if (!popup) {
     onMessage('Разрешите всплывающие окна для авторизации');
     return;
   }
   activeWindow = popup;
+  // The actual outer size includes browser decorations, which vary by platform.
+  try {
+    popup.moveTo(
+      Math.round(centerX - popup.outerWidth / 2),
+      Math.round(centerY - popup.outerHeight / 2),
+    );
+  } catch {
+    // Some browsers restrict window positioning.
+  }
   const until = Date.now() + config.oauthTimeoutMs;
   const timer = setInterval(() => {
     const changed =

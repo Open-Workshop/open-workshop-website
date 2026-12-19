@@ -81,16 +81,19 @@
       message = '';
       open = true;
       const client = managerClient(config);
+      const signal = AbortSignal.timeout(config.requestTimeoutMs);
       const common = { name: query.trim() || undefined, page_size: 15 };
       try {
         let next: { id: number; name: string }[] = [];
         if (kind === 'game')
-          next = checked(await client.GET('/games', { params: { query: common } }))?.items ?? [];
+          next =
+            checked(await client.GET('/games', { params: { query: common }, signal }))?.items ?? [];
         if (kind === 'mod')
           next =
             checked(
               await client.GET('/mods', {
                 params: { query: { ...common, game_id: gameId ?? undefined } },
+                signal,
               }),
             )?.items ?? [];
         if (kind === 'modpack')
@@ -98,6 +101,7 @@
             checked(
               await client.GET('/modpacks', {
                 params: { query: { ...common, game_id: gameId ?? undefined } },
+                signal,
               }),
             )?.items ?? [];
         if (kind === 'tag')
@@ -105,14 +109,18 @@
             checked(
               await client.GET('/tags', {
                 params: { query: { ...common, game_id: gameId ?? undefined } },
+                signal,
               }),
             )?.items ?? [];
         if (kind === 'genre')
-          next = checked(await client.GET('/genres', { params: { query: common } }))?.items ?? [];
+          next =
+            checked(await client.GET('/genres', { params: { query: common }, signal }))?.items ??
+            [];
         if (kind === 'profile') {
           const response = checked(
             await client.GET('/profiles', {
               params: { query: { username: query.trim(), page_size: 15 } },
+              signal,
             }),
           );
           next = response?.items.map((item) => ({ id: item.id, name: item.username })) ?? [];
