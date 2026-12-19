@@ -1542,7 +1542,8 @@ async def _build_mod_render_context(
     info_result["tags"] = tags
 
     authors = await _load_entity_authors(handler, info_result.get("authors") or {})
-    info_result["size"] = await tool.size_format(info_result.get("size"))
+    info_result["size_direct"] = await tool.size_format(info_result.get("size_direct"))
+    info_result["size_torrent"] = await tool.size_format(info_result.get("size_torrent"))
     info_result["size_unpacked"] = await tool.size_format(info_result.get("size_unpacked"))
 
     resources = _normalize_resources_payload(resources_payload)
@@ -1979,7 +1980,8 @@ async def _render_modpack_edit_page(handler, modpack_id, mod_access, right_edit_
 
     authors = await _load_entity_authors(handler, info_result.get("authors") or {})
     _prepare_description_and_rating(info_result)
-    info_result["size"] = ""
+    info_result["size_direct"] = ""
+    info_result["size_torrent"] = ""
     info_result["size_unpacked"] = ""
     info_result["downloads"] = _coerce_int(info_result.get("downloads"))
     info_result["logo"] = DEFAULT_IMAGE_FALLBACK
@@ -2057,7 +2059,8 @@ async def _render_modpack_view_page(handler, modpack_id, mod_access, right_edit_
     )
 
     _prepare_description_and_rating(info_result)
-    info_result["size"] = ""
+    info_result["size_direct"] = ""
+    info_result["size_torrent"] = ""
     info_result["size_unpacked"] = ""
     info_result["downloads"] = _coerce_int(info_result.get("downloads"))
     info_result["dependencies"] = {"count": 0, "items": []}

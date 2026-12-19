@@ -30,7 +30,7 @@ test('modpack catalog requests games while game selector mode is active', () => 
     name: 'rim',
     page: '0',
     sgame: 'yes',
-    size_min: '100',
+    size_direct_min: '100',
     tags: '1_2',
   });
 
@@ -240,10 +240,10 @@ test('cleanup operations are derived from the active catalog view', () => {
       dependencies: '1',
       game_type: 'app',
       genres: '3',
-      size_min: '100',
+      size_direct_min: '100',
       tags: '2',
     }, modpackState).map((operation) => operation.key),
-    ['game_type', 'dependencies', 'genres', 'size_min'],
+    ['game_type', 'dependencies', 'genres', 'size_direct_min'],
   );
 });
 

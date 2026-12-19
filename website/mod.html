@@ -23,6 +23,8 @@
         <div id="mod-tags-title">
             <a id="mod-for-game-label" title="Мод для этой игры" href="/?game={{ info['game']['id'] }}&game_select=false" class="tag-link-green" translate="no">🎮{{ info['game']['name'] }}</a>
             <a title="Размер мода" class="tag-link-blue" translate="no">📦{{ info['size_unpacked'] }}</a>
+            <a title="Размер прямого скачивания (tar.zst)" class="tag-link-blue" translate="no">↓ {{ info['size_direct'] }}</a>
+            <a title="Размер уникальных сжатых чанков для торрент-дистрибуции" class="tag-link-blue" translate="no">⇄ {{ info['size_torrent'] }}</a>
             <a title="Кол-во загрузок" class="tag-link-orange" translate="no">📥{{ info['downloads'] }}</a>
 
             {% if info['date_update_file_js'] != info['date_creation_js'] %}
@@ -212,7 +214,7 @@
         {% endif %}
         
         {% if mod_access.download.value %}
-        <a class="download-button" href="/mod/{{ info['id'] }}/download">Загрузить {{ info['size'] }}</a>
+        <a class="download-button" href="/mod/{{ info['id'] }}/download">Загрузить {{ info['size_direct'] }}</a>
         {% endif %}
     </div>
 </main>

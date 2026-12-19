@@ -445,9 +445,13 @@
   }
 
   const CATALOG_RANGE_CONFIGS = {
-    size: {
-      minParam: 'size_min',
-      maxParam: 'size_max',
+    size_direct: {
+      minParam: 'size_direct_min',
+      maxParam: 'size_direct_max',
+    },
+    size_torrent: {
+      minParam: 'size_torrent_min',
+      maxParam: 'size_torrent_max',
     },
     size_unpacked: {
       minParam: 'size_unpacked_min',
@@ -1056,8 +1060,10 @@
 
       if (
         !Object.prototype.hasOwnProperty.call(payload, 'count')
-        || !payload.size
-        || typeof payload.size !== 'object'
+        || !payload.size_direct
+        || typeof payload.size_direct !== 'object'
+        || !payload.size_torrent
+        || typeof payload.size_torrent !== 'object'
         || !payload.size_unpacked
         || typeof payload.size_unpacked !== 'object'
       ) {
@@ -1069,22 +1075,25 @@
         throw new Error('Invalid catalog range feed response');
       }
 
-      const sizeBounds = normalizeRangeBounds(payload.size.min, payload.size.max, null, null);
+      const directBounds = normalizeRangeBounds(payload.size_direct.min, payload.size_direct.max, null, null);
+      const torrentBounds = normalizeRangeBounds(payload.size_torrent.min, payload.size_torrent.max, null, null);
       const unpackedBounds = normalizeRangeBounds(
         payload.size_unpacked.min,
         payload.size_unpacked.max,
-        sizeBounds.min,
-        sizeBounds.max,
+        null,
+        null,
       );
 
       catalogRangeFeed = {
         count: feedCount,
-        size: sizeBounds,
+        size_direct: directBounds,
+        size_torrent: torrentBounds,
         size_unpacked: unpackedBounds,
       };
       syncCatalogTagGroupFilters(payload.tag_groups);
 
-      const hasSizeBounds = sizeBounds.min !== null && sizeBounds.max !== null;
+      const hasSizeBounds = directBounds.min !== null && directBounds.max !== null
+        && torrentBounds.min !== null && torrentBounds.max !== null;
       const hasUnpackedBounds = unpackedBounds.min !== null && unpackedBounds.max !== null;
       const hasValidBounds = hasSizeBounds && hasUnpackedBounds;
       setCatalogRangeControlsDisabled(!hasValidBounds);

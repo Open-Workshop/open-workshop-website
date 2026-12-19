@@ -214,13 +214,14 @@
       };
     }
 
-    if (contextSortMode === 'SIZE') {
-      const size = element.size;
+    if (['SIZE_DIRECT', 'SIZE_TORRENT', 'SIZE_UNPACKED'].includes(contextSortMode)) {
+      const field = contextSortMode.toLowerCase();
+      const size = element[field];
       if (!hasValue(size)) return null;
       const numericSize = isNumericLike(size);
       return {
-        text: '📦',
-        description: 'Размер файла',
+        text: { size_direct: '↓ ', size_torrent: '⇄ ', size_unpacked: '📦' }[field],
+        description: { size_direct: 'Прямое скачивание', size_torrent: 'Торрент-дистрибуция', size_unpacked: 'Размер мода' }[field],
         value: numericSize ? Number(size) : String(size),
         ...(numericSize ? { type: 'size' } : {}),
       };
@@ -430,6 +431,13 @@
           const tags = [];
           const contextTag = buildContextTag(element, renderEntityKind, contextSortMode);
           if (contextTag) tags.push(contextTag);
+          if (renderEntityKind === 'mod') {
+            for (const mode of ['SIZE_DIRECT', 'SIZE_TORRENT', 'SIZE_UNPACKED']) {
+              if (contextSortMode === mode) continue;
+              const sizeTag = buildContextTag(element, renderEntityKind, mode);
+              if (sizeTag) tags.push(sizeTag);
+            }
+          }
 
           const card = Cards.create(
             element,

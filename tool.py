@@ -23,7 +23,7 @@ async def size_format(size:int) -> str:
         return f"{str(round(size/bites, 1)).removesuffix('.0')} {digit}B"
 
     if size is None:
-        return "ZERO"
+        return "—"
     elif size > 1000000000:
         text_size = size_set(1073741824, "G")
     elif size > 1000000:

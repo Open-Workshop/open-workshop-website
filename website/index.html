@@ -49,7 +49,9 @@
         <div class="with-button catalog-sort-controls">
           <select id="sort-select" title="Сортировка" data-action="catalog-sort-select">
             <option class="game" value="mods_count" selected>Сортировка по количеству модов</option>
-            <option class="mod" value="size">Сортировка по размеру</option>
+            <option class="mod" value="size_direct">По размеру прямого скачивания</option>
+            <option class="mod" value="size_torrent">По размеру торрент-дистрибуции</option>
+            <option class="mod" value="size_unpacked">По распакованному размеру</option>
             <option class="mod" value="file_updated_at">Сортировка по дате обновления</option>
             <option value="downloads">Сортировка по загрузкам</option>
             <option class="rating" value="rating">Сортировка по рейтингу</option>
@@ -106,17 +108,31 @@
 
       <setting class="with-events catalog-range-setting catalog-mod-only" data-catalog-views="mod">
         <div class="catalog-range-panel">
-          <div class="catalog-range-group" data-range-key="size">
+          <div class="catalog-range-group" data-range-key="size_direct">
             <div class="catalog-range-group__header">
-              <span class="catalog-range-group__title">Вес архива</span>
-              <span class="catalog-range-group__value" data-range-current="size">—</span>
+              <span class="catalog-range-group__title">Прямое скачивание</span>
+              <span class="catalog-range-group__value" data-range-current="size_direct">—</span>
             </div>
-            <div class="catalog-range-slider" data-range-slider="size">
+            <div class="catalog-range-slider" data-range-slider="size_direct">
               <div class="catalog-range-slider__track">
-                <div class="catalog-range-slider__fill" data-range-fill="size"></div>
+                <div class="catalog-range-slider__fill" data-range-fill="size_direct"></div>
               </div>
-              <input id="catalog-size-min" type="range" data-action="catalog-range" data-range-key="size" data-range-role="min" aria-label="Минимальный вес архива" disabled>
-              <input id="catalog-size-max" type="range" data-action="catalog-range" data-range-key="size" data-range-role="max" aria-label="Максимальный вес архива" disabled>
+              <input id="catalog-size-direct-min" type="range" data-action="catalog-range" data-range-key="size_direct" data-range-role="min" aria-label="Минимальный размер прямого скачивания" disabled>
+              <input id="catalog-size-direct-max" type="range" data-action="catalog-range" data-range-key="size_direct" data-range-role="max" aria-label="Максимальный размер прямого скачивания" disabled>
+            </div>
+          </div>
+
+          <div class="catalog-range-group" data-range-key="size_torrent">
+            <div class="catalog-range-group__header">
+              <span class="catalog-range-group__title">Торрент-дистрибуция</span>
+              <span class="catalog-range-group__value" data-range-current="size_torrent">—</span>
+            </div>
+            <div class="catalog-range-slider" data-range-slider="size_torrent">
+              <div class="catalog-range-slider__track">
+                <div class="catalog-range-slider__fill" data-range-fill="size_torrent"></div>
+              </div>
+              <input id="catalog-size-torrent-min" type="range" data-action="catalog-range" data-range-key="size_torrent" data-range-role="min" aria-label="Минимальный размер торрент-дистрибуции" disabled>
+              <input id="catalog-size-torrent-max" type="range" data-action="catalog-range" data-range-key="size_torrent" data-range-role="max" aria-label="Максимальный размер торрент-дистрибуции" disabled>
             </div>
           </div>
 
