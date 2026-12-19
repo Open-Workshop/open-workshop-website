@@ -17,6 +17,22 @@
   let pack = $derived(data.kind === 'modpack' ? (data.entity as Modpack) : null);
   let game = $derived(data.kind === 'game' ? (data.entity as Game) : null);
   let item = $derived(mod ?? pack);
+  let sourceLinks = $derived.by(() => {
+    const links: { label: string; url: string }[] = [];
+    if (mod?.git_url) links.push({ label: 'Git', url: mod.git_url });
+    if (data.entity.source.toLowerCase() === 'steam' && data.entity.source_id) {
+      const id = encodeURIComponent(data.entity.source_id);
+      links.push(
+        game
+          ? { label: 'Steam', url: 'https://store.steampowered.com/app/' + id + '/' }
+          : {
+              label: 'Steam Workshop',
+              url: 'https://steamcommunity.com/sharedfiles/filedetails/?id=' + id,
+            },
+      );
+    }
+    return links;
+  });
   let canEdit = $derived(Object.values(data.permissions.edit).some((right) => right.value));
   let activeImage = $state(0);
   let galleryOpen = $state(false);
@@ -274,7 +290,7 @@
       <div class="desktop-actions">{@render actions()}</div>
       <section class="panel details">
         <div class="mobile-tabs" role="navigation" aria-label="Информация">
-          {#each [['tags', 'Теги'], ['authors', 'Авторы'], ...(mod ? [['dependencies', 'Зависимости'], ['conflicts', 'Конфликты'], ['plugins', 'Плагины']] : []), ['links', 'Ссылки']] as [key, label]}<button
+          {#each [['tags', 'Теги'], ['authors', 'Авторы'], ...(mod ? [['dependencies', 'Зависимости'], ['conflicts', 'Конфликты'], ['plugins', 'Плагины']] : []), ...(sourceLinks.length ? [['links', 'Ссылки']] : [])] as [key, label]}<button
               class:active={activeTab === key}
               aria-pressed={activeTab === key}
               onclick={() => (activeTab = key)}
@@ -311,21 +327,17 @@
               </a>{/if}
           </div>
         {/if}
-        <div class:active={activeTab === 'links'} class="info-section">
-          <h3>Ссылки</h3>
-          <div class="stack">
-            {#if mod?.git_url}<a class="source" href={mod.git_url} rel="noopener noreferrer">
-                <Icon name="link" />Git
-              </a>{/if}{#if data.entity.source.toLowerCase() === 'steam' && data.entity.source_id}<a
+        {#if sourceLinks.length}<div class:active={activeTab === 'links'} class="info-section">
+            <h3>Ссылки</h3>
+            {#each sourceLinks as link (link.url)}<a
                 class="source"
-                href={'https://steamcommunity.com/sharedfiles/filedetails/?id=' +
-                  encodeURIComponent(data.entity.source_id)}
+                href={link.url}
+                target="_blank"
                 rel="noopener noreferrer"
               >
-                <Icon name="link" />Steam Workshop
-              </a>{/if}<span class="muted">{data.entity.source}</span>
-          </div>
-        </div>
+                <Icon name="link" />{link.label}
+              </a>{/each}
+          </div>{/if}
       </section>
     </aside>
   </div>
