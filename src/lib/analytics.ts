@@ -11,7 +11,16 @@ let tracker:
   | undefined;
 let pending: [string, Props][] = [];
 let started = false;
-export function track(name: string, properties: Props = {}) {
+const experimentKey = 'ow_website_ui_202612';
+function experimentVariant() {
+  return typeof document !== 'undefined' && document.cookie.split('; ').find((part) => part.startsWith('ow_ui='))?.slice(6) === 'new'
+    ? 'new'
+    : null;
+}
+export function trackExperimentPage() {
+  if (experimentVariant()) track('ow_ui_pageview', { variant: 'new' });
+}
+function send(name: string, properties: Props) {
   if (tracker) {
     try {
       tracker.event(name, properties);
@@ -19,6 +28,11 @@ export function track(name: string, properties: Props = {}) {
     } catch {}
   }
   if (pending.length < 30) pending.push([name, properties]);
+}
+export function track(name: string, properties: Props = {}) {
+  if (name === 'mod_download_click' && experimentVariant())
+    send('ow_ui_download', { ...properties, variant: 'new' });
+  send(name, properties);
 }
 let currentSession: Session | undefined;
 
@@ -70,10 +84,13 @@ export function initAnalytics(config: PublicConfig, session: Session) {
   script.onload = () => {
     tracker = (window as Window & { rybbit?: typeof tracker }).rybbit;
     if (!tracker) return;
+    if (experimentVariant()) {
+      track('feature_flag_exposure', { key: experimentKey, value: 'new', reason: 'variant' });
+    }
     if (currentSession) applyIdentity(currentSession);
     const queued = pending;
     pending = [];
-    for (const event of queued) track(...event);
+    for (const event of queued) send(...event);
   };
   document.head.appendChild(script);
 }

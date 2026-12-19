@@ -5,9 +5,9 @@
   import Header from '#lib/ui/Header.svelte';
   import Footer from '#lib/ui/Footer.svelte';
   import { openAuthWindow } from '#lib/api/oauth.ts';
-  import { invalidateAll } from '$app/navigation';
+  import { afterNavigate, invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
-  import { initAnalytics } from '#lib/analytics.ts';
+  import { initAnalytics, trackExperimentPage } from '#lib/analytics.ts';
   import { onMount } from 'svelte';
   import { maintainSession } from '#lib/api/session-refresh.ts';
   let { data, children } = $props();
@@ -41,6 +41,9 @@
   }
   $effect(() => {
     if (!popupMode) initAnalytics(data.config, data.session);
+  });
+  afterNavigate(() => {
+    if (!popupMode) trackExperimentPage();
   });
   onMount(() => {
     cookies = !document.cookie.split('; ').some((part) => part.startsWith('cooks='));
