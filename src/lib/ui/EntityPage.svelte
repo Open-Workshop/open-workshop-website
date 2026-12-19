@@ -271,13 +271,6 @@
         {#if item}<span title="Скачивания">
             <Icon name="download" />{formatNumber(item.downloads)}
           </span>{/if}
-        {#if mod}<span title="Прямое скачивание">
-            <Icon name="archive" />{formatSize(mod.size_direct)}
-          </span><span title="Торрент-дистрибуция">
-            <Icon name="torrent" />{formatSize(mod.size_torrent)}
-          </span><span title="Распакованный размер">
-            <Icon name="package" />{formatSize(mod.size_unpacked)}
-          </span>{/if}
         {#if game}<span>{formatNumber(game.mods_count)} модов</span>{/if}{#if item?.adult}<span
             class="tag"
           >
@@ -438,8 +431,15 @@
   <section class="panel action-panel">
     {#if mod}
       <h2>Скачать мод</h2>
-      <div class="archive-size">
-        <small>Размер архива</small><strong>{formatSize(mod.size_direct)}</strong>
+      <div class="download-sizes">
+        <div>
+          <small><Icon name="torrent" size={15} />Через торрент</small>
+          <strong>{formatSize(mod.size_torrent)}</strong>
+        </div>
+        <div>
+          <small><Icon name="package" size={15} />После распаковки</small>
+          <strong>{formatSize(mod.size_unpacked)}</strong>
+        </div>
       </div>
       {#if downloadAllowed}<a
           class="primary download"
@@ -447,7 +447,9 @@
           data-sveltekit-reload
           onclick={() => track('mod_download_click', { mod_id: String(mod!.id) })}
         >
-          <Icon name="download" size={21} /><span>Скачать архив</span>
+          <Icon name="download" size={21} /><span>Скачать архив</span><strong class="download-size">
+            {formatSize(mod.size_direct)}
+          </strong>
         </a>{:else}<button class="primary download" disabled>
           <Icon name="download" />Скачивание недоступно
         </button>{/if}
@@ -601,16 +603,38 @@
     border-bottom: 1px solid var(--border);
     padding-bottom: 14px;
   }
-  .archive-size {
+  .download-sizes {
     display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .download-sizes > div {
+    display: grid;
+    grid-template-rows: 1fr auto;
     gap: 3px;
   }
-  .archive-size small {
+  .download-sizes small {
     color: var(--muted);
     font-size: 12px;
+    display: flex;
+    align-items: center;
+    align-self: start;
+    gap: 5px;
   }
-  .archive-size strong {
-    font-size: 26px;
+  .download-sizes strong {
+    font-size: 21px;
+  }
+  .download-size {
+    flex: none;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (max-width: 380px) {
+    .download:has(.download-size) {
+      padding: 9px 10px;
+      gap: 7px;
+      font-size: 13px;
+    }
   }
   @media (min-width: 913px) {
     .right-column {
