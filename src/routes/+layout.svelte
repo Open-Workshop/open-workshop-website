@@ -53,19 +53,21 @@
 </script>
 
 <svelte:window onclickcapture={interceptLogin} />
-{#if !popupMode}<Header config={data.config} session={data.session} />{/if}
-{#if loginMessage}<div class="notice login-message" role="alert">
-    <span>{loginMessage}</span><a
-      class="primary"
-      href="/login"
-      data-sveltekit-reload
-      onclick={(event) => event.stopPropagation()}
-    >
-      Войти в этой вкладке
-    </a><button onclick={() => (loginMessage = '')}>Закрыть</button>
-  </div>{/if}
-{@render children()}
-{#if !popupMode}<Footer config={data.config} />{/if}
+<div class="site-shell">
+  {#if !popupMode}<Header config={data.config} session={data.session} />{/if}
+  {#if loginMessage}<div class="notice login-message" role="alert">
+      <span>{loginMessage}</span><a
+        class="primary"
+        href="/login"
+        data-sveltekit-reload
+        onclick={(event) => event.stopPropagation()}
+      >
+        Войти в этой вкладке
+      </a><button onclick={() => (loginMessage = '')}>Закрыть</button>
+    </div>{/if}
+  <div class="page-content">{@render children()}</div>
+  {#if !popupMode}<Footer config={data.config} />{/if}
+</div>
 {#if cookies && !popupMode}<div class="cookie-notice" role="status">
     <span>Сайт использует <a href="/legal/cookies">файлы cookie</a>.</span><button
       onclick={acceptCookies}
@@ -75,6 +77,15 @@
   </div>{/if}
 
 <style>
+  .site-shell {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100dvh / 1.2);
+  }
+  .page-content {
+    flex: 1 0 auto;
+    min-width: 0;
+  }
   .login-message {
     position: fixed;
     z-index: 40;

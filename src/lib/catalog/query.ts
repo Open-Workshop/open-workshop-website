@@ -71,6 +71,14 @@ export function parseCatalog(params: URLSearchParams, authorId?: number, forcedK
     const n = Number(raw);
     return Number.isSafeInteger(n) ? n : undefined;
   };
+  function range(name: string) {
+    const min = size(name + '_min');
+    const max = size(name + '_max');
+    return min !== undefined && max !== undefined && min > max ? [max, min] : [min, max];
+  }
+  const [directMin, directMax] = range('size_direct');
+  const [torrentMin, torrentMax] = range('size_torrent');
+  const [unpackedMin, unpackedMax] = range('size_unpacked');
   return {
     kind,
     sort,
@@ -88,12 +96,12 @@ export function parseCatalog(params: URLSearchParams, authorId?: number, forcedK
     independent: params.get('independents') === 'yes' || params.get('depen') === 'yes',
     genres: numericList(params, 'genres'),
     gameType: params.get('game_type') ?? params.get('types') ?? 'all',
-    directMin: size('size_direct_min'),
-    directMax: size('size_direct_max'),
-    torrentMin: size('size_torrent_min'),
-    torrentMax: size('size_torrent_max'),
-    unpackedMin: size('size_unpacked_min'),
-    unpackedMax: size('size_unpacked_max'),
+    directMin,
+    directMax,
+    torrentMin,
+    torrentMax,
+    unpackedMin,
+    unpackedMax,
   };
 }
 export type CatalogQuery = ReturnType<typeof parseCatalog>;

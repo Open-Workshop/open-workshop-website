@@ -41,3 +41,17 @@ test('uses the profile route author rather than the query string', () => {
   assert.equal(query.kind, 'modpack');
   assert.equal(query.showNotPublic, true);
 });
+
+test('normalizes reversed size bounds for old links', () => {
+  const query = parseCatalog(
+    new URLSearchParams(
+      'kind=mod&size_direct_min=900&size_direct_max=100&size_torrent_min=512&size_unpacked_max=42',
+    ),
+  );
+  assert.equal(query.directMin, 100);
+  assert.equal(query.directMax, 900);
+  assert.equal(query.torrentMin, 512);
+  assert.equal(query.torrentMax, undefined);
+  assert.equal(query.unpackedMin, undefined);
+  assert.equal(query.unpackedMax, 42);
+});

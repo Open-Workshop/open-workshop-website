@@ -11,6 +11,7 @@
   import { slidingIndicator } from '#lib/ui/tabs.ts';
   import CardMetrics from './CardMetrics.svelte';
   import RangeFilter from './RangeFilter.svelte';
+  import { scrollCatalog } from './scroll';
   import EntityPicker from '#lib/ui/EntityPicker.svelte';
   import CardImage from './CardImage.svelte';
   import { fetchBlurhashes, type Hash } from './blurhash-client';
@@ -67,6 +68,9 @@
     selected = null;
   });
   let catalogMain: HTMLElement;
+  let catalogHeader: HTMLElement;
+  let filterRail: HTMLElement;
+  let filterPanel: HTMLElement;
   function captureAnchor() {
     const cards = [...(catalogMain?.querySelectorAll<HTMLElement>('[data-card-id]') ?? [])];
     const card =
@@ -283,7 +287,11 @@
     };
     update();
     mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
+    const stopScroll = scrollCatalog(catalogHeader, filterPanel, filterRail);
+    return () => {
+      mq.removeEventListener('change', update);
+      stopScroll();
+    };
   });
   // Keep the original reading order while placing each card into the shortest
   // available track after the natural image dimensions have been measured.
@@ -473,7 +481,7 @@
     if (e.key === 'Escape' && !mobile) closePreview();
   }}
 />
-<section class="catalog-header">
+<section class="catalog-header" bind:this={catalogHeader}>
   <a class="selected-game" href="/?kind=game">
     {#if data.game}<img src={data.game.logo} alt="" /><span>
         {data.game.name}<small>К выбору игры</small>
@@ -537,7 +545,9 @@
   </div>
 </section>
 <div class="catalog-body">
-  <aside class="filters">{@render filters()}</aside>
+  <aside class="filters" bind:this={filterRail}>
+    <div class="filter-panel" bind:this={filterPanel}>{@render filters()}</div>
+  </aside>
   <main
     bind:this={catalogMain}
     class="catalog-main"
@@ -729,6 +739,10 @@
     }
   }
   .catalog-header {
+    position: sticky;
+    top: var(--catalog-header-top, 54px);
+    z-index: 19;
+    transition: top 160ms ease;
     height: 60px;
     border-bottom: 1px solid var(--border);
     display: flex;
@@ -772,7 +786,12 @@
     width: 46px;
     height: 36px;
     border-radius: 4px;
-    object-fit: cover;
+    object-fit: contain;
+  }
+  .selected-game img {
+    width: auto;
+    max-width: 90px;
+    flex: none;
   }
   .game-placeholder {
     background: var(--card);
@@ -849,6 +868,10 @@
     min-width: 0;
     background: var(--surface);
     border-right: 1px solid var(--border);
+  }
+  .filter-panel {
+    position: sticky;
+    top: var(--filter-top, 54px);
     padding: 16px;
     display: flex;
     flex-direction: column;
@@ -899,6 +922,18 @@
   .tag-row .excluded {
     color: var(--danger);
     border-color: var(--danger);
+  }
+  .catalog-main .empty.stack {
+    align-items: center;
+  }
+  .catalog-main .empty.stack > a {
+    display: inline-flex;
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .catalog-main .empty.stack > a:hover {
+    background: var(--control);
   }
   .empty-links {
     display: flex;
@@ -1151,6 +1186,10 @@
     .game-placeholder {
       width: 36px;
       height: 30px;
+    }
+    .selected-game img {
+      width: auto;
+      max-width: 56px;
     }
     .tabs {
       grid-column: 1/-1;
