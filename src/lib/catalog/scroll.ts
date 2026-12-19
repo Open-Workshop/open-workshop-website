@@ -25,12 +25,18 @@ export function scrollCatalog(header: HTMLElement, sidebar: HTMLElement, rail: H
     const bounds = rail.getBoundingClientRect();
     const availableTop = visible ? top + headerHeight : top;
     const bottomTop = Math.min(availableTop, window.innerHeight - panel.height);
-    const offset = Math.max(bottomTop, Math.min(availableTop, previousTop - delta));
+    // Resizing filters alone must never move them. After a shrink, scrolling
+    // down holds the current offset until scrolling up uses the free space.
+    let offset = previousTop;
+    if (delta > 0) offset = Math.min(previousTop, Math.max(bottomTop, previousTop - delta));
+    if (delta < 0) offset = Math.max(previousTop, Math.min(availableTop, previousTop - delta));
     previousTop = Math.min(bounds.bottom - panel.height, Math.max(bounds.top, offset));
     previousScroll = scroll;
 
     header.style.setProperty('--catalog-header-top', `${headerTop / zoom}px`);
     sidebar.style.setProperty('--filter-top', `${offset / zoom}px`);
+    // Keep the current viewport reachable even when the sidebar was the tallest column.
+    rail.style.minHeight = `${Math.min(bounds.height, Math.max(0, window.innerHeight - bounds.top)) / zoom}px`;
   }
 
   function schedule() {
@@ -56,5 +62,6 @@ export function scrollCatalog(header: HTMLElement, sidebar: HTMLElement, rail: H
     window.removeEventListener('resize', resize);
     header.removeEventListener('focusin', schedule);
     header.removeEventListener('focusout', schedule);
+    rail.style.removeProperty('min-height');
   };
 }

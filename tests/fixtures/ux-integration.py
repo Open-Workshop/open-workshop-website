@@ -34,8 +34,33 @@ with sync_playwright() as pw:
         assert abs(search.locator('..').bounding_box()['height'] - search_height) < 1
         bounds = results.bounding_box()
         assert 0 <= bounds['x'] and bounds['x'] + bounds['width'] <= width + 1
+        assert 0 <= bounds['y'] and bounds['y'] + bounds['height'] <= 901
+        anchor = search.bounding_box()
+        above = bounds['y'] + bounds['height'] <= anchor['y']
+        limits = page.evaluate('''() => {
+            const dialog = document.querySelector('.sheet-dialog[open]');
+            return dialog ? [dialog.getBoundingClientRect().top, dialog.getBoundingClientRect().bottom] : [
+                Math.max(document.querySelector('.site-header').getBoundingClientRect().bottom,
+                         document.querySelector('.catalog-header').getBoundingClientRect().bottom),
+                innerHeight
+            ];
+        }''')
+        assert above == (anchor['y'] - limits[0] > limits[1] - anchor['y'] - anchor['height'])
         page.keyboard.press('Escape')
         results.wait_for(state='hidden')
+        tags = page.get_by_role('searchbox', name='Найти тег', exact=True)
+        if not mobile:
+            page.evaluate('window.scrollTo(0, 250)')
+        tags.scroll_into_view_if_needed()
+        tags.focus()
+        page.wait_for_timeout(200)
+        tag_y = tags.bounding_box()['y']
+        for term in ('nonexistent', '1', ''):
+            tags.fill(term)
+            tags.locator('..').wait_for()
+            page.wait_for_function("document.activeElement?.closest('.options')?.getAttribute('aria-busy') === 'false'")
+            page.wait_for_timeout(200)
+            assert abs(tags.bounding_box()['y'] - tag_y) <= 1
         if mobile:
             page.get_by_role('button', name='Показать результаты').click()
         page.evaluate('window.scrollTo(0, 0)')

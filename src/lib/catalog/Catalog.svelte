@@ -408,16 +408,15 @@
         />{genre.name}
       </label>{/each}
   {:else}
-    <label class="form-field">
-      <span>Контент 18+</span><select
-        value={data.query.adult}
-        onchange={(e) => navigate({ adult: e.currentTarget.value })}
-      >
-        <option value={0}>Без 18+</option><option value={-1}>Весь контент</option><option value={1}>
-          Только 18+
-        </option>
-      </select>
-    </label>
+    <select
+      aria-label="Контент 18+"
+      value={data.query.adult}
+      onchange={(e) => navigate({ adult: e.currentTarget.value })}
+    >
+      <option value={0}>Без 18+</option><option value={-1}>Без и с 18+</option><option value={1}>
+        Только 18+
+      </option>
+    </select>
     {#if data.query.author}<label class="check">
         <input
           type="checkbox"
@@ -426,7 +425,7 @@
         />Включить закрытые
       </label>{/if}
     {#if data.query.kind === 'mod'}
-      {#each [{ key: 'size_direct', label: 'Вес архива', min: data.query.directMin, max: data.query.directMax, range: data.feed?.size_direct }, { key: 'size_torrent', label: 'Торрент-дистрибуция', min: data.query.torrentMin, max: data.query.torrentMax, range: data.feed?.size_torrent }, { key: 'size_unpacked', label: 'Вес мода', min: data.query.unpackedMin, max: data.query.unpackedMax, range: data.feed?.size_unpacked }] as range}
+      {#each [{ key: 'size_direct', label: 'Вес архива', min: data.query.directMin, max: data.query.directMax, range: data.feed?.size_direct }, { key: 'size_torrent', label: 'Через торрент', min: data.query.torrentMin, max: data.query.torrentMax, range: data.feed?.size_torrent }, { key: 'size_unpacked', label: 'Вес мода', min: data.query.unpackedMin, max: data.query.unpackedMax, range: data.feed?.size_unpacked }] as range}
         {#if range.range}<RangeFilter
             label={range.label}
             minimum={range.range.min ?? 0}
@@ -958,6 +957,7 @@
   }
   .filters {
     min-width: 0;
+    overflow-anchor: none;
     background: var(--surface);
     border-right: 1px solid var(--border);
   }
@@ -1404,6 +1404,11 @@
       padding: 17px 14px 22px;
       display: grid;
       gap: 12px;
+    }
+    .filter-sheet {
+      height: calc(88dvh / 1.2);
+      align-content: start;
+      overflow-anchor: none;
     }
     .sheet-grip {
       height: 7px;
