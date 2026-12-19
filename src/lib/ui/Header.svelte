@@ -5,6 +5,7 @@
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { fallbackAvatar } from '#lib/config.ts';
+  import {logoutAnalytics} from '#lib/analytics.ts';
   let {session,config}: {session:Session;config:PublicConfig}=$props();
   let menu=$state(false);
   let search=$state('');
@@ -17,7 +18,7 @@
   }
   async function logout(){
     const response=await fetch(config.manager+'/sessions/current',{method:'DELETE',credentials:'include'});
-    if(response.ok) location.reload();
+    if(response.ok){logoutAnalytics(session);location.reload();}
   }
 </script>
 <header class="site-header">

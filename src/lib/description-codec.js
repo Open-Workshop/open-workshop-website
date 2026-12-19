@@ -12,7 +12,10 @@
   }
 
   function normalizeUrl(value) {
-    const raw = String(value || '').trim();
+    let raw = String(value || '').trim();
+    if (/^https?%3A%2F%2F/i.test(raw)) {
+      try { raw = decodeURIComponent(raw); } catch { return ''; }
+    }
     if (raw === '') return '';
     if (/^https?:\/\//i.test(raw)) return raw;
     return `https://${raw.replace(/^\/+/, '')}`;
@@ -245,7 +248,7 @@
   }
 
   function renderTable(raw) {
-    return raw
+      return escapeHtml(raw)
       .replace(/\[table\]/gi, '<table>')
       .replace(/\[\/table\]/gi, '</table>')
       .replace(/\[tr\]/gi, '<tr>')

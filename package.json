@@ -9,7 +9,7 @@
     "build": "vite build",
     "start": "node build",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "test": "node --test tests/ts/*.test.ts",
+    "test": "node --test tests/ts/**/*.test.ts tests/ts/**/*.test.cjs",
     "generate:api": "npm --prefix tools/openapi run generate"
   },
   "dependencies": {

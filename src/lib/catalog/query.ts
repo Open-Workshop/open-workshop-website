@@ -22,7 +22,10 @@ export function catalogKind(params: URLSearchParams): CatalogKind {
 }
 export function parseCatalog(params: URLSearchParams, authorId?:number, forcedKind?:CatalogKind) {
   const kind=forcedKind??catalogKind(params);
-  const rawSort=params.get('sort')??'';
+  let rawSort=params.get('sort')??'';
+  const sortAliases:Record<string,string>={creation:'created_at',mods:'mods_count',plugins_count:'dependents_count',update:'file_updated_at',...(kind==='game'?{downloads:'mods_downloads'}:{})};
+  const sortField=rawSort.replace(/^-/,'');
+  if(sortAliases[sortField])rawSort=(rawSort.startsWith('-')?'-':'')+sortAliases[sortField];
   const sort=allowedSort[kind].includes(rawSort.replace(/^-/,'').toLowerCase()) ? rawSort.toLowerCase() : kind==='game'?'-mods_downloads':'-downloads';
   const page=Number(params.get('page')??0);
   const game=positiveId(params.get('game')??params.get('game_id'));
@@ -35,7 +38,7 @@ export function parseCatalog(params: URLSearchParams, authorId?:number, forcedKi
     return Number.isSafeInteger(n)?n:undefined;
   };
   return {kind,sort,page:Number.isSafeInteger(page)&&page>=0?page:0,game,author,name:(params.get('name')??'').trim().slice(0,128),
-    adult:[-1,0,1].includes(adult)?adult:0,showNotPublic:params.get('show_not_public')==='true',
+    adult:[-1,0,1].includes(adult)?adult:0,showNotPublic:params.get('show_not_public')==='true'&&author!==undefined,
     tags:numericList(params,'tags'),excludedTags:numericList(params,'excluded_tags'),
     dependencies:numericList(params,'dependencies'),excludedDependencies:numericList(params,'excluded_dependencies'),excludedConflicts:numericList(params,'excluded_conflicts'),
     independent:params.get('independents')==='yes'||params.get('depen')==='yes',

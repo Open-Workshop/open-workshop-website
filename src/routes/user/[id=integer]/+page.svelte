@@ -1,0 +1,36 @@
+<script lang="ts">
+  import {managerClient,checked} from '#lib/api/browser.ts';
+  import {formatNumber,dateLabel} from '#lib/format.ts';
+  import type {CatalogCard} from '#lib/api/types.ts';
+  import Icon from '#lib/ui/Icon.svelte';
+  let {data}=$props();
+  let p=$derived(data.profile.general);
+  let rating=$state<number|null>(null);
+  let votes=$state<number|null>(null);
+  let message=$state('');
+  let canEdit=$derived(data.mine||Object.values(data.permission.edit).some(right=>right.value));
+  async function vote(value:1|-1){
+    try{
+      const result=checked(await managerClient(data.config).PUT('/profiles/{user_id}/rating',{params:{path:{user_id:p.id}},body:{value}}));
+      rating=result?.rating??null;votes=result?.votes_count??null;
+    }catch(cause){message=cause instanceof Error?cause.message:'Ошибка';}
+  }
+</script>
+<svelte:head><title>{p.username} · Open Workshop</title><link rel="canonical" href={data.config.origin+'/user/'+p.id}/><meta name="description" content={p.about||p.username}/></svelte:head>
+{#snippet cards(items:CatalogCard[],kind:'mod'|'modpack')}
+  <div class="profile-cards">{#each items as item (item.id)}<a href={'/'+kind+'/'+item.id}><img src={item.logo} alt=""/><strong>{item.name}</strong><span>{item.rating??0}% · {formatNumber(item.downloads)} скачиваний</span></a>{:else}<p class="muted">Пока ничего нет</p>{/each}</div>
+{/snippet}
+<main class="content-width profile">
+  <div class="breadcrumbs"><a href="/">Каталог</a><Icon name="chevron" size={13}/>Профиль</div>
+  <div class="profile-top">
+    <div class="identity"><img src={p.avatar_url} alt=""/><div><h1>{p.username}</h1><p class="muted">{p.grade}</p><small>На сайте с {dateLabel(p.registration_date)}</small></div></div>
+    <div class="profile-actions">{#if canEdit}<a class="primary" href={'/user/'+p.id+'/settings'}><Icon name="edit"/>Настройки</a>{/if}{#if data.mine||data.permission.edit.rights.value}<a href={'/user/'+p.id+'/rating/history'}>История голосов</a>{/if}</div>
+  </div>
+  <div class="profile-grid">
+    <aside class="panel stack"><h2>Профиль</h2><div class="description">{@html data.aboutHtml||'<p>О себе пока ничего не рассказал.</p>'}</div><hr/><div class="stat"><strong>{formatNumber(p.author_mods)}</strong><span>Модов</span></div><div class="stat"><strong>{formatNumber(p.comments)}</strong><span>Комментариев</span></div><hr/><h3>Репутация</h3><div class="stat"><strong class="success-text">{rating??p.rating}%</strong><span>{formatNumber(votes??p.votes_count)} голосов</span></div><div class="vote-buttons"><button disabled={!data.permission.vote_for_reputation.value} onclick={()=>vote(1)} aria-label="Нравится"><Icon name="up"/></button><button disabled={!data.permission.vote_for_reputation.value} onclick={()=>vote(-1)} aria-label="Не нравится"><Icon name="down"/></button></div>{#if message}<p class="error-text">{message}</p>{/if}</aside>
+    <div class="stack"><section class="panel"><div class="split-heading"><h2>Моды</h2><a href={'/user/'+p.id+'/mods'}>Все моды →</a></div>{@render cards(data.mods,'mod')}</section><section class="panel"><div class="split-heading"><h2>Модпаки</h2><a href={'/user/'+p.id+'/modpacks'}>Все модпаки →</a></div>{@render cards(data.modpacks,'modpack')}</section></div>
+  </div>
+</main>
+<style>
+  .profile-top,.identity,.profile-actions{display:flex;align-items:center;gap:16px}.profile-top{justify-content:space-between;margin-bottom:20px}.identity img{width:126px;height:126px;object-fit:cover;border-radius:6px;border:1px solid var(--border)}.identity small{color:var(--muted)}.profile-actions{flex-wrap:wrap;justify-content:flex-end}.profile-grid{display:grid;grid-template-columns:289px minmax(0,1fr);gap:22px;align-items:start}.profile-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.profile-cards a{display:grid;gap:5px;background:var(--card);border:1px solid var(--border);border-radius:4px;overflow:hidden;padding-bottom:7px;align-content:start}.profile-cards img{width:100%;height:auto;max-height:150px;object-fit:contain;background:var(--background)}.profile-cards strong,.profile-cards span{padding:0 6px;overflow-wrap:anywhere}.profile-cards span{color:var(--muted);font-size:12px}.stat{display:flex;align-items:center;justify-content:space-between;gap:10px}.stat strong{font-size:22px}.stat span{color:var(--muted)}.vote-buttons{display:flex;gap:8px}.vote-buttons button{flex:1}hr{border:0;border-top:1px solid var(--border);width:100%}@media(max-width:760px){.profile-top{align-items:flex-start;flex-wrap:wrap}.identity img{width:92px;height:92px}.profile-grid{grid-template-columns:minmax(0,1fr);gap:12px}.profile-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>

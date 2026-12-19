@@ -5,8 +5,8 @@ export function createTransferClient(config) {
   async function waitForUpload(transfer, options = {}) {
     const id = transfer && (transfer.id || transfer.job_id);
     if (!id) throw new Error('Не удалось получить номер задачи загрузки');
-    const interval = config.uploadPollIntervalMs;
-    const deadline = Date.now() + (config.uploadPollTimeoutMs);
+    const interval = options.intervalMs ?? config.uploadPollIntervalMs;
+    const deadline = Date.now() + (options.timeoutMs ?? config.uploadPollTimeoutMs);
     const url = apiUrl(`/uploads/${encodeURIComponent(id)}`);
     while (Date.now() < deadline) {
       let response = null;
@@ -232,6 +232,6 @@ export function createTransferClient(config) {
     }
   }
 
-  return { waitForUpload, uploadQueued };
+  return { waitForUpload, uploadQueued, storageCredentials };
 }
 

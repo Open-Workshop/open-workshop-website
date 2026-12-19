@@ -8,20 +8,19 @@
   let quill:Quill|undefined;
   let source=$state(false);
   let ready=$state(false);
-  let loaded=false;
   onMount(()=>{
     let active=true;
     import('quill').then(({default:Quill})=>{
       if(!active)return;
       quill=new Quill(container,{theme:'bubble',placeholder:label,readOnly:disabled,modules:{toolbar:[['bold','italic','underline','strike'],[{header:[1,2,3,false]}],[{list:'ordered'},{list:'bullet'}],['blockquote','code-block','link','image'],['clean']]}});
-      quill.clipboard.dangerouslyPasteHTML(html);
+      quill.clipboard.dangerouslyPasteHTML(value?toHtml(value,false):html);
       quill.on('text-change',()=>{if(!source)value=serializeRoot(quill!.root);});
-      ready=true;loaded=true;
+      ready=true;
     });
     return ()=>{active=false;};
   });
   function toggle(){
-    if(source&&quill){quill.setText(value);/* Preserve source formatting when saving without a new visual edit. */}
+    if(source&&quill){quill.clipboard.dangerouslyPasteHTML(toHtml(value,false));}
     source=!source;
   }
 </script>

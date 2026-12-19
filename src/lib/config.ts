@@ -9,6 +9,9 @@ export interface PublicConfig {
   requestTimeoutMs: number;
   uploadPollIntervalMs: number;
   uploadPollTimeoutMs: number;
+  sessionCheckIntervalMs: number;
+  oauthCheckIntervalMs: number;
+  oauthTimeoutMs: number;
 }
 
 export const fallbackImage = '/assets/images/image-not-found.webp';

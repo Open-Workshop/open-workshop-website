@@ -1,6 +1,6 @@
 import type { PublicConfig } from '#lib/config.ts';
 
-function required(name: string): string {
+export function required(name: string): string {
   const value = process.env[name]?.trim();
   if (!value) throw new Error(`Required setting is missing: ${name}`);
   return value;
@@ -11,7 +11,7 @@ function url(name: string): string {
   if (value.protocol !== 'http:' && value.protocol !== 'https:') throw new Error(`Invalid HTTP URL: ${name}`);
   return value.href.replace(/\/$/, '');
 }
-function positive(name:string):number {
+export function positive(name:string):number {
   const value=Number(required(name));
   if(!Number.isSafeInteger(value)||value<1)throw new Error('Invalid '+name);
   return value;
@@ -31,7 +31,10 @@ export function config(): PublicConfig & {managerInternal: string; accessInterna
     statusUrl: url('OW_STATUS_URL'),
     requestTimeoutMs,
     uploadPollIntervalMs:positive('OW_UPLOAD_POLL_INTERVAL_MS'),
-    uploadPollTimeoutMs:positive('OW_UPLOAD_POLL_TIMEOUT_MS')
+    uploadPollTimeoutMs:positive('OW_UPLOAD_POLL_TIMEOUT_MS'),
+    sessionCheckIntervalMs:positive('OW_SESSION_CHECK_INTERVAL_MS'),
+    oauthCheckIntervalMs:positive('OW_OAUTH_CHECK_INTERVAL_MS'),
+    oauthTimeoutMs:positive('OW_OAUTH_TIMEOUT_MS')
   };
 }
 

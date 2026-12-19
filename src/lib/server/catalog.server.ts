@@ -6,7 +6,7 @@ import { renderDescription } from './description.server';
 import { requestClients, unwrap } from './upstream.server';
 
 export function toCard(entity:Entity,kind:CatalogKind,resources:Resource[]=[]):CatalogCard {
-  const logo=(entity.resources??resources).find(resource=>resource.type==='logo' && resource.owner_id===entity.id);
+  const logo=[...(entity.resources??[]),...resources].find(resource=>resource.type==='logo' && resource.owner_id===entity.id);
   const mod=kind==='mod' ? entity as M['ModRead'] : null;
   const game=kind==='game' ? entity as Game : null;
   const common=entity as M['ModRead']|M['ModpackRead'];
@@ -30,7 +30,7 @@ export async function fetchCatalog(event:RequestEvent, authorId?:number, forcedK
       include:['short_description','resources',...(params.independent?['dependencies' as const]:[])]}}}));
   }
   const ownerType=params.kind==='game'?'games':params.kind==='modpack'?'modpacks':'mods';
-  const missing=result.items.filter(entity=>!entity.resources?.some(r=>r.type==='logo')).map(entity=>entity.id);
+  const missing=result.items.filter(entity=>entity.resources==null).map(entity=>entity.id);
   let resources:Resource[]=[];
   if(missing.length)resources=unwrap(await manager.GET('/resources',{params:{query:{owner_type:ownerType,owner_ids:missing,types:['logo'],page_size:PAGE_SIZE}}})).items.filter((r):r is Resource=>typeof r!=='string');
   const items=params.kind==='mod'&&params.independent?result.items.filter(entity=>!(entity as M['ModRead']).dependencies?.count):result.items;
