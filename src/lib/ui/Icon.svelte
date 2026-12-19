@@ -1,25 +1,38 @@
 <script lang="ts">
-  let {name,size=18}: {name:string;size?:number}=$props();
-  const paths:Record<string,string>={
-    search:'M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm6-2 5 5',
-    menu:'M3 6h18M3 12h18M3 18h18',
-    user:'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM3 22v-3a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v3',
-    grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
-    table:'M8 5h14M8 12h14M8 19h14M3 5h1M3 12h1M3 19h1',
-    download:'M12 3v12m-5-5 5 5 5-5M3 15v6h18v-6',
-    package:'M12 2 22 7v10l-10 5L2 17V7l10-5Zm0 10v10M2 7l10 5 10-5M7 4.5l10 5',
-    archive:'M3 3h18v5H3zM5 8v13h14V8M10 12h4',
-    torrent:'M8 5h12l-4-4M20 5l-4 4M16 19H4l4 4M4 19l4-4',
-    filter:'M3 4h18l-7 8v7l-4 2v-9z',
-    sort:'M5 4v16m-4-4 4 4 4-4M12 5h10M12 10h7M12 15h4',
-    close:'m5 5 14 14M19 5 5 19',
-    chevron:'m9 5 7 7-7 7',
-    plus:'M12 4v16M4 12h16',
-    check:'m4 12 5 5L20 6',
-    edit:'m3 17 14-14 4 4L7 21H3zM14 6l4 4',
-    link:'M8 16l8-8M10 6l2-2a6 6 0 0 1 8 8l-2 2M14 18l-2 2a6 6 0 0 1-8-8l2-2',
-    up:'M6 10v11H2V10zm0 0 5-8c2 0 3 2 2 5l-1 3h7a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 2H6',
-    down:'M6 14V3H2v11zm0 0 5 8c2 0 3-2 2-5l-1-3h7a2 2 0 0 0 2-2l-2-7a2 2 0 0 0-2-2H6'
+  let { name, size = 18 }: { name: string; size?: number } = $props();
+  const paths: Record<string, string> = {
+    search: 'M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm6-2 5 5',
+    menu: 'M3 6h18M3 12h18M3 18h18',
+    user: 'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM3 22v-3a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v3',
+    grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+    table: 'M8 5h14M8 12h14M8 19h14M3 5h1M3 12h1M3 19h1',
+    download: 'M12 3v12m-5-5 5 5 5-5M3 15v6h18v-6',
+    package: 'M12 2 22 7v10l-10 5L2 17V7l10-5Zm0 10v10M2 7l10 5 10-5M7 4.5l10 5',
+    archive: 'M3 3h18v5H3zM5 8v13h14V8M10 12h4',
+    torrent: 'M8 5h12l-4-4M20 5l-4 4M16 19H4l4 4M4 19l4-4',
+    filter: 'M3 4h18l-7 8v7l-4 2v-9z',
+    sort: 'M5 4v16m-4-4 4 4 4-4M12 5h10M12 10h7M12 15h4',
+    close: 'm5 5 14 14M19 5 5 19',
+    chevron: 'm9 5 7 7-7 7',
+    plus: 'M12 4v16M4 12h16',
+    check: 'm4 12 5 5L20 6',
+    edit: 'm3 17 14-14 4 4L7 21H3zM14 6l4 4',
+    link: 'M8 16l8-8M10 6l2-2a6 6 0 0 1 8 8l-2 2M14 18l-2 2a6 6 0 0 1-8-8l2-2',
+    up: 'M6 10v11H2V10zm0 0 5-8c2 0 3 2 2 5l-1 3h7a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 2H6',
+    down: 'M6 14V3H2v11zm0 0 5 8c2 0 3-2 2-5l-1-3h7a2 2 0 0 0 2-2l-2-7a2 2 0 0 0-2-2H6',
   };
 </script>
-<svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d={paths[name]??paths.chevron}/></svg>
+
+<svg
+  aria-hidden="true"
+  width={size}
+  height={size}
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.7"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d={paths[name] ?? paths.chevron} />
+</svg>

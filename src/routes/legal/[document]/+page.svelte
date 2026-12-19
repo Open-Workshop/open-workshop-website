@@ -1,4 +1,39 @@
-<script lang="ts">let {data}=$props();</script>
+<script lang="ts">
+  let { data } = $props();
+</script>
+
 <svelte:head><title>{data.title} · Open Workshop</title></svelte:head>
-<main class="content-width legal"><div class="breadcrumbs"><a href="/about">О проекте</a><span>›</span>Юридическая информация</div><div class="panel description">{@html data.content}</div></main>
-<style>.legal{max-width:1000px}.legal :global(h1){font-size:26px;margin:12px 0}.legal :global(h2){font-size:20px}.legal :global(hr){margin:12px 0}.legal :global(main.about){max-width:100%}.legal :global(a){color:var(--focus)}.legal .panel{padding:25px}@media(max-width:620px){.legal .panel{padding:12px}}</style>
+<main class="content-width legal">
+  <div class="breadcrumbs"><a href="/about">О проекте</a><span>›</span>Юридическая информация</div>
+  <div class="panel description">{@html data.content}</div>
+</main>
+
+<style>
+  .legal {
+    max-width: 1000px;
+  }
+  .legal :global(h1) {
+    font-size: 26px;
+    margin: 12px 0;
+  }
+  .legal :global(h2) {
+    font-size: 20px;
+  }
+  .legal :global(hr) {
+    margin: 12px 0;
+  }
+  .legal :global(main.about) {
+    max-width: 100%;
+  }
+  .legal :global(a) {
+    color: var(--focus);
+  }
+  .legal .panel {
+    padding: 25px;
+  }
+  @media (max-width: 620px) {
+    .legal .panel {
+      padding: 12px;
+    }
+  }
+</style>

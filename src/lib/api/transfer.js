@@ -1,7 +1,8 @@
 // Queue protocol shared by archive, image and avatar uploads.
 export function createTransferClient(config) {
-  const apiUrl = path => config.manager + path;
-  const storageCredentials = url => new URL(url, location.origin).origin === new URL(config.storage).origin ? 'include' : 'omit';
+  const apiUrl = (path) => config.manager + path;
+  const storageCredentials = (url) =>
+    new URL(url, location.origin).origin === new URL(config.storage).origin ? 'include' : 'omit';
   async function waitForUpload(transfer, options = {}) {
     const id = transfer && (transfer.id || transfer.job_id);
     if (!id) throw new Error('Не удалось получить номер задачи загрузки');
@@ -11,9 +12,16 @@ export function createTransferClient(config) {
     while (Date.now() < deadline) {
       let response = null;
       const controller = new AbortController();
-      const requestTimeout = setTimeout(() => controller.abort(), Math.min(config.requestTimeoutMs, Math.max(0, deadline - Date.now())));
+      const requestTimeout = setTimeout(
+        () => controller.abort(),
+        Math.min(config.requestTimeoutMs, Math.max(0, deadline - Date.now())),
+      );
       try {
-        response = await fetch(url, { credentials: 'include', cache: 'no-store', signal: controller.signal });
+        response = await fetch(url, {
+          credentials: 'include',
+          cache: 'no-store',
+          signal: controller.signal,
+        });
       } catch (_) {
         // A brief network outage must not turn a queued upload into success.
       } finally {
@@ -22,8 +30,14 @@ export function createTransferClient(config) {
       if (response && response.ok) {
         const status = await response.json().catch(() => null);
         if (status && status.status === 'completed') return;
-        if (status && status.status === 'failed') throw new Error('Обработка файла завершилась ошибкой');
-      } else if (response && response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status)) {
+        if (status && status.status === 'failed')
+          throw new Error('Обработка файла завершилась ошибкой');
+      } else if (
+        response &&
+        response.status >= 400 &&
+        response.status < 500 &&
+        ![408, 429].includes(response.status)
+      ) {
         throw new Error('Не удалось проверить результат загрузки');
       }
       await new Promise((resolve) => setTimeout(resolve, interval));
@@ -35,15 +49,25 @@ export function createTransferClient(config) {
   // the ticket alive and tells us when a failed transfer can be retried.
   async function uploadQueued(transfer, file, options = {}) {
     const id = transfer && (transfer.id || transfer.job_id);
-    if (!id || !transfer.transfer_url || !transfer.ws_url || !file || !Number.isSafeInteger(file.size) || file.size <= 0) {
+    if (
+      !id ||
+      !transfer.transfer_url ||
+      !transfer.ws_url ||
+      !file ||
+      !Number.isSafeInteger(file.size) ||
+      file.size <= 0
+    ) {
       throw new Error('Не удалось подготовить загрузку файла');
     }
     const prepareUrl = new URL(transfer.transfer_url, window.location.origin);
-    if (!prepareUrl.pathname.endsWith('/transfer/upload')) throw new Error('Неизвестный адрес загрузки');
+    if (!prepareUrl.pathname.endsWith('/transfer/upload'))
+      throw new Error('Неизвестный адрес загрузки');
     prepareUrl.pathname = prepareUrl.pathname.slice(0, -'upload'.length) + 'prepare';
     const prepared = await fetch(prepareUrl.toString(), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ size: file.size }), credentials: storageCredentials(prepareUrl.toString()),
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ size: file.size }),
+      credentials: storageCredentials(prepareUrl.toString()),
     });
     if (!prepared.ok) throw new Error(`Не удалось встать в очередь (${prepared.status})`);
     const admission = await prepared.json();
@@ -67,35 +91,53 @@ export function createTransferClient(config) {
     let stopped = false;
     const notify = (value) => {
       if (typeof options.onState === 'function') {
-        try { options.onState(value); } catch (_) { /* UI callbacks cannot break transfer. */ }
+        try {
+          options.onState(value);
+        } catch (_) {
+          /* UI callbacks cannot break transfer. */
+        }
       }
     };
     function settle(error, value) {
       if (!waiter) return;
       const current = waiter;
       waiter = null;
-      if (error) current.reject(error); else current.resolve(value);
+      if (error) current.reject(error);
+      else current.resolve(value);
     }
     function connect() {
       if (stopped) return;
       const current = new WebSocket(String(transfer.ws_url).replace(/^http/, 'ws'));
       socket = current;
       current.onopen = () => {
-        if (refreshRequested) { current.send('status'); refreshRequested = false; }
+        if (refreshRequested) {
+          current.send('status');
+          refreshRequested = false;
+        }
       };
       current.onmessage = (event) => {
         let value;
-        try { value = JSON.parse(event.data); } catch (_) { return; }
+        try {
+          value = JSON.parse(event.data);
+        } catch (_) {
+          return;
+        }
         if (!(sending && value.event === 'queue' && value.status === 'receiving')) notify(value);
         if (value.event === 'queue') {
           state = value.status;
           if (state === 'ready') settle(null, 'ready');
-          if (state === 'stored') { state = 'accepted'; settle(null, 'accepted'); }
+          if (state === 'stored') {
+            state = 'accepted';
+            settle(null, 'accepted');
+          }
           if (state === 'expired') {
             queueError = new Error('Место в очереди истекло. Начните загрузку заново.');
             settle(queueError);
           }
-        } else if (value.event === 'complete' || (value.event === 'stage' && value.stage === 'processing')) {
+        } else if (
+          value.event === 'complete' ||
+          (value.event === 'stage' && value.stage === 'processing')
+        ) {
           state = 'accepted';
           settle(null, 'accepted');
         } else if (value.event === 'error') {
@@ -106,7 +148,12 @@ export function createTransferClient(config) {
       };
       current.onerror = () => current.close();
       current.onclose = () => {
-        if (stopped || socket !== current || ['accepted', 'stored', 'expired', 'error'].includes(state)) return;
+        if (
+          stopped ||
+          socket !== current ||
+          ['accepted', 'stored', 'expired', 'error'].includes(state)
+        )
+          return;
         state = null;
         notify({ event: 'queue', status: 'reconnecting' });
         clearTimeout(reconnectTimer);
@@ -131,13 +178,16 @@ export function createTransferClient(config) {
       clearTimeout(renewalTimer);
       const expiry = Date.parse(transfer.expires_at);
       if (!Number.isFinite(expiry)) throw new Error('Не указан срок действия загрузки');
-      renewalTimer = setTimeout(function () {
-        renewCredential().catch(function (error) {
-          renewalError = error;
-          settle(error);
-          if (socket) socket.close();
-        });
-      }, Math.max(0, (expiry - Date.now()) / 2));
+      renewalTimer = setTimeout(
+        function () {
+          renewCredential().catch(function (error) {
+            renewalError = error;
+            settle(error);
+            if (socket) socket.close();
+          });
+        },
+        Math.max(0, (expiry - Date.now()) / 2),
+      );
     }
     async function renewCredential() {
       if (renewing) return renewing;
@@ -146,7 +196,9 @@ export function createTransferClient(config) {
           let renewal;
           try {
             renewal = await fetch(apiUrl(`/uploads/${encodeURIComponent(id)}/credential`), {
-              method: 'POST', credentials: 'include', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+              method: 'POST',
+              credentials: 'include',
+              headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             });
           } catch (_) {
             renewal = null;
@@ -154,7 +206,8 @@ export function createTransferClient(config) {
           if (stopped) return;
           if (renewal && renewal.ok) {
             const renewed = await renewal.json();
-            if (!renewed || !renewed.transfer_url || !renewed.ws_url) throw new Error('Не удалось обновить ссылку загрузки');
+            if (!renewed || !renewed.transfer_url || !renewed.ws_url)
+              throw new Error('Не удалось обновить ссылку загрузки');
             Object.assign(transfer, renewed);
             scheduleRenewal();
             return;
@@ -162,13 +215,20 @@ export function createTransferClient(config) {
           if (renewal && ![408, 429, 500, 502, 503, 504].includes(renewal.status)) {
             throw new Error(`Не удалось обновить разрешение на загрузку (${renewal.status})`);
           }
-          await new Promise(resolve => {
+          await new Promise((resolve) => {
             wakeRenewal = resolve;
-            renewalRetryTimer = setTimeout(() => { wakeRenewal = null; resolve(); }, retryInterval);
+            renewalRetryTimer = setTimeout(() => {
+              wakeRenewal = null;
+              resolve();
+            }, retryInterval);
           });
         }
       })();
-      try { return await renewing; } finally { renewing = null; }
+      try {
+        return await renewing;
+      } finally {
+        renewing = null;
+      }
     }
 
     function sendFile() {
@@ -178,13 +238,19 @@ export function createTransferClient(config) {
         request.withCredentials = storageCredentials(transfer.transfer_url) === 'include';
         request.setRequestHeader('Content-Type', 'application/octet-stream');
         request.upload.onprogress = (event) => {
-          notify({ event: 'progress', stage: 'uploading', bytes: event.loaded, total: event.lengthComputable ? event.total : file.size });
+          notify({
+            event: 'progress',
+            stage: 'uploading',
+            bytes: event.loaded,
+            total: event.lengthComputable ? event.total : file.size,
+          });
         };
-        request.onload = () => resolve({
-          ok: request.status >= 200 && request.status < 300,
-          status: request.status,
-          text: async () => request.responseText,
-        });
+        request.onload = () =>
+          resolve({
+            ok: request.status >= 200 && request.status < 300,
+            status: request.status,
+            text: async () => request.responseText,
+          });
         request.onerror = () => reject(new Error('Соединение при загрузке прервано'));
         request.onabort = () => reject(new Error('Загрузка прервана'));
         request.send(file);
@@ -228,10 +294,13 @@ export function createTransferClient(config) {
       clearTimeout(reconnectTimer);
       clearTimeout(renewalRetryTimer);
       if (wakeRenewal) wakeRenewal();
-      if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) socket.close();
+      if (
+        socket &&
+        (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)
+      )
+        socket.close();
     }
   }
 
   return { waitForUpload, uploadQueued, storageCredentials };
 }
-

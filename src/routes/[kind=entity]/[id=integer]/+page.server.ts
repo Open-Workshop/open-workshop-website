@@ -1,8 +1,15 @@
-import type {PageServerLoad} from './$types';
-import {loadEntity} from '#lib/server/entity.server.ts';
-import {failUpstream} from '#lib/server/upstream.server.ts';
+import type { PageServerLoad } from './$types';
+import { loadEntity } from '#lib/server/entity.server.ts';
+import { failUpstream } from '#lib/server/upstream.server.ts';
 
-export const load:PageServerLoad=async event=>{
-  try{return await loadEntity(event,event.params.kind as 'mod'|'modpack'|'game',Number(event.params.id));}
-  catch(cause){failUpstream(cause);}
+export const load: PageServerLoad = async (event) => {
+  try {
+    return await loadEntity(
+      event,
+      event.params.kind as 'mod' | 'modpack' | 'game',
+      Number(event.params.id),
+    );
+  } catch (cause) {
+    failUpstream(cause);
+  }
 };

@@ -12,6 +12,8 @@ export interface PublicConfig {
   sessionCheckIntervalMs: number;
   oauthCheckIntervalMs: number;
   oauthTimeoutMs: number;
+  modpackDownloadIntervalMs: number;
+  modpackDownloadFrameTtlMs: number;
 }
 
 export const fallbackImage = '/assets/images/image-not-found.webp';

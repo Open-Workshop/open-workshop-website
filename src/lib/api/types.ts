@@ -29,7 +29,13 @@ export interface CatalogCard {
 }
 export interface Collection<T> {
   items: T[];
-  pagination: {page: number; page_size: number; total: number; has_next: boolean; has_previous: boolean};
+  pagination: {
+    page: number;
+    page_size: number;
+    total: number;
+    has_next: boolean;
+    has_previous: boolean;
+  };
 }
 export interface Session {
   authenticated: boolean;

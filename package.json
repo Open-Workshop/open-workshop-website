@@ -2,24 +2,29 @@
   "name": "open-workshop-website",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24.15.0" },
-  "imports": { "#lib/*": "./src/lib/*" },
+  "engines": {
+    "node": ">=24.15.0"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  },
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
     "start": "node build",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "test": "node --test tests/ts/**/*.test.ts tests/ts/**/*.test.cjs",
+    "format": "prettier --write src tests/ts tests/fixtures/*.mjs vite.config.ts tsconfig.json package.json",
     "generate:api": "npm --prefix tools/openapi run generate"
   },
   "dependencies": {
     "@fontsource/pt-sans": "5.3.1",
     "@nats-io/jetstream": "3.5.0",
     "@nats-io/transport-node": "3.5.0",
-    "@sveltejs/adapter-node": "6.0.7",
-    "@sveltejs/kit": "3.5.3",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/sdk-node": "0.303.0",
+    "@sveltejs/adapter-node": "6.0.7",
+    "@sveltejs/kit": "3.5.3",
     "mysql2": "3.27.0",
     "openapi-fetch": "0.17.0",
     "quill": "2.0.3",
@@ -30,6 +35,8 @@
     "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@types/node": "^24.0.0",
     "@types/sanitize-html": "^2.16.0",
+    "prettier": "3.10.3",
+    "prettier-plugin-svelte": "4.2.0",
     "svelte-check": "4.8.1",
     "typescript": "6.0.3",
     "vite": "8.4.4"
