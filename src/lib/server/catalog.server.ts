@@ -186,7 +186,11 @@ export async function fetchCatalogFilters(
       ? manager
           .GET('/mods', {
             params: {
-              query: { ids: dependencyIds, page_size: Math.min(50, dependencyIds.length) },
+              query: {
+                ids: dependencyIds,
+                page_size: Math.min(50, dependencyIds.length),
+                include: ['resources'],
+              },
             },
           })
           .then(unwrap)
@@ -213,6 +217,13 @@ export async function fetchCatalogFilters(
     tags: [...found, ...selected],
     genres: genres?.items ?? [],
     feed,
-    dependencyOptions: dependencies?.items.map(({ id, name }) => ({ id, name })) ?? [],
+    dependencyOptions:
+      dependencies?.items.map(({ id, name, resources }) => ({
+        id,
+        name,
+        logo:
+          resources?.find((resource) => resource.type === 'logo' && resource.owner_id === id)?.url ||
+          fallbackImage,
+      })) ?? [],
   };
 }

@@ -17,6 +17,7 @@
   import CardImage from './CardImage.svelte';
   import { fetchBlurhashes, type Hash } from './blurhash-client';
   import type { PublicConfig } from '#lib/config.ts';
+  import { fallbackImage } from '#lib/config.ts';
   import type { fetchCatalog, fetchCatalogFilters } from '#lib/server/catalog.server.ts';
   type Data = Awaited<ReturnType<typeof fetchCatalog>> &
     Awaited<ReturnType<typeof fetchCatalogFilters>>;
@@ -49,9 +50,9 @@
   let extra = $state<CatalogCard[]>([]);
   let extraPagination = $state<Data['pagination'] | null>(null);
   let loadingMore = $state(false);
-  let dependencyNames = $state<Record<number, string>>({});
+  let dependencyOptions = $state<Record<number, { name: string; logo?: string }>>({});
   $effect(() => {
-    for (const entry of data.dependencyOptions) dependencyNames[entry.id] = entry.name;
+    for (const entry of data.dependencyOptions) dependencyOptions[entry.id] = entry;
   });
   let loadError = $state('');
   let generation = 0;
@@ -301,8 +302,8 @@
       changes.dependencies = data.query.dependencies.filter((v) => v !== id).join(',');
     navigate(changes);
   }
-  function selectDependency(key: string, entry: { id: number; name: string }, values: number[]) {
-    dependencyNames[entry.id] = entry.name;
+  function selectDependency(key: string, entry: { id: number; name: string; logo?: string }, values: number[]) {
+    dependencyOptions[entry.id] = entry;
     toggleList(key, entry.id, values);
   }
   function setMode(value: 'grid' | 'table') {
@@ -496,14 +497,23 @@
                 class:disabled={independent && filter.key !== 'excluded_conflicts'}
                 class:excluded={filter.key !== 'dependencies'}
               >
+                <img
+                  class="chosen-logo"
+                  src={dependencyOptions[id]?.logo || fallbackImage}
+                  alt=""
+                  onerror={(event) => {
+                    if (event.currentTarget.getAttribute('src') !== fallbackImage)
+                      event.currentTarget.setAttribute('src', fallbackImage);
+                  }}
+                />
                 <div class="chosen-content">
-                  <span>{dependencyNames[id] ?? '#' + id}</span>
+                  <span>{dependencyOptions[id]?.name ?? '#' + id}</span>
                   <small><Icon name={filter.icon} size={12} />{filter.label}</small>
                 </div>
                 <button
                   type="button"
-                  title={'Снять фильтр: ' + (dependencyNames[id] ?? '#' + id)}
-                  aria-label={'Снять фильтр «' + filter.label + '»: ' + (dependencyNames[id] ?? '#' + id)}
+                  title={'Снять фильтр: ' + (dependencyOptions[id]?.name ?? '#' + id)}
+                  aria-label={'Снять фильтр «' + filter.label + '»: ' + (dependencyOptions[id]?.name ?? '#' + id)}
                   disabled={independent && filter.key !== 'excluded_conflicts'}
                   onclick={() => toggleList(filter.key, id, filter.ids)}
                 ><Icon name="close" size={14} /></button>
@@ -1231,8 +1241,8 @@
   .chosen-filter {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 5px 6px 5px 9px;
+    gap: 7px;
+    padding: 5px 5px 5px 6px;
     border: 1px solid var(--border);
     border-left: 2px solid var(--success);
     border-radius: 4px;
@@ -1240,6 +1250,14 @@
   }
   .chosen-filter.excluded {
     border-left-color: var(--danger);
+  }
+  .chosen-logo {
+    flex: none;
+    width: 42px;
+    height: 34px;
+    object-fit: contain;
+    border-radius: 3px;
+    background: var(--background) url('/assets/images/image-not-found.webp') center / contain no-repeat;
   }
   .chosen-content {
     flex: 1;
