@@ -175,6 +175,11 @@
             : []),
         ],
   );
+  let currentSort = $derived(
+    (navigating.to?.url.pathname === page.url.pathname
+      ? navigating.to.url.searchParams.get('sort')
+      : null) ?? data.query.sort,
+  );
   function navigate(values: Record<string, string | number | null | undefined>, reset = true) {
     const url = new URL(page.url.href);
     if (reset) url.searchParams.delete('page');
@@ -578,20 +583,18 @@
       >
         {#each sortOptions as [value, label]}<option {value}>{label}</option>{/each}
       </select><button
-        title={data.query.sort.startsWith('-')
+        title={currentSort.startsWith('-')
           ? 'По убыванию — изменить на возрастание'
           : 'По возрастанию — изменить на убывание'}
-        aria-label={data.query.sort.startsWith('-')
+        aria-label={currentSort.startsWith('-')
           ? 'По убыванию — изменить на возрастание'
           : 'По возрастанию — изменить на убывание'}
         onclick={() =>
           navigate({
-            sort: data.query.sort.startsWith('-')
-              ? data.query.sort.slice(1)
-              : '-' + data.query.sort,
+            sort: currentSort.startsWith('-') ? currentSort.slice(1) : '-' + currentSort,
           })}
       >
-        <Icon name={data.query.sort.startsWith('-') ? 'sort-desc' : 'sort-asc'} />
+        <Icon name={currentSort.startsWith('-') ? 'sort-desc' : 'sort-asc'} />
       </button>
     </div>
     <div class="view-switch">

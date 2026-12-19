@@ -11,8 +11,6 @@
     archive: 'M3 3h18v5H3zM5 8v13h14V8M10 12h4',
     torrent: 'M8 5h12l-4-4M20 5l-4 4M16 19H4l4 4M4 19l4-4',
     filter: 'M3 4h18l-7 8v7l-4 2v-9z',
-    'sort-desc': 'M5 4v16m-4-4 4 4 4-4M12 5h10M12 10h7M12 15h4',
-    'sort-asc': 'M5 20V4m-4 4 4-4 4 4M12 5h4M12 10h7M12 15h10',
     close: 'm5 5 14 14M19 5 5 19',
     chevron: 'm9 5 7 7-7 7',
     plus: 'M12 4v16M4 12h16',
@@ -37,5 +35,34 @@
   stroke-linecap="round"
   stroke-linejoin="round"
 >
-  <path d={paths[name] ?? paths.chevron} />
+  {#if name === 'sort-desc' || name === 'sort-asc'}
+    <path d="M5 4v16m-4-4 4 4 4-4M12 10h7" />
+    <g class="sort-bars" class:ascending={name === 'sort-asc'}>
+      <path class="top" d="M12 5h10" />
+      <path class="bottom" d="M12 15h10" />
+    </g>
+  {:else}
+    <path d={paths[name] ?? paths.chevron} />
+  {/if}
 </svg>
+
+<style>
+  .sort-bars path {
+    transform-origin: 12px 0;
+    vector-effect: non-scaling-stroke;
+    stroke-width: 1.275;
+    transition: transform 180ms ease-in-out;
+  }
+  .sort-bars .bottom,
+  .sort-bars.ascending .top {
+    transform: scaleX(0.4);
+  }
+  .sort-bars.ascending .bottom {
+    transform: scaleX(1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sort-bars path {
+      transition: none;
+    }
+  }
+</style>

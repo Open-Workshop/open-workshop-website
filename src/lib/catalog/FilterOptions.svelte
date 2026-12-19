@@ -279,7 +279,7 @@
       {@render status()}
     </div>
   {:else if kind === 'tag'}
-    {#each groups as [groupId, groupName] (groupId)}<details open>
+    {#each groups as [groupId, groupName] (`${gameId}:${groupId}`)}<details open={Boolean(query.trim())}>
         <summary>
           {groupName}
         </summary>{#each rows.filter((row) => (row.group?.id ?? 0) === groupId) as entry (entry.id)}{@render row(
