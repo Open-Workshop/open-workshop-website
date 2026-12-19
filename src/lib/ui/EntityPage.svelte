@@ -3,9 +3,10 @@
   import type { PublicConfig } from '#lib/config.ts';
   import type { Session, Mod, Modpack, Game, CatalogCard } from '#lib/api/types.ts';
   import { managerClient, checked } from '#lib/api/browser.ts';
-  import { formatNumber, formatSize, dateLabel } from '#lib/format.ts';
+  import { formatNumber, formatSize, dateLabel, plural } from '#lib/format.ts';
   import Icon from './Icon.svelte';
   import { track } from '#lib/analytics.ts';
+  import { snapshot } from '$app/navigation';
   let {
     data,
     config,
@@ -19,6 +20,19 @@
   let canEdit = $derived(Object.values(data.permissions.edit).some((right) => right.value));
   let activeImage = $state(0);
   let galleryOpen = $state(false);
+  let galleryDialog = $state<HTMLDialogElement>();
+  $effect(() => {
+    if (galleryOpen && galleryDialog && !galleryDialog.open) galleryDialog.showModal();
+  });
+  function galleryKey(event: KeyboardEvent) {
+    if (event.key === 'Tab' && images.length < 2) {
+      event.preventDefault();
+      return;
+    }
+    if (images.length < 2) return;
+    if (event.key === 'ArrowLeft') activeImage = (activeImage + images.length - 1) % images.length;
+    if (event.key === 'ArrowRight') activeImage = (activeImage + 1) % images.length;
+  }
   let activeTab = $state('tags');
   let selected = $state<number[]>([]);
   let selectedVote = $state<number | null>(null);
@@ -28,10 +42,24 @@
   let count = $derived(newCount ?? item?.votes_count ?? 0);
   let message = $state('');
   let voting = $state(false);
+  let previousEntity = '';
+  snapshot({
+    capture: () => ({ selected: $state.snapshot(selected), activeImage, activeTab }),
+    restore: (saved) => {
+      previousEntity = data.kind + ':' + data.entity.id;
+      selected = saved.selected.filter((id) => data.packMods.some((card) => card.id === id));
+      activeImage = saved.activeImage;
+      activeTab = saved.activeTab;
+    },
+  });
   $effect(() => {
-    selected = data.packMods.map((card) => card.id);
-    activeImage = 0;
-    activeTab = 'tags';
+    const key = data.kind + ':' + data.entity.id;
+    if (previousEntity !== key) {
+      previousEntity = key;
+      selected = data.packMods.map((card) => card.id);
+      activeImage = 0;
+      activeTab = 'tags';
+    }
     selectedVote = item?.current_vote ?? null;
     newRating = null;
     newCount = null;
@@ -169,8 +197,10 @@
       </div>
     </div>
     <div class="dates">
-      <div>Создано <strong>{dateLabel(data.entity.created_at)}</strong></div>
-      {#if item}<div>
+      {#if data.entity.created_at}<div>
+          Создано <strong>{dateLabel(data.entity.created_at)}</strong>
+        </div>{/if}
+      {#if item && (mod?.file_updated_at ?? item.updated_at)}<div>
           Обновлено <strong>{dateLabel(mod?.file_updated_at ?? item.updated_at)}</strong>
         </div>{/if}
     </div>
@@ -225,6 +255,13 @@
                 {formatSize(card.sizeDirect)}
               </span>
             </label>{/each}
+          <button
+            class="primary pack-download"
+            disabled={!selected.length}
+            onclick={downloadSelected}
+          >
+            <Icon name="download" />Скачать выбранные ({selected.length})
+          </button>
         </section>{/if}
       <section class="description-panel">
         <h2>Описание</h2>
@@ -239,6 +276,7 @@
         <div class="mobile-tabs" role="navigation" aria-label="Информация">
           {#each [['tags', 'Теги'], ['authors', 'Авторы'], ...(mod ? [['dependencies', 'Зависимости'], ['conflicts', 'Конфликты'], ['plugins', 'Плагины']] : []), ['links', 'Ссылки']] as [key, label]}<button
               class:active={activeTab === key}
+              aria-pressed={activeTab === key}
               onclick={() => (activeTab = key)}
             >
               {label}
@@ -292,12 +330,16 @@
     </aside>
   </div>
 </main>
-{#if galleryOpen}<div class="gallery-overlay">
-    <button
-      class="gallery-backdrop"
-      aria-label="Закрыть изображение"
-      onclick={() => (galleryOpen = false)}
-    ></button>
+{#if galleryOpen}<dialog
+    class="gallery-overlay"
+    bind:this={galleryDialog}
+    aria-label="Просмотр изображения"
+    oncancel={() => (galleryOpen = false)}
+    onkeydown={galleryKey}
+    onclick={(e) => {
+      if (e.target === e.currentTarget) galleryOpen = false;
+    }}
+  >
     <section class="gallery-dialog" aria-label="Просмотр изображения">
       <button class="gallery-close" aria-label="Закрыть" onclick={() => (galleryOpen = false)}>
         <Icon name="close" />
@@ -314,7 +356,7 @@
           </button>
         </div>{/if}
     </section>
-  </div>{/if}
+  </dialog>{/if}
 {#snippet actions()}
   <section class="panel action-panel">
     {#if mod}
@@ -347,13 +389,15 @@
         <div>
           <h3>Рейтинг</h3>
           {#if count > 0}<strong>{rating}%</strong> <span>положительных</span><small>
-              {formatNumber(count)} оценок
+              {formatNumber(count)}
+              {plural(count, 'оценка', 'оценки', 'оценок')}
             </small>
           {:else}<small>Нет оценок</small>{/if}
         </div>
         <div class="vote-buttons">
           <button
             class:active={selectedVote === 1}
+            aria-pressed={selectedVote === 1}
             title="Нравится"
             aria-label="Нравится"
             disabled={!data.canVote || voting}
@@ -362,6 +406,7 @@
             <Icon name="up" />
           </button><button
             class:active={selectedVote === -1}
+            aria-pressed={selectedVote === -1}
             title="Не нравится"
             aria-label="Не нравится"
             disabled={!data.canVote || voting}
@@ -392,21 +437,18 @@
   .gallery-overlay {
     position: fixed;
     inset: 0;
-    z-index: 60;
-    display: grid;
-    place-items: center;
-    padding: 20px;
-  }
-  .gallery-backdrop {
-    position: absolute;
-    inset: 0;
-    background: #000d;
     border: 0;
-    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    max-width: none;
+    max-height: none;
     width: 100%;
     height: 100%;
+    display: grid;
+    place-items: center;
+    padding: 8px;
   }
-  .gallery-backdrop:hover:enabled {
+  .gallery-overlay::backdrop {
     background: #000d;
   }
   .gallery-dialog {
@@ -414,18 +456,21 @@
     display: grid;
     justify-items: center;
     gap: 12px;
-    max-width: 95vw;
-    max-height: 92dvh;
+    width: calc(95vw / 1.2);
+    max-width: 100%;
+    max-height: calc(92dvh / 1.2);
   }
   .gallery-dialog img {
-    max-height: 85dvh;
-    max-width: 90vw;
+    max-height: calc(80dvh / 1.2);
+    width: 100%;
+    max-width: 100%;
     object-fit: contain;
   }
   .gallery-close {
     position: absolute;
     right: 5px;
     top: 5px;
+    background: var(--card);
   }
   .gallery-navigation {
     display: flex;
@@ -500,7 +545,7 @@
   .archive-size strong {
     font-size: 26px;
   }
-  @media (min-width: 761px) {
+  @media (min-width: 913px) {
     .right-column {
       border-left: 1px solid var(--border);
       padding-left: 24px;
@@ -617,6 +662,14 @@
     border-color: var(--success);
     color: var(--success);
   }
+  .vote-buttons button.active:last-child {
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+  .pack-download {
+    margin-top: 12px;
+    width: 100%;
+  }
   .rating-bar {
     height: 5px;
     border-radius: 4px;
@@ -726,7 +779,7 @@
     color: var(--muted);
     font-size: 13px;
   }
-  @media (max-width: 760px) {
+  @media (max-width: 912px) {
     .main-content,
     .right-column {
       display: contents;
@@ -741,6 +794,9 @@
       order: 3;
     }
     .pack-list {
+      order: 3;
+    }
+    .details {
       order: 4;
     }
     .description-panel {
@@ -766,6 +822,7 @@
       width: 15px;
     }
     .dates {
+      flex-wrap: wrap;
       display: flex;
       gap: 12px;
       text-align: left;
@@ -801,7 +858,7 @@
       display: flex;
       min-width: 0;
       max-width: 100%;
-      overflow: auto;
+      flex-wrap: wrap;
       gap: 5px;
       padding: 7px;
       border-bottom: 1px solid var(--border);
@@ -821,6 +878,9 @@
     }
     .info-section.active {
       display: grid;
+    }
+    .info-section.active > h3 {
+      display: none;
     }
     .description-panel {
       padding: 0;

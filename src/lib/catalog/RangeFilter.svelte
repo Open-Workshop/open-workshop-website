@@ -44,6 +44,7 @@
     ></div>
     <input
       aria-label={'Минимум ' + label}
+      aria-valuetext={formatSize(min)}
       type="range"
       min="0"
       max={scale}
@@ -53,6 +54,7 @@
       onchange={commit}
     /><input
       aria-label={'Максимум ' + label}
+      aria-valuetext={formatSize(max)}
       type="range"
       min="0"
       max={scale}
@@ -75,6 +77,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 3px;
+    flex-wrap: wrap;
     font-size: 12px;
   }
   .caption span {
@@ -84,14 +87,14 @@
   }
   .slider {
     position: relative;
-    height: 18px;
-    margin: 0 6px;
+    height: 24px;
+    margin: 0 9px;
   }
   .track,
   .selected {
     height: 3px;
     position: absolute;
-    top: 7px;
+    top: 10px;
     left: 0;
     right: 0;
     background: var(--line);
@@ -110,7 +113,7 @@
     background: transparent;
     border: 0;
     pointer-events: none;
-    height: 18px;
+    height: 24px;
   }
   input::-webkit-slider-thumb {
     appearance: none;
@@ -118,8 +121,8 @@
     background: var(--accent);
     border: 0;
     border-radius: 100%;
-    height: 12px;
-    width: 12px;
+    height: 18px;
+    width: 18px;
     cursor: grab;
   }
   input::-moz-range-thumb {
@@ -127,8 +130,8 @@
     background: var(--accent);
     border: 0;
     border-radius: 100%;
-    height: 12px;
-    width: 12px;
+    height: 18px;
+    width: 18px;
     cursor: grab;
   }
 </style>

@@ -99,6 +99,18 @@ function list(items, url) {
       (!ids.length || ids.includes(item.id)) &&
       (!search || (item.name ?? item.username ?? '').toLowerCase().includes(search)),
   );
+  const sort = url.searchParams.get('sort');
+  if (sort) {
+    const field = sort.replace(/^-/, '');
+    const direction = sort.startsWith('-') ? -1 : 1;
+    filtered.sort(
+      (a, b) =>
+        direction *
+        (typeof a[field] === 'number' && typeof b[field] === 'number'
+          ? a[field] - b[field]
+          : String(a[field] ?? '').localeCompare(String(b[field] ?? ''))),
+    );
+  }
   const page = Number(url.searchParams.get('page') ?? 0),
     page_size = Number(url.searchParams.get('page_size') ?? 10);
   return {

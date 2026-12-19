@@ -3,16 +3,17 @@
   import type { M, Mod, Modpack, Game, Resource } from '#lib/api/types.ts';
   import { managerClient, checked } from '#lib/api/browser.ts';
   import { uploadFile } from '#lib/api/upload.ts';
-  import { goto } from '$app/navigation';
+  import { goto, beforeNavigate } from '$app/navigation';
+  import { untrack } from 'svelte';
+  import CardMetrics from '#lib/catalog/CardMetrics.svelte';
   import { invalidateAll } from '$app/navigation';
   import RichEditor from './RichEditor.svelte';
   import EntityPicker from './EntityPicker.svelte';
   import GameTagsEditor from './GameTagsEditor.svelte';
   import Icon from './Icon.svelte';
   import { fallbackImage } from '#lib/config.ts';
-  import { formatSize, formatNumber } from '#lib/format.ts';
-  import { toHtml } from '#lib/description-codec.js';
   import { track } from '#lib/analytics.ts';
+  import { shortText } from '#lib/description-codec.js';
   let { data }: { data: PageData } = $props();
   let tab = $state('general');
   let name = $state('');
@@ -30,6 +31,19 @@
   let packMods = $state<{ id: number; name: string; auto_added: boolean }[]>([]);
   let authors = $state<{ id: number; name: string; owner: boolean }[]>([]);
   let originalKey = '';
+  let baseline = $state('');
+  let saveAtTop = $state(true);
+  function observeSave(node: HTMLElement) {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        saveAtTop = entry.isIntersecting;
+      },
+      { rootMargin: '-122px 0px 0px 0px' },
+    );
+    observer.observe(node);
+    return { destroy: () => observer.disconnect() };
+  }
+  let allowLeave = false;
   let stage = $state('');
   let progress = $state(0);
   let message = $state('');
@@ -41,6 +55,10 @@
   let mediaType = $state('screenshot');
   let addMediaOpen = $state(false);
   let deleteConfirm = $state(false);
+  let deleteDialog = $state<HTMLDialogElement>();
+  $effect(() => {
+    if (deleteConfirm && deleteDialog && !deleteDialog.open) deleteDialog.showModal();
+  });
   let moderatorUser = $state<{ id: number; name: string } | null>(null);
   let moderatorSet = $state<number | null>(null);
   let moderatorOverride = $state('');
@@ -64,6 +82,39 @@
   function allowed(field: string) {
     return edit[field]?.value ?? false;
   }
+  function draft() {
+    return JSON.stringify([
+      name,
+      short,
+      description,
+      visibility,
+      adult,
+      gitUrl,
+      gameType,
+      tags.map((t) => t.id),
+      genres.map((g) => g.id),
+      deps,
+      conflicts,
+      packMods,
+      authors,
+    ]);
+  }
+  let dirty = $derived(
+    Boolean(baseline) &&
+      (draft() !== baseline || archive !== null || mediaFile !== null || mediaUrl.trim() !== ''),
+  );
+  beforeNavigate((navigation) => {
+    if (allowLeave || (!dirty && !busy)) return;
+    if (
+      navigation.type === 'leave' ||
+      !confirm(
+        busy
+          ? 'Операция ещё выполняется. Покинуть страницу?'
+          : 'Есть несохранённые изменения. Покинуть страницу?',
+      )
+    )
+      navigation.cancel();
+  });
   $effect(() => {
     const key = data.kind + ':' + data.entity.id;
     if (originalKey === key) return;
@@ -94,6 +145,7 @@
       name: author.username,
       owner: data.entity.authors?.[String(author.id)]?.owner ?? false,
     }));
+    baseline = untrack(draft);
   });
   async function run(action: () => Promise<void>) {
     if (busy) return;
@@ -325,6 +377,7 @@
       }
       track('content_updated', { entity_kind: data.kind, entity_id: String(id) });
       await invalidateAll();
+      baseline = draft();
     });
   }
   async function refreshResources() {
@@ -409,6 +462,7 @@
         );
       if (game)
         checked(await client.DELETE('/games/{game_id}', { params: { path: { game_id: id } } }));
+      allowLeave = true;
       await goto('/');
     });
   }
@@ -488,7 +542,7 @@
       ›
     </span>Редактирование
   </div>
-  <div class="split-heading">
+  <div class="split-heading editor-heading">
     <div>
       <h1>
         {data.kind === 'game'
@@ -499,13 +553,13 @@
       </h1>
       <p class="muted">{data.entity.name}</p>
     </div>
-    <div class="editor-buttons">
+    <div class="editor-buttons" use:observeSave>
       <a class="cancel-button" href={link}>Отмена</a><button
         class="primary"
-        disabled={busy}
+        disabled={busy || !dirty}
         onclick={save}
       >
-        <Icon name="check" />Сохранить
+        <Icon name="check" />{busy ? 'Сохранение…' : 'Сохранить'}
       </button>
     </div>
   </div>
@@ -594,20 +648,18 @@
             <img src={resources.find((r) => r.type === 'logo')?.url ?? fallbackImage} alt="" />
             <div>
               <strong>{name}</strong>
-              <div class="description preview-description">{@html toHtml(short, true)}</div>
+              <div class="description preview-description">
+                {shortText(short)}
+              </div>
             </div>
-            <div class="muted">
-              {formatNumber(data.card.downloads)}<br />{formatSize(data.card.sizeDirect)}
-            </div>
+            <CardMetrics card={data.card} table />
           </div>
           <h2>Предпросмотр карточки</h2>
           <div class="grid-preview">
-            <img
-              src={resources.find((r) => r.type === 'logo')?.url ?? fallbackImage}
-              alt=""
-            /><strong>{name}</strong><small>
-              {formatNumber(data.card.downloads)} · {formatSize(data.card.sizeDirect)}
-            </small>
+            <img src={resources.find((r) => r.type === 'logo')?.url ?? fallbackImage} alt="" />
+            <div class="grid-preview-body">
+              <strong>{name}</strong><CardMetrics card={data.card} />
+            </div>
           </div>
         </section>
       {:else if tab === 'parameters'}
@@ -862,8 +914,26 @@
         </section>{/if}
     </aside>
   </div>
+  {#if dirty && !saveAtTop}<div class="editor-bottom">
+      <span class="muted">Не сохранено</span><button
+        class="primary"
+        disabled={busy || !dirty}
+        onclick={save}
+        aria-label="Сохранить изменения"
+      >
+        {busy ? 'Сохранение…' : 'Сохранить'}
+      </button>
+    </div>{/if}
 </main>
-{#if deleteConfirm}<div class="modal">
+{#if deleteConfirm}<dialog
+    class="modal"
+    bind:this={deleteDialog}
+    aria-label="Подтверждение удаления"
+    oncancel={() => (deleteConfirm = false)}
+    onclick={(event) => {
+      if (event.target === event.currentTarget && !busy) deleteConfirm = false;
+    }}
+  >
     <div class="panel stack">
       <h2>Удалить {data.entity.name}?</h2>
       <p>Подтвердите удаление.</p>
@@ -877,7 +947,7 @@
         </button>
       </div>
     </div>
-  </div>{/if}
+  </dialog>{/if}
 
 <style>
   .cancel-button {
@@ -911,7 +981,7 @@
     border-radius: 4px;
     font-size: 12px;
   }
-  @media (min-width: 901px) {
+  @media (min-width: 1081px) {
     .editor-main > .panel {
       background: transparent;
       border: 0;
@@ -928,6 +998,22 @@
     }
     .editor-buttons button {
       min-width: 145px;
+    }
+  }
+  .editor-bottom {
+    display: none;
+  }
+  .editor-heading {
+    position: sticky;
+    top: 54px;
+    z-index: 12;
+    background: var(--background);
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  @media (max-width: 912px) {
+    .editor-heading {
+      top: 101px;
     }
   }
   .editor-buttons {
@@ -998,7 +1084,10 @@
   .card-preview .preview-description {
     font-size: 13px;
     color: var(--muted);
-    max-height: 70px;
+    max-height: 22px;
+    line-height: 22px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     overflow: hidden;
   }
   .grid-preview {
@@ -1015,12 +1104,10 @@
     width: 100%;
     object-fit: contain;
   }
-  .grid-preview strong,
-  .grid-preview small {
+  .grid-preview-body {
     padding: 0 7px;
-  }
-  .grid-preview small {
-    color: var(--muted);
+    display: grid;
+    gap: 5px;
   }
   .check {
     display: flex;
@@ -1031,16 +1118,59 @@
     color: var(--danger);
   }
   .modal {
-    position: fixed;
-    inset: 0;
-    display: grid;
-    place-items: center;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    width: min(440px, 94%);
+    padding: 0;
+  }
+  .modal::backdrop {
     background: #0009;
-    z-index: 60;
-    padding: 12px;
   }
   .modal .panel {
     max-width: 440px;
+  }
+  @media (max-width: 744px) {
+    .editor-layout > .menu-group {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .editor-layout > .menu-group > :is(button, a) {
+      padding: 7px;
+      font-size: 13px;
+      overflow-wrap: normal;
+    }
+    .editor-heading {
+      position: static;
+    }
+    .editor-bottom {
+      position: fixed;
+      inset: auto 8px 8px;
+      z-index: 12;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: var(--surface);
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      margin-top: 12px;
+    }
+    .editor-buttons {
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .media-row,
+    .relation {
+      flex-wrap: wrap;
+    }
+    .card-preview img {
+      width: 68px;
+      height: 45px;
+    }
   }
   .editor-layout aside input {
     max-width: 100%;

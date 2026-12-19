@@ -77,7 +77,7 @@
     inset: 0;
     height: 100%;
   }
-  @media (max-width: 760px) {
+  @media (max-width: 912px) {
     .media,
     img {
       max-height: 240px;

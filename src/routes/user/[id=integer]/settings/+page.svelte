@@ -3,7 +3,7 @@
   import { uploadFile } from '#lib/api/upload.ts';
   import { track } from '#lib/analytics.ts';
   import { openOAuth } from '#lib/api/oauth.ts';
-  import { invalidateAll, goto } from '$app/navigation';
+  import { invalidateAll, goto, beforeNavigate } from '$app/navigation';
   import RichEditor from '#lib/ui/RichEditor.svelte';
   let { data } = $props();
   let p = $derived(data.profile.general);
@@ -25,6 +25,25 @@
   let stage = $state('');
   let progress = $state(0);
   let initialized = 0;
+  let allowLeave = false;
+  let dirty = $derived(
+    initialized > 0 &&
+      (username !== p.username ||
+        about !== (p.about ?? '') ||
+        grade !== (p.grade ?? '') ||
+        muteUntil !== (p.mute_until?.slice(0, 16) ?? '') ||
+        avatar !== null ||
+        password !== '' ||
+        passwordRepeat !== '' ||
+        rightsId !== (data.profile.rights?.rights_set_id ?? null) ||
+        rightsOverride !== (data.profile.rights?.permissions_override ?? '') ||
+        admin !== (data.profile.rights?.admin ?? false)),
+  );
+  beforeNavigate((navigation) => {
+    if (allowLeave || (!dirty && !busy)) return;
+    if (navigation.type === 'leave' || !confirm('Есть несохранённые изменения. Покинуть страницу?'))
+      navigation.cancel();
+  });
   $effect(() => {
     if (initialized === p.id) return;
     initialized = p.id;
@@ -133,6 +152,7 @@
     if (!deleting) return;
     await run(async () => {
       checked(await client.DELETE('/profiles/{user_id}', { params: { path: { user_id: p.id } } }));
+      allowLeave = true;
       await goto('/');
     });
   }
@@ -291,6 +311,9 @@
     grid-template-columns: 235px minmax(0, 1fr);
     gap: 24px;
   }
+  .settings-grid > div {
+    min-width: 0;
+  }
   .settings-grid .panel {
     max-width: 740px;
   }
@@ -334,17 +357,25 @@
     width: 100%;
     accent-color: var(--success);
   }
-  @media (max-width: 760px) {
+  @media (max-width: 912px) {
     .settings-grid {
       grid-template-columns: minmax(0, 1fr);
       gap: 12px;
     }
     .settings-grid nav {
       flex-direction: row;
-      overflow: auto;
+      flex-wrap: wrap;
     }
     .settings-grid nav button {
-      white-space: nowrap;
+      white-space: normal;
+    }
+    .avatar-row,
+    .provider {
+      flex-wrap: wrap;
+    }
+    .avatar-row img {
+      width: 72px;
+      height: 72px;
     }
   }
 </style>

@@ -558,4 +558,21 @@ function serializeRoot(root) {
   return normalizeSerializedBbcode(serializeNodes(Array.from(root.childNodes)));
 }
 
-export { normalizeText, normalizeUrl, renderBlocks as toHtml, serializeRoot };
+function shortText(value) {
+  const html = renderBlocks(value || '', true);
+  return (
+    html
+      .replace(/<img\b[^>]*>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/https?:\/\/[^\s]+/g, ' ')
+      .replace(
+        /&(?:amp|lt|gt|quot|#39);/g,
+        (entity) =>
+          ({ '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" })[entity],
+      )
+      .replace(/\s+/g, ' ')
+      .trim() || (/<img\b/i.test(html) ? 'Описание с изображениями' : '')
+  );
+}
+
+export { normalizeText, normalizeUrl, renderBlocks as toHtml, serializeRoot, shortText };

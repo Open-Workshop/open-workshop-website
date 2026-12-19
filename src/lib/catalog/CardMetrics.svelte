@@ -38,6 +38,7 @@
     font-size: 12px;
     color: var(--muted);
     gap: 5px;
+    flex-wrap: wrap;
   }
   .metrics span,
   .table-metrics span {
@@ -69,7 +70,7 @@
     align-items: center;
     gap: 3px;
   }
-  @media (max-width: 390px) {
+  @media (max-width: 468px) {
     .metrics {
       font-size: 11px;
     }
@@ -77,7 +78,7 @@
       gap: 2px;
     }
   }
-  @media (max-width: 620px) {
+  @media (max-width: 744px) {
     .table-metrics {
       display: none;
     }

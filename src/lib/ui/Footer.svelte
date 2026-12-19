@@ -42,13 +42,18 @@
 <style>
   footer {
     display: flex;
-    gap: 64px;
+    gap: 12px 32px;
+    flex-wrap: wrap;
     align-items: center;
     margin: 32px 32px 0;
     padding: 24px 0;
     border-top: 1px solid var(--border);
     font-size: 13px;
     color: var(--muted);
+  }
+  footer a {
+    padding: 6px 9px;
+    margin: -6px -9px;
   }
   .status {
     margin-left: auto;
@@ -71,7 +76,7 @@
   .status span.degraded {
     background: #e2c47d;
   }
-  @media (max-width: 760px) {
+  @media (max-width: 912px) {
     footer {
       margin: 20px 12px 0;
       padding: 16px 0;

@@ -9,4 +9,4 @@
     content="noindex"
   />
 </svelte:head>
-<EntityEditor {data} />
+{#key data.kind + ':' + data.entity.id}<EntityEditor {data} />{/key}

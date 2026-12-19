@@ -31,7 +31,7 @@
   .legal .panel {
     padding: 25px;
   }
-  @media (max-width: 620px) {
+  @media (max-width: 744px) {
     .legal .panel {
       padding: 12px;
     }

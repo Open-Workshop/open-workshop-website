@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import type { PublicConfig } from '#lib/config.ts';
   import { managerClient, checked } from '#lib/api/browser.ts';
   import type { CatalogKind } from '#lib/api/types.ts';
@@ -22,10 +23,57 @@
   let open = $state(false);
   let pending = $state(false);
   let message = $state('');
+  let root: HTMLDivElement;
+  let selectedIndex = $state(0);
+  const uid = $props.id();
+  const listId = uid + '-options';
+  function close() {
+    clearTimeout(timer);
+    generation++;
+    open = false;
+    pending = false;
+  }
+  function outside(event: PointerEvent) {
+    if (open && !root?.contains(event.target as Node)) close();
+  }
+  function focusout(event: FocusEvent) {
+    if (!root?.contains(event.relatedTarget as Node)) close();
+  }
+  function keydown(event: KeyboardEvent) {
+    if (event.key === 'Escape' && open) {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!open) {
+        search();
+        return;
+      }
+      selectedIndex = Math.max(
+        0,
+        Math.min(results.length - 1, selectedIndex + (event.key === 'ArrowDown' ? 1 : -1)),
+      );
+      root?.querySelectorAll('.choice')[selectedIndex]?.scrollIntoView({ block: 'nearest' });
+    }
+    if (event.key === 'Enter' && open) {
+      event.preventDefault();
+      if (!pending && results[selectedIndex]) choose(results[selectedIndex]);
+    }
+  }
   let generation = 0;
   let timer: ReturnType<typeof setTimeout>;
+  onDestroy(() => {
+    clearTimeout(timer);
+    generation++;
+  });
   function search() {
     clearTimeout(timer);
+    if (disabled) return;
+    pending = true;
+    open = true;
+    selectedIndex = 0;
     const current = ++generation;
     timer = setTimeout(async () => {
       if (disabled) return;
@@ -82,13 +130,22 @@
     onselect(value);
     query = '';
     results = [];
-    open = false;
+    close();
   }
 </script>
 
-<div class="picker">
+<svelte:window onpointerdown={outside} />
+<div class="picker" bind:this={root} onfocusout={focusout}>
   <input
     type="search"
+    role="combobox"
+    aria-autocomplete="list"
+    aria-expanded={open}
+    aria-controls={open ? listId : undefined}
+    aria-activedescendant={open && results.length && !pending
+      ? listId + '-' + selectedIndex
+      : undefined}
+    onkeydown={keydown}
     aria-label={placeholder}
     {placeholder}
     bind:value={query}
@@ -96,15 +153,20 @@
     onfocus={search}
     oninput={search}
   />
-  {#if open}<div class="results">
-      <button class="close" onclick={() => (open = false)} aria-label="Закрыть список">
-        ×
-      </button>{#if pending}<p>Поиск…</p>{:else if message}<p class="error-text">
+  {#if open}<div class="results" id={listId} role="listbox" aria-label={placeholder}>
+      {#if pending}<p>Поиск…</p>{:else if message}<p class="error-text">
           {message}
         </p>{:else if results.length === 0}<p class="muted">
           Ничего не найдено
-        </p>{:else}{#each results as result (result.id)}<button
+        </p>{:else}{#each results as result, index (result.id)}<button
+            type="button"
+            tabindex="-1"
+            role="option"
+            id={listId + '-' + index}
+            aria-selected={selectedIndex === index}
+            class:highlight={selectedIndex === index}
             class="choice"
+            onpointerdown={(e) => e.preventDefault()}
             onclick={() => choose(result)}
           >
             {result.name}<small>#{result.id}</small>
@@ -129,7 +191,7 @@
     background: var(--card);
     border: 1px solid var(--line);
     border-radius: 4px;
-    padding: 24px 6px 6px;
+    padding: 6px;
     max-height: 300px;
     overflow: auto;
     box-shadow: 0 10px 24px #0006;
@@ -149,12 +211,7 @@
   .choice small {
     color: var(--muted);
   }
-  .close {
-    position: absolute;
-    right: 3px;
-    top: 2px;
-    height: 22px;
-    width: 25px;
-    padding: 0;
+  .choice.highlight {
+    background: var(--control);
   }
 </style>

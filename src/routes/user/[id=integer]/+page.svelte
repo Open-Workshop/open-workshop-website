@@ -202,7 +202,7 @@
     border-top: 1px solid var(--border);
     width: 100%;
   }
-  @media (max-width: 760px) {
+  @media (max-width: 912px) {
     .profile-top {
       align-items: flex-start;
       flex-wrap: wrap;

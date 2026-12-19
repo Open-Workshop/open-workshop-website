@@ -23,10 +23,10 @@
       <thead><tr><th>Сервис</th><th>Swagger</th><th>ReDoc</th></tr></thead><tbody>
         {#each endpoints as [name, swagger, redoc]}<tr>
             <td>{name}</td><td>
-              <a href={swagger} target="_blank" rel="noopener noreferrer">Открыть</a>
+              <a href={swagger} target="_blank" rel="noopener noreferrer">Swagger</a>
             </td><td>
               {#if redoc}<a href={redoc} target="_blank" rel="noopener noreferrer">
-                  Открыть
+                  ReDoc
                 </a>{:else}—{/if}
             </td>
           </tr>{/each}
@@ -57,5 +57,31 @@
   }
   td a {
     color: var(--focus);
+    white-space: nowrap;
+    padding: 4px;
+  }
+  @media (max-width: 744px) {
+    thead {
+      display: none;
+    }
+    tbody,
+    tr {
+      display: block;
+    }
+    tr {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 3px;
+      border: 0;
+    }
+    td:first-child {
+      flex-basis: 100%;
+      font-weight: 700;
+    }
   }
 </style>

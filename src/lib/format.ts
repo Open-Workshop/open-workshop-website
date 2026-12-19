@@ -26,3 +26,9 @@ export function dateLabel(raw?: string | null, now = Date.now()): string {
         : relative.format(days, 'day');
   return `${new Intl.DateTimeFormat('ru', { dateStyle: 'long', timeZone: 'UTC' }).format(date)} · ${age}`;
 }
+
+const pluralRules = new Intl.PluralRules('ru');
+export function plural(value: number, one: string, few: string, many: string) {
+  const rule = pluralRules.select(value);
+  return rule === 'one' ? one : rule === 'few' ? few : many;
+}

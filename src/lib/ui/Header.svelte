@@ -2,39 +2,79 @@
   import type { PublicConfig } from '#lib/config.ts';
   import type { Session } from '#lib/api/types.ts';
   import Icon from './Icon.svelte';
+  import { slidingIndicator } from './tabs';
+  import { catalogKind } from '#lib/catalog/query.ts';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { fallbackAvatar } from '#lib/config.ts';
   import { logoutAnalytics } from '#lib/analytics.ts';
   let { session, config }: { session: Session; config: PublicConfig } = $props();
   let menu = $state(false);
+  let account: HTMLDivElement;
+  let accountToggle: HTMLButtonElement;
+  let logoutPending = $state(false);
+  let logoutError = $state('');
+  function closeMenu(event: KeyboardEvent) {
+    if (event.key === 'Escape' && menu) {
+      menu = false;
+      accountToggle?.focus();
+    }
+  }
+  function outside(event: PointerEvent) {
+    if (menu && !account?.contains(event.target as Node)) menu = false;
+  }
   let search = $state('');
+  let searchHint = $derived(
+    page.url.pathname === '/'
+      ? { game: 'Найти игру', mod: 'Найти мод', modpack: 'Найти модпак' }[
+          catalogKind(new URLSearchParams(page.url.search))
+        ]
+      : page.url.pathname.endsWith('/modpacks')
+        ? 'Найти модпак'
+        : 'Найти мод',
+  );
   $effect(() => {
     search = page.url.searchParams.get('name') ?? '';
     menu = false;
   });
   function submit(e: SubmitEvent) {
     e.preventDefault();
-    const query = new URLSearchParams(page.url.pathname === '/' ? page.url.search : 'kind=mod');
-    query.set('name', search.trim());
+    const collection = /^\/user\/\d+\/(mods|modpacks)$/.exec(page.url.pathname);
+    const inCatalog = page.url.pathname === '/' || Boolean(collection);
+    const query = new URLSearchParams(inCatalog ? page.url.search : 'kind=mod');
+    if (search.trim()) query.set('name', search.trim());
+    else query.delete('name');
     query.delete('page');
-    void goto('/?' + query);
+    void goto((collection ? page.url.pathname : '/') + '?' + query);
   }
   async function logout() {
-    const response = await fetch(config.manager + '/sessions/current', {
-      method: 'DELETE',
-      credentials: 'include',
-    });
-    if (response.ok) {
+    if (logoutPending) return;
+    logoutPending = true;
+    logoutError = '';
+    try {
+      const response = await fetch(config.manager + '/sessions/current', {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (!response.ok) throw new Error('Не удалось выйти из аккаунта');
       logoutAnalytics(session);
       location.reload();
+    } catch {
+      logoutError = 'Не удалось выйти. Попробуйте ещё раз.';
+    } finally {
+      logoutPending = false;
     }
   }
 </script>
 
+<svelte:window onkeydown={closeMenu} onpointerdown={outside} />
 <header class="site-header">
   <a class="brand" href="/"><img src="/assets/images/favicon.png" alt="" />Open Workshop</a>
-  <nav aria-label="Основная навигация">
+  <nav
+    class="sliding-tabs"
+    aria-label="Основная навигация"
+    use:slidingIndicator={page.url.pathname}
+  >
     <a
       class:active={page.url.pathname === '/' ||
         page.url.pathname.startsWith('/mod') ||
@@ -50,12 +90,17 @@
     <Icon name="search" size={21} /><input
       aria-label="Найти игру, мод или модпак"
       type="search"
-      placeholder="Найти игру, мод или модпак"
+      placeholder={searchHint}
       bind:value={search}
     />
   </form>
-  <div class="account">
+  <div class="account" bind:this={account}>
+    {#if !session.authenticated}<a class="guest-login" href="/login">
+        <Icon name="user" />Войти
+      </a>{/if}
     <button
+      bind:this={accountToggle}
+      class:guest={!session.authenticated}
       class="account-toggle"
       aria-label="Меню аккаунта"
       aria-expanded={menu}
@@ -89,9 +134,12 @@
           >
             Настройки
           </a>
-          <button onclick={logout}>Выйти</button>
+          <button onclick={logout} disabled={logoutPending}>
+            {logoutPending ? 'Выход…' : 'Выйти'}
+          </button>
+          {#if logoutError}<p class="error-text" role="alert">{logoutError}</p>{/if}
         {:else}
-          <a href="/login">Войти или зарегистрироваться</a>
+          <a href="/login" onclick={() => (menu = false)}>Войти или зарегистрироваться</a>
         {/if}
         <a class="mobile-label" href="/about">О проекте</a><a class="mobile-label" href="/apis">
           API
@@ -139,11 +187,10 @@
     font-size: 14px;
     padding: 0 7px;
     color: var(--secondary);
-    border-bottom: 3px solid transparent;
+    border-bottom: 0;
   }
   nav a.active {
     font-weight: 700;
-    border-color: var(--accent);
     color: var(--text);
   }
   .global-search {
@@ -188,8 +235,24 @@
     align-items: center;
     gap: 8px;
   }
-  .mobile-label {
+  .mobile-label,
+  .account-menu a.mobile-label,
+  .account-toggle.guest {
     display: none;
+  }
+  .guest-login {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 10px;
+    height: 34px;
+  }
+  .guest-login:hover {
+    background: var(--control);
+    text-decoration: none;
   }
   .account-menu {
     position: absolute;
@@ -220,7 +283,7 @@
     background: var(--control);
     text-decoration: none;
   }
-  @media (max-width: 760px) {
+  @media (max-width: 912px) {
     .site-header {
       height: 101px;
       display: grid;
@@ -247,14 +310,21 @@
       min-width: 0;
     }
     .account-toggle {
+      min-width: 38px;
+      min-height: 38px;
       border: 0;
       background: transparent;
     }
     .desktop-label {
       display: none;
     }
-    .mobile-label {
+    .mobile-label,
+    .account-menu a.mobile-label,
+    .account-toggle.guest {
       display: flex;
+    }
+    .guest-login {
+      display: none;
     }
     .global-search {
       grid-row: 2;
@@ -263,6 +333,12 @@
     }
     .account-menu {
       top: 100%;
+      max-height: 65dvh;
+      overflow: auto;
+    }
+    .account-toggle img {
+      width: 24px;
+      height: 24px;
     }
   }
 </style>

@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { page } from '$app/state';
   let { data } = $props();
+  let provider = $derived(data.provider === 'google' ? 'Google' : 'Яндекс');
   let agree = $state(false);
   let russia = $state(false);
   function proceed() {
@@ -16,7 +18,7 @@
 </svelte:head>
 <main class="content-width consent-page">
   <section class="panel stack">
-    <h1>Согласие с правилами сервиса</h1>
+    <h1>Вход через {provider}</h1>
     <label>
       <input type="checkbox" bind:checked={agree} /><span>
         Я согласен с <a href="/legal/site-rules" target="_blank" rel="noopener">правилами сайта</a>
@@ -27,14 +29,22 @@
       </span>
     </label>{#if data.askRussia}<label>
         <input type="checkbox" bind:checked={russia} />Я нахожусь на территории РФ
-      </label>{/if}<button class="primary" disabled={!agree} onclick={proceed}>Продолжить</button>
+      </label>{/if}<button class="primary" disabled={!agree} onclick={proceed}>
+      Продолжить через {provider}
+    </button>
+    <a
+      class="back-link"
+      href={'/login' + (page.url.searchParams.get('popup') === '1' ? '?popup=1' : '')}
+    >
+      ← Другой способ входа
+    </a>
   </section>
 </main>
 
 <style>
   .consent-page {
     max-width: 480px;
-    padding-top: 40px;
+    padding-top: 12px;
   }
   .consent-page label {
     display: flex;
@@ -46,6 +56,11 @@
   }
   .consent-page a {
     color: var(--focus);
+  }
+  .back-link {
+    color: var(--secondary);
+    padding: 6px;
+    justify-self: start;
   }
   .consent-page h1 {
     font-size: 23px;

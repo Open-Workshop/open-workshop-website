@@ -20,9 +20,9 @@ export function track(name: string, properties: Props = {}) {
   }
   if (pending.length < 30) pending.push([name, properties]);
 }
-export function initAnalytics(config: PublicConfig, session: Session) {
-  if (config.analyticsSiteId === 'disabled' || started) return;
-  started = true;
+let currentSession: Session | undefined;
+
+function applyIdentity(session: Session) {
   const identity = String(session.id ?? '');
   try {
     const previous = localStorage.getItem('ow-analytics-user-id');
@@ -35,6 +35,33 @@ export function initAnalytics(config: PublicConfig, session: Session) {
       if (previous) track('logout', { reason: 'session_invalid', account_id: previous });
     }
   } catch {}
+  if (!tracker) return;
+  if (identity)
+    tracker.identify(identity, {
+      username: session.profile?.username ?? '',
+      grade: session.profile?.grade ?? '',
+    });
+  else if (session.known) tracker.clearUserId();
+  const marker = document.cookie
+    .split('; ')
+    .find((part) => part.startsWith('owAuthEvent='))
+    ?.slice('owAuthEvent='.length);
+  const match = marker?.match(/^(login|linked)\.(google|yandex|password)\.(\d+)\.([a-f0-9]{16})$/);
+  if (match && match[3] === identity) {
+    try {
+      if (localStorage.getItem('ow-analytics-last-auth-event') !== match[4]) {
+        track(match[1] === 'linked' ? 'auth_method_linked' : 'login', { method: match[2] });
+        localStorage.setItem('ow-analytics-last-auth-event', match[4]);
+      }
+    } catch {}
+  }
+}
+export function initAnalytics(config: PublicConfig, session: Session) {
+  if (config.analyticsSiteId === 'disabled') return;
+  currentSession = session;
+  applyIdentity(session);
+  if (started) return;
+  started = true;
   const url = new URL(config.analyticsScriptUrl);
   url.searchParams.set('siteId', config.analyticsSiteId);
   const script = document.createElement('script');
@@ -43,26 +70,7 @@ export function initAnalytics(config: PublicConfig, session: Session) {
   script.onload = () => {
     tracker = (window as Window & { rybbit?: typeof tracker }).rybbit;
     if (!tracker) return;
-    if (identity)
-      tracker.identify(identity, {
-        username: session.profile?.username ?? '',
-        grade: session.profile?.grade ?? '',
-      });
-    const marker = document.cookie
-      .split('; ')
-      .find((part) => part.startsWith('owAuthEvent='))
-      ?.slice('owAuthEvent='.length);
-    const match = marker?.match(
-      /^(login|linked)\.(google|yandex|password)\.(\d+)\.([a-f0-9]{16})$/,
-    );
-    if (match && match[3] === identity) {
-      try {
-        if (localStorage.getItem('ow-analytics-last-auth-event') !== match[4]) {
-          track(match[1] === 'linked' ? 'auth_method_linked' : 'login', { method: match[2] });
-          localStorage.setItem('ow-analytics-last-auth-event', match[4]);
-        }
-      } catch {}
-    }
+    if (currentSession) applyIdentity(currentSession);
     const queued = pending;
     pending = [];
     for (const event of queued) track(...event);

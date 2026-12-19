@@ -33,29 +33,34 @@
               >
                 {row.target_name}
               </a>
-            </td><td>{voteLabel(row.previous_value)}</td><td>{voteLabel(row.value)}</td><td
+            </td><td data-label="Было">{voteLabel(row.previous_value)}</td><td data-label="Стало">
+              {voteLabel(row.value)}
+            </td><td
+              data-label="Изменение репутации"
               class:success-text={row.reputation_delta > 0}
               class:error-text={row.reputation_delta < 0}
             >
               {row.reputation_delta > 0 ? '+' : ''}{row.reputation_delta}
-            </td><td>{dateLabel(row.created_at)}</td>
+            </td><td data-label="Дата">{dateLabel(row.created_at)}</td>
           </tr>{:else}<tr><td colspan="5" class="muted">История пуста</td></tr>{/each}
       </tbody>
     </table>
   </section>
-  <nav class="pagination">
-    {#if data.history.pagination.has_previous}<a
-        href={'?page=' + (data.history.pagination.page - 1)}
-      >
-        ← Назад
-      </a>{/if}<span>
-      Страница {data.history.pagination.page + 1}
-    </span>{#if data.history.pagination.has_next}<a
-        href={'?page=' + (data.history.pagination.page + 1)}
-      >
-        Далее →
-      </a>{/if}
-  </nav>
+  {#if data.history.pagination.has_previous || data.history.pagination.has_next}<nav
+      class="pagination"
+    >
+      {#if data.history.pagination.has_previous}<a
+          href={'?page=' + (data.history.pagination.page - 1)}
+        >
+          ← Назад
+        </a>{/if}<span>
+        Страница {data.history.pagination.page + 1}
+      </span>{#if data.history.pagination.has_next}<a
+          href={'?page=' + (data.history.pagination.page + 1)}
+        >
+          Далее →
+        </a>{/if}
+    </nav>{/if}
 </main>
 
 <style>
@@ -85,5 +90,38 @@
     justify-content: center;
     gap: 15px;
     margin-top: 16px;
+  }
+  @media (max-width: 912px) {
+    table {
+      min-width: 0;
+    }
+    thead {
+      display: none;
+    }
+    tbody,
+    tr,
+    td {
+      display: block;
+    }
+    tr {
+      border-bottom: 1px solid var(--line);
+      padding: 12px;
+    }
+    td {
+      padding: 4px 0;
+      border: 0;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      overflow-wrap: anywhere;
+    }
+    td:first-child {
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+    td[data-label]::before {
+      content: attr(data-label);
+      color: var(--muted);
+    }
   }
 </style>

@@ -32,19 +32,26 @@
           ],
         },
       });
-      quill.clipboard.dangerouslyPasteHTML(value ? toHtml(value, false) : html);
+      quill.setContents(
+        quill.clipboard.convert({ html: value ? toHtml(value, false) : html }),
+        'silent',
+      );
       quill.on('text-change', () => {
         if (!source) value = serializeRoot(quill!.root);
       });
+      quill.root.setAttribute('aria-label', label);
       ready = true;
     });
     return () => {
       active = false;
     };
   });
+  $effect(() => {
+    if (ready) quill?.enable(!disabled);
+  });
   function toggle() {
     if (source && quill) {
-      quill.clipboard.dangerouslyPasteHTML(toHtml(value, false));
+      quill.setContents(quill.clipboard.convert({ html: toHtml(value, false) }), 'silent');
     }
     source = !source;
   }
@@ -95,6 +102,7 @@
     justify-content: space-between;
     align-items: center;
     gap: 6px;
+    flex-wrap: wrap;
   }
   .rich-head div {
     display: flex;
@@ -127,6 +135,8 @@
   }
   .editor-box :global(.ql-editor) {
     min-height: inherit;
+    max-height: 420px;
+    overflow-y: auto;
     font-family: 'PT Sans', sans-serif;
     font-size: 15px;
     line-height: 1.55;

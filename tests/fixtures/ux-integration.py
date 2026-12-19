@@ -1,0 +1,93 @@
+import os
+from playwright.sync_api import sync_playwright
+
+base = os.environ.get('OW_SITE_ORIGIN', 'http://127.0.0.1:6671')
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch()
+    for width in (390, 1440):
+        mobile = width < 500
+        context = browser.new_context(
+            viewport={'width': width, 'height': 900}, is_mobile=mobile, has_touch=mobile
+        )
+        context.add_cookies([{'name': 'cooks', 'value': '1', 'url': base}])
+        page = context.new_page()
+        errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        catalog = base + '/?kind=mod&game=2'
+        page.goto(catalog)
+        page.locator('.card-button').first.wait_for()
+        assert page.evaluate('getComputedStyle(document.documentElement).zoom') == '1.2'
+
+        def login_trigger():
+            if mobile:
+                page.locator('.account-toggle').click()
+                return page.get_by_role('link', name='Войти или зарегистрироваться')
+            return page.locator('.guest-login')
+
+        with page.expect_popup() as opened:
+            login_trigger().click()
+        popup = opened.value
+        popup.wait_for_url('**/login?popup=1')
+        popup.get_by_role('link', name='Войти через Google').click()
+        popup.wait_for_url('**/api/login-popup?**')
+        assert len(context.pages) == 2 and page.url == catalog
+        assert popup.locator('.site-header').count() == 0
+        popup.get_by_role('link', name='Другой способ входа', exact=False).click()
+        popup.wait_for_url('**/login?popup=1')
+        popup.get_by_label('Логин').fill('fixture')
+        popup.get_by_label('Пароль').fill('fixture')
+        popup.locator('input[type=checkbox]').check()
+        popup.get_by_role('button', name='Войти').click()
+        page.locator('.account-toggle:not(.guest)').wait_for()
+        assert page.url == catalog
+
+        page.get_by_label('Сортировка', exact=True).select_option('name')
+        page.wait_for_url('**sort=name')
+        page.get_by_role('button', name='По возрастанию — изменить на убывание').click()
+        page.wait_for_url('**sort=-name')
+        page.locator('.card-button').first.click()
+        if mobile:
+            page.locator('.sheet-dialog[open]').wait_for()
+            page.keyboard.press('Escape')
+            assert page.locator('.sheet-dialog[open]').count() == 0
+            page.locator('.filter-button').click()
+            page.locator('.sheet-dialog[open]').wait_for()
+            assert page.locator('.sheet-dialog[open]').bounding_box()['y'] >= 0
+            page.keyboard.press('Escape')
+
+        page.goto(base + '/mod/3')
+        page.locator('.hero-button').click()
+        page.locator('.gallery-overlay[open]').wait_for()
+        close = page.locator('.gallery-close').bounding_box()
+        assert close['x'] + close['width'] <= width + 1
+        page.keyboard.press('Escape')
+        assert page.locator('.gallery-overlay[open]').count() == 0
+
+        page.goto(base + '/mod/add')
+        page.get_by_role('textbox', name='Название').fill('Unfinished mod')
+        page.get_by_role('button', name='BBCode', exact=True).click()
+        page.get_by_role('textbox', name='Краткое описание').fill('Draft description')
+        page.locator('.account-toggle').click()
+        page.on('dialog', lambda dialog: dialog.accept())
+        page.get_by_role('link', name='Создать модпак').click()
+        page.wait_for_url('**/modpack/add')
+        assert page.get_by_role('textbox', name='Название').input_value() == ''
+        page.get_by_role('button', name='BBCode', exact=True).click()
+        assert page.get_by_role('textbox', name='Краткое описание').input_value() == ''
+
+        page.goto(base + '/modpack/1')
+        checks = page.locator('.pack-row input')
+        count = checks.count()
+        checks.first.uncheck()
+        page.locator('.pack-row a').first.click()
+        page.wait_for_url('**/mod/*')
+        page.go_back()
+        page.wait_for_function(
+            "count => document.querySelectorAll('.pack-row input:checked').length === count",
+            arg=count - 1,
+        )
+        assert not errors, errors
+        context.close()
+    browser.close()
+print('UX scenarios passed on desktop and mobile')

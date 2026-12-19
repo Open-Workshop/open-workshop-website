@@ -4,13 +4,45 @@
   import '#lib/styles.css';
   import Header from '#lib/ui/Header.svelte';
   import Footer from '#lib/ui/Footer.svelte';
+  import { openAuthWindow } from '#lib/api/oauth.ts';
+  import { invalidateAll } from '$app/navigation';
+  import { page } from '$app/state';
   import { initAnalytics } from '#lib/analytics.ts';
   import { onMount } from 'svelte';
   import { maintainSession } from '#lib/api/session-refresh.ts';
   let { data, children } = $props();
   let cookies = $state(false);
+  let loginMessage = $state('');
+  let popupMode = $derived(
+    (page.url.pathname === '/login' || page.url.pathname === '/api/login-popup') &&
+      page.url.searchParams.get('popup') === '1',
+  );
+  function interceptLogin(event: MouseEvent) {
+    if (
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      !(event.target instanceof Element)
+    )
+      return;
+    const link = event.target.closest('a[href="/login"]');
+    if (!link || link.hasAttribute('data-sveltekit-reload') || page.url.pathname === '/login')
+      return;
+    event.preventDefault();
+    loginMessage = '';
+    openAuthWindow(
+      '/login?popup=1',
+      data.config,
+      (text) => (loginMessage = text),
+      () => invalidateAll(),
+    );
+  }
+  $effect(() => {
+    if (!popupMode) initAnalytics(data.config, data.session);
+  });
   onMount(() => {
-    initAnalytics(data.config, data.session);
     cookies = !document.cookie.split('; ').some((part) => part.startsWith('cooks='));
     return maintainSession(data.config, () => data.session);
   });
@@ -20,10 +52,21 @@
   }
 </script>
 
-<Header config={data.config} session={data.session} />
+<svelte:window onclickcapture={interceptLogin} />
+{#if !popupMode}<Header config={data.config} session={data.session} />{/if}
+{#if loginMessage}<div class="notice login-message" role="alert">
+    <span>{loginMessage}</span><a
+      class="primary"
+      href="/login"
+      data-sveltekit-reload
+      onclick={(event) => event.stopPropagation()}
+    >
+      Войти в этой вкладке
+    </a><button onclick={() => (loginMessage = '')}>Закрыть</button>
+  </div>{/if}
 {@render children()}
-<Footer config={data.config} />
-{#if cookies}<div class="cookie-notice" role="status">
+{#if !popupMode}<Footer config={data.config} />{/if}
+{#if cookies && !popupMode}<div class="cookie-notice" role="status">
     <span>Сайт использует <a href="/legal/cookies">файлы cookie</a>.</span><button
       onclick={acceptCookies}
     >
@@ -32,6 +75,20 @@
   </div>{/if}
 
 <style>
+  .login-message {
+    position: fixed;
+    z-index: 40;
+    inset: auto 12px 12px auto;
+    width: min(440px, calc(100% - 24px));
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+    align-items: center;
+    box-shadow: 0 6px 24px #0007;
+  }
+  .login-message span {
+    flex-basis: 100%;
+  }
   .cookie-notice {
     display: flex;
     align-items: center;
