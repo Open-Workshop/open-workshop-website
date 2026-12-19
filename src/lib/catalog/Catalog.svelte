@@ -8,6 +8,7 @@
   import { plural } from '#lib/format.ts';
   import { shortText } from '#lib/description-codec.js';
   import Icon from '#lib/ui/Icon.svelte';
+  import BottomSheet from '#lib/ui/BottomSheet.svelte';
   import { slidingIndicator } from '#lib/ui/tabs.ts';
   import CardMetrics from './CardMetrics.svelte';
   import RangeFilter from './RangeFilter.svelte';
@@ -26,19 +27,11 @@
   let selected = $state<CatalogCard | null>(null);
   let filterOpen = $state(false);
   let mobile = $state(false);
-  let previewDialog = $state<HTMLDialogElement>();
-  let filterDialog = $state<HTMLDialogElement>();
   let filterButton: HTMLButtonElement;
   let previewTrigger: HTMLElement | null = null;
   let isNavigating = $derived(
     Boolean(navigating.to && navigating.to.url.pathname === page.url.pathname),
   );
-  $effect(() => {
-    if (mobile && selected && previewDialog && !previewDialog.open) previewDialog.showModal();
-  });
-  $effect(() => {
-    if (filterOpen && filterDialog && !filterDialog.open) filterDialog.showModal();
-  });
   function closePreview() {
     selected = null;
     previewTrigger?.focus({ preventScroll: true });
@@ -372,33 +365,12 @@
   function show(card: CatalogCard, trigger?: EventTarget | null) {
     previewTrigger = trigger instanceof HTMLElement ? trigger : null;
     selected = selected?.id === card.id ? null : card;
-    sheetFull = false;
-  }
-  let sheetFull = $state(false);
-  let startY = 0;
-  function sheetStart(event: PointerEvent) {
-    startY = event.clientY;
-  }
-  function sheetEnd(event: PointerEvent) {
-    const distance = event.clientY - startY;
-    if (distance < -70) sheetFull = true;
-    if (distance > 80) {
-      if (sheetFull) sheetFull = false;
-      else closePreview();
-    }
   }
 </script>
 
 {#snippet filters()}
   <div class="filter-head">
     <strong>Фильтры</strong><a href={resetLink()}>Сбросить</a>
-    {#if filterOpen}<button
-        class="filter-close"
-        aria-label="Закрыть фильтры"
-        onclick={closeFilters}
-      >
-        <Icon name="close" />
-      </button>{/if}
   </div>
   {#if data.query.kind === 'game'}
     <label class="form-field">
@@ -564,12 +536,15 @@
         </div>
       </div>{/if}
     <div class="description">{@html card.shortHtml || '<p>Описание отсутствует.</p>'}</div>
-    <a class="primary" href={cardLink(card)}>
-      {card.kind === 'game' ? 'К каталогу игры' : 'Подробнее'}<Icon name="chevron" />
-    </a>{#if card.kind === 'game'}<a class="game-detail-link" href={'/game/' + card.id}>
-        Об игре <Icon name="chevron" />
-      </a>{/if}
+    {#if !mobile}{@render previewActions(card)}{/if}
   </div>
+{/snippet}
+{#snippet previewActions(card: CatalogCard)}
+  <a class="primary" href={cardLink(card)}>
+    {card.kind === 'game' ? 'К каталогу игры' : 'Подробнее'}<Icon name="chevron" />
+  </a>{#if card.kind === 'game'}<a class="game-detail-link" href={'/game/' + card.id}>
+      Об игре <Icon name="chevron" />
+    </a>{/if}
 {/snippet}
 <svelte:window
   onpointerdown={(e) => {
@@ -812,46 +787,20 @@
   </main>
 </div>
 {#if mobile && selected}
-  <dialog
-    class="sheet-dialog"
-    bind:this={previewDialog}
-    oncancel={closePreview}
-    onclick={(e) => {
-      if (e.target === e.currentTarget) closePreview();
-    }}
-    aria-label="Просмотр карточки"
-  >
-    <section class="sheet" class:full={sheetFull}>
-      <div
-        class="sheet-grip"
-        role="presentation"
-        onpointerdown={sheetStart}
-        onpointerup={sheetEnd}
-      ></div>
-      <button class="sheet-close" aria-label="Закрыть" onclick={closePreview}>
-        <Icon name="close" />
-      </button>
-      <img class="sheet-image" src={selected.logo} alt="" />{@render preview(selected)}
-    </section>
-  </dialog>
+  <BottomSheet label="Просмотр карточки" onClose={closePreview}>
+    <img class="sheet-image" src={selected.logo} alt="" />{@render preview(selected)}
+    {#snippet footer()}
+      {#if selected}<div class="sheet-preview-actions">{@render previewActions(selected)}</div>{/if}
+    {/snippet}
+  </BottomSheet>
 {/if}
 {#if filterOpen}
-  <dialog
-    class="sheet-dialog"
-    bind:this={filterDialog}
-    oncancel={closeFilters}
-    onclick={(e) => {
-      if (e.target === e.currentTarget) closeFilters();
-    }}
-    aria-label="Фильтры"
-  >
-    <section class="sheet filter-sheet">
-      {@render filters()}
-      <div class="filter-actions">
-        <button class="primary" onclick={closeFilters}>Показать результаты</button>
-      </div>
-    </section>
-  </dialog>
+  <BottomSheet label="Фильтры" closeLabel="Закрыть фильтры" initiallyExpanded onClose={closeFilters}>
+    {@render filters()}
+    {#snippet footer(dismiss)}
+      <button class="primary filter-results" onclick={dismiss}>Показать результаты</button>
+    {/snippet}
+  </BottomSheet>
 {/if}
 
 <style>
@@ -1352,42 +1301,14 @@
     margin: 20px 0;
     color: var(--muted);
   }
-  .sheet-dialog {
-    border: 0;
-    padding: 0;
-    margin: auto 0 0;
-    background: transparent;
-    color: inherit;
-    width: 100%;
-    max-width: none;
-    max-height: calc(90dvh / 1.2);
-    overflow: visible;
-  }
-  .sheet-dialog::backdrop {
-    background: #0009;
-  }
-  .filter-actions {
-    position: sticky;
-    bottom: 0;
-    background: var(--surface);
-    padding: 10px 0;
-  }
-  .filter-actions button {
+  .filter-results {
     width: 100%;
   }
-  .filter-close {
-    margin-left: auto;
-    padding: 5px;
-  }
-  .filters .filter-close {
-    display: none;
-  }
-  .sheet-dialog .filter-head:first-child {
-    position: sticky;
-    top: 0;
-    background: var(--surface);
-    padding: 8px 0;
-    z-index: 12;
+  .sheet-preview-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
   }
 
   @media (max-width: 912px) {
@@ -1485,41 +1406,6 @@
     }
     .row-title strong {
       font-size: 15px;
-    }
-    .sheet {
-      position: relative;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 15px 15px 0 0;
-      max-height: calc(88dvh / 1.2);
-      overflow: auto;
-      padding: 17px 14px 22px;
-      display: grid;
-      gap: 12px;
-    }
-    .filter-sheet {
-      height: calc(88dvh / 1.2);
-      align-content: start;
-      overflow-anchor: none;
-    }
-    .sheet-grip {
-      height: 7px;
-      width: 45px;
-      border-radius: 9px;
-      background: var(--muted);
-      justify-self: center;
-      touch-action: none;
-    }
-    .sheet.full {
-      height: calc(88dvh / 1.2);
-    }
-    .sheet-close {
-      position: absolute;
-      right: 9px;
-      top: 10px;
-      width: 30px;
-      height: 30px;
-      padding: 0;
     }
     .sheet-image {
       max-height: 210px;
