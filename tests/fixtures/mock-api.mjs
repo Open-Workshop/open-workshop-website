@@ -1,12 +1,14 @@
 import { createServer } from 'node:http';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 
 const directory = process.env.OW_FIXTURE_DIR;
 if (!directory) throw new Error('OW_FIXTURE_DIR required');
 const source = JSON.parse(readFileSync(join(directory, 'source.json'), 'utf8'));
 const logo = (id) =>
-  existsSync(join(directory, 'logos', id + '.webp'))
+  existsSync(join(directory, 'logos', id + '.webp')) &&
+  statSync(join(directory, 'logos', id + '.webp')).size > 32
     ? 'http://127.0.0.1:6672/logos/' + id + '.webp'
     : 'http://127.0.0.1:6671/assets/images/image-not-found.webp';
 const resource = (id, owner_type = 'mods') => ({
@@ -25,7 +27,7 @@ const game = {
   source: 'steam',
   mods_count: source.mods.length,
   mods_downloads: 93000,
-  resources: [{ ...resource(3, 'games'), owner_id: 2 }],
+  resources: [{ ...resource(7000001, 'games'), id: 7000001, owner_id: 2 }],
 };
 const mods = source.mods.map((mod) => ({
   ...mod,
@@ -49,7 +51,7 @@ const pack = {
   short_description: 'A collection of RimWorld mods.',
   description: 'A collection of essential mods.',
   authors: { 17: { owner: true } },
-  resources: [resource(3, 'modpacks')],
+  resources: [{ ...resource(3, 'modpacks'), id: 7000002, owner_id: 1 }],
   tags: [],
 };
 const user = {
@@ -65,11 +67,35 @@ const user = {
   votes_count: 22,
   mute: false,
 };
-const tagList = [
+let tagList = [
   { id: 1, name: 'Gameplay', game_id: 2 },
   { id: 2, name: 'Interface', game_id: 2 },
   { id: 3, name: '1.6', game_id: 2, group: { id: 1, name: 'Версии', game_id: 2 } },
 ];
+let groups = [{ id: 1, name: 'Версии', game_id: 2 }];
+let nextId = 9000000;
+const uploads = new Map();
+const uploadedFiles = new Map();
+const games = [game];
+const packs = [pack];
+const packItems = new Map();
+const harmony = mods.find((m) => m.id === 3);
+if (harmony) {
+  harmony.resources.push({
+    ...resource(3000001),
+    id: 1000001,
+    owner_id: 3,
+    type: 'screenshot',
+    sort_order: 1,
+  });
+  harmony.authors = { 17: { owner: true }, 99: { owner: false } };
+  harmony.dependencies = { count: 1, items: [{ mod_id: 999999, optional: false }] };
+  harmony.conflicts = { count: 1, items: [999998] };
+}
+const packEntries = mods
+  .slice(0, 4)
+  .map((mod, sort_order) => ({ mod_id: mod.id, sort_order, auto_added: false }));
+const resources = () => [...mods, ...games, ...packs].flatMap((m) => m.resources);
 const right = (value) => ({
   value,
   reason: value ? 'OK' : 'Войдите',
@@ -97,6 +123,10 @@ function list(items, url) {
   const filtered = items.filter(
     (item) =>
       (!ids.length || ids.includes(item.id)) &&
+      (!url.searchParams.has('owner_id') ||
+        item.owner_id === Number(url.searchParams.get('owner_id'))) &&
+      (!url.searchParams.has('owner_type') ||
+        item.owner_type === url.searchParams.get('owner_type')) &&
       (!search || (item.name ?? item.username ?? '').toLowerCase().includes(search)),
   );
   const sort = url.searchParams.get('sort');
@@ -131,7 +161,7 @@ const server = createServer(async (req, res) => {
     auth = (req.headers.cookie ?? '').includes('userID=17');
   res.setHeader('Access-Control-Allow-Origin', 'http://127.0.0.1:6671');
   res.setHeader('Access-Control-Allow-Credentials', 'true');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Requested-With');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
   if (req.method === 'OPTIONS') {
     res.writeHead(204);
@@ -142,6 +172,26 @@ const server = createServer(async (req, res) => {
     res.writeHead(status, { 'content-type': 'application/json' });
     res.end(JSON.stringify(data));
   };
+  if (path.startsWith('/uploaded/')) {
+    const file = uploadedFiles.get(path);
+    if (!file) return send({}, 404);
+    res.writeHead(200, { 'content-type': 'image/png' });
+    res.end(file);
+    return;
+  }
+  if (path === '/transfer/upload') {
+    const operation = uploads.get(url.searchParams.get('id'));
+    if (!operation) return send({}, 404);
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const bytes = Buffer.concat(chunks);
+    if (operation.kind === 'mod_archive' && bytes.toString().startsWith('reject'))
+      return send({ detail: 'Архив повреждён' }, 422);
+    if (operation.kind === 'resource_image')
+      uploadedFiles.set('/uploaded/' + operation.resource_id, bytes);
+    operation.status = 'completed';
+    return send({}, 202);
+  }
   if (path.startsWith('/logos/')) {
     const name = path.slice(7);
     if (!/^\d+\.webp$/.test(name)) {
@@ -189,8 +239,28 @@ const server = createServer(async (req, res) => {
       set_reactions: right(auth),
       delete: right(auth),
     });
-  if (path === '/games') return send(list([game], url));
-  if (path === '/games/2') return send(game);
+  if (path === '/games') {
+    if (req.method === 'POST') {
+      const g = {
+        id: nextId++,
+        source: 'local',
+        resources: [],
+        tags: [],
+        genres: [],
+        authors: { 17: { owner: true } },
+        ...body,
+      };
+      games.push(g);
+      return send(g, 201);
+    }
+    return send(list(games, url));
+  }
+  if (/^\/games\/\d+$/.test(path)) {
+    const g = games.find((x) => x.id === Number(path.split('/').pop()));
+    if (!g) return send({}, 404);
+    if (req.method === 'PATCH') Object.assign(g, body);
+    return send({ ...g, tags: g.id === 2 ? tagList : [] });
+  }
   if (path === '/mods/feed')
     return send({
       count: mods.length,
@@ -201,7 +271,24 @@ const server = createServer(async (req, res) => {
     });
   if (path === '/mods/build/dependencies/missing' || path === '/mods/build/conflicts')
     return send({ nodes: [], edges: [] });
-  if (path === '/mods' && req.method === 'GET') return send(list(mods, url));
+  if (path === '/mods') {
+    if (req.method === 'POST') {
+      const m = {
+        id: nextId++,
+        resources: [],
+        downloads: 0,
+        rating: 0,
+        votes_count: 0,
+        authors: { 17: { owner: true } },
+        dependencies: { count: 0, items: [] },
+        conflicts: { count: 0, items: [] },
+        ...body,
+      };
+      mods.push(m);
+      return send(m, 201);
+    }
+    return send(list(mods, url));
+  }
   if (/^\/mods\/\d+$/.test(path)) {
     const id = Number(path.split('/').pop()),
       mod = mods.find((m) => m.id === id);
@@ -213,32 +300,153 @@ const server = createServer(async (req, res) => {
     return send({
       ...(id === source.detail.id ? source.detail : {}),
       ...mod,
-      resources:
-        id === 3
-          ? [
-              ...mod.resources,
-              { ...resource(137), id: 1000001, owner_id: id, type: 'screenshot', sort_order: 1 },
-            ]
-          : mod.resources,
+      resources: mod.resources,
       game,
-      authors: { 17: { owner: true } },
+      authors: mod.authors ?? { 17: { owner: true } },
       tags: tagList,
-      conflicts: { count: 0, items: [] },
-      dependencies: { count: 0, items: [] },
+      conflicts: mod.conflicts ?? { count: 0, items: [] },
+      dependencies: mod.dependencies,
     });
   }
-  if (path === '/modpacks') return send(list([pack], url));
-  if (path === '/modpacks/1') return send(pack);
-  if (path === '/modpacks/1/mods')
-    return send({
-      modpack_id: 1,
-      items: mods
-        .slice(0, 4)
-        .map((mod, sort_order) => ({ mod_id: mod.id, sort_order, auto_added: false })),
-    });
-  if (path === '/resources') return send(list([], url));
-  if (path === '/tags') return send(list(tagList, url));
-  if (path === '/tag-groups') return send(list([{ id: 1, name: 'Версии', game_id: 2 }], url));
+  if (path === '/modpacks') {
+    if (req.method === 'POST') {
+      const p = {
+        id: nextId++,
+        resources: [],
+        downloads: 0,
+        rating: 0,
+        votes_count: 0,
+        authors: { 17: { owner: true } },
+        tags: [],
+        ...body,
+      };
+      packs.push(p);
+      return send(p, 201);
+    }
+    return send(list(packs, url));
+  }
+  if (/^\/modpacks\/\d+$/.test(path)) {
+    const p = packs.find((x) => x.id === Number(path.split('/').pop()));
+    if (!p) return send({}, 404);
+    if (req.method === 'PATCH') Object.assign(p, body);
+    return send(p);
+  }
+  if (/^\/modpacks\/\d+\/mods$/.test(path) && path !== '/modpacks/1/mods') {
+    const id = Number(path.split('/')[2]);
+    if (req.method === 'PUT') packItems.set(id, body.items);
+    return send({ modpack_id: id, items: packItems.get(id) ?? [] });
+  }
+  if (path === '/modpacks/1/mods') {
+    if (req.method === 'PUT')
+      packEntries.splice(
+        0,
+        packEntries.length,
+        ...body.items.map((item, sort_order) => ({ ...item, sort_order })),
+      );
+    return send({ modpack_id: 1, items: packEntries });
+  }
+  if (path === '/resources') {
+    if (req.method === 'POST') {
+      const entity =
+        body.owner_type === 'games'
+          ? games.find((g) => g.id === body.owner_id)
+          : body.owner_type === 'modpacks'
+            ? packs.find((p) => p.id === body.owner_id)
+            : mods.find((m) => m.id === body.owner_id);
+      if (!entity) return send({ detail: 'Unknown entity' }, 404);
+      const item = { id: nextId++, ...body };
+      entity.resources.push(item);
+      return send(item, 201);
+    }
+    return send(list(resources(), url));
+  }
+  if (/^\/resources\/\d+$/.test(path)) {
+    const id = Number(path.split('/').pop());
+    const entity = [...mods, ...games, ...packs].find((m) => m.resources.some((r) => r.id === id));
+    if (!entity) return send({ detail: 'Unknown resource' }, 404);
+    const item = entity.resources.find((r) => r.id === id);
+    if (req.method === 'PATCH') {
+      Object.assign(item, body);
+      return send(item);
+    }
+    if (req.method === 'DELETE') {
+      entity.resources = entity.resources.filter((r) => r.id !== id);
+      return send({});
+    }
+    return send(item);
+  }
+  if (path === '/tags') {
+    if (req.method === 'POST') {
+      const tag = { id: nextId++, ...body, group: groups.find((g) => g.id === body.group_id) };
+      tagList.push(tag);
+      return send(tag, 201);
+    }
+    return send(list(tagList, url));
+  }
+  if (path === '/tag-groups') {
+    if (req.method === 'POST') {
+      const group = { id: nextId++, ...body };
+      groups.push(group);
+      return send(group, 201);
+    }
+    return send(list(groups, url));
+  }
+  if (/^\/tags\/\d+$/.test(path)) {
+    const id = Number(path.split('/').pop());
+    const item = tagList.find((t) => t.id === id);
+    if (!item) return send({}, 404);
+    if (req.method === 'PATCH') {
+      Object.assign(item, body);
+      if ('group_id' in body) item.group = groups.find((g) => g.id === body.group_id);
+      return send(item);
+    }
+    if (req.method === 'DELETE') {
+      tagList = tagList.filter((t) => t.id !== id);
+      return send({});
+    }
+  }
+  if (path === '/uploads' && req.method === 'POST') {
+    const id = String(nextId++);
+    const upload = {
+      ...body,
+      id,
+      status: 'waiting',
+      transfer_url: 'http://127.0.0.1:6672/transfer/upload?id=' + id,
+      ws_url: 'ws://127.0.0.1:6672/transfer/ws/' + id,
+      expires_at: new Date(Date.now() + 300000).toISOString(),
+    };
+    if (body.kind === 'resource_image') {
+      const entity = [...mods, ...games, ...packs].find(
+        (e) =>
+          e.id === body.resource_owner_id &&
+          (body.resource_owner_type === 'mods'
+            ? mods.includes(e)
+            : body.resource_owner_type === 'games'
+              ? games.includes(e)
+              : packs.includes(e)),
+      );
+      if (!entity) return send({}, 404);
+      const rid = nextId++;
+      upload.resource_id = rid;
+      entity.resources.push({
+        id: rid,
+        owner_type: body.resource_owner_type,
+        owner_id: entity.id,
+        type: body.resource_type,
+        sort_order: body.resource_sort_order,
+        url: 'http://127.0.0.1:6672/uploaded/' + rid,
+      });
+    }
+    uploads.set(id, upload);
+    return send(upload, 201);
+  }
+  if (/^\/uploads\/\d+(?:\/credential)?$/.test(path)) {
+    const upload = uploads.get(path.split('/')[2]);
+    if (!upload) return send({}, 404);
+    return send(upload);
+  }
+  if (path === '/transfer/prepare') return send({ retry_interval_ms: 100 });
+  if (path === '/profiles/99') return send({ detail: 'Profile unavailable' }, 404);
   if (path === '/genres')
     return send(
       list(
@@ -251,7 +459,7 @@ const server = createServer(async (req, res) => {
     );
   if (path === '/rights-sets')
     return send(list([{ id: 1, name: 'Default', permissions: '', is_default: true }], url));
-  if (path === '/games/2/mod-moderators') return send(list([], url));
+  if (/^\/games\/\d+\/mod-moderators$/.test(path)) return send(list([], url));
   if (path === '/profiles') return send(list([user], url));
   if (/^\/profiles\/\d+$/.test(path)) {
     if (req.method === 'PATCH') Object.assign(user, body);
@@ -290,7 +498,7 @@ const server = createServer(async (req, res) => {
     );
   if (/^\/(mods|modpacks|profiles)\/\d+\/rating$/.test(path))
     return send({ rating: 95, votes_count: 24, mod_id: 3, modpack_id: 1, profile_id: 17 });
-  if (path === '/mods/3/download-url')
+  if (/^\/mods\/\d+\/download-url$/.test(path))
     return send(
       {
         mod_id: 3,
@@ -317,5 +525,26 @@ const server = createServer(async (req, res) => {
   }
   console.log('Unhandled fixture route', req.method, path);
   send({ detail: 'Fixture route not found: ' + path }, 404);
+});
+// The fixture only emits a ready message. The application still exercises its actual
+// WebSocket admission, HTTP upload and completion polling protocol.
+server.on('upgrade', (request, socket) => {
+  const key = request.headers['sec-websocket-key'];
+  if (!key || !request.url.startsWith('/transfer/ws/')) {
+    socket.destroy();
+    return;
+  }
+  const accept = createHash('sha1')
+    .update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11')
+    .digest('base64');
+  socket.write(
+    'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' +
+      accept +
+      '\r\n\r\n',
+  );
+  const message = Buffer.from(JSON.stringify({ event: 'queue', status: 'ready' }));
+  socket.write(Buffer.concat([Buffer.from([0x81, message.length]), message]));
+  socket.on('error', () => socket.destroy());
+  socket.on('data', () => {});
 });
 server.listen(6672, '127.0.0.1', () => console.log('Mock API up'));

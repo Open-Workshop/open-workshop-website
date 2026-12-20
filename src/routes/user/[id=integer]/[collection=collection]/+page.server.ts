@@ -15,7 +15,16 @@ export const load: PageServerLoad = async (event) => {
       fetchCatalogFilters(event, parseCatalog(event.url.searchParams, author, catalogKind)),
       loadProfile(event, author),
     ]);
-    return { ...catalog, ...filters, profile: profile.profile.general, collectionKind: kind, selectingGame };
+    const catalogMode =
+      event.cookies.get('ow_catalog_mode') === 'table' ? ('table' as const) : ('grid' as const);
+    return {
+      ...catalog,
+      ...filters,
+      catalogMode,
+      profile: profile.profile.general,
+      collectionKind: kind,
+      selectingGame,
+    };
   } catch (cause) {
     failUpstream(cause);
   }

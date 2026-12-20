@@ -41,7 +41,10 @@
   let galleryViewer: PhotoSwipe | undefined;
   let thumbnails = $state<HTMLDivElement>();
   const imageSizes = new Map<string, { width: number; height: number }>();
-  onDestroy(() => galleryViewer?.destroy());
+  onDestroy(() => {
+    galleryViewer?.destroy();
+    downloadGeneration++;
+  });
 
   function rememberSize(event: Event) {
     const image = event.currentTarget as HTMLImageElement;
@@ -90,6 +93,7 @@
       bgOpacity: 0.97,
       showHideAnimationType: 'fade',
       padding: { top: 52, bottom: 24, left: 16, right: 16 },
+      initialZoomLevel: (level) => level.fit,
       secondaryZoomLevel: (level) => Math.max(1, level.initial * 2),
       maxZoomLevel: (level) => Math.max(3, level.initial * 4),
       closeTitle: 'Закрыть',
@@ -128,6 +132,9 @@
   let rating = $derived(newRating ?? item?.rating ?? 0);
   let count = $derived(newCount ?? item?.votes_count ?? 0);
   let message = $state('');
+  let downloadProgress = $state<{ started: number; total: number } | null>(null);
+  let downloading = $state(false);
+  let downloadGeneration = 0;
   let voting = $state(false);
   let previousEntity = '';
   snapshot({
@@ -148,6 +155,10 @@
       selected = data.packMods.map((card) => card.id);
       activeImage = 0;
       activeTab = 'tags';
+      message = '';
+      downloadProgress = null;
+      downloading = false;
+      downloadGeneration++;
     }
     selectedVote = item?.current_vote ?? null;
     newRating = null;
@@ -167,6 +178,7 @@
     if (!data.canVote || voting || !item) return;
     voting = true;
     message = '';
+    const key = data.kind + ':' + data.entity.id;
     const body = { value: (selectedVote === value ? 0 : value) as -1 | 0 | 1 };
     try {
       const client = managerClient(config);
@@ -183,34 +195,46 @@
               body,
             }),
           );
+      if (key !== data.kind + ':' + data.entity.id) return;
       selectedVote = body.value;
       if (response && 'rating' in response) newRating = Number(response.rating);
       if (response && 'votes_count' in response) newCount = Number(response.votes_count);
     } catch (cause) {
-      message = cause instanceof Error ? cause.message : 'Ошибка сохранения';
+      if (key === data.kind + ':' + data.entity.id)
+        message = cause instanceof Error ? cause.message : 'Ошибка сохранения';
     } finally {
       voting = false;
     }
   }
-  function downloadSelected() {
+  async function downloadSelected() {
+    if (downloading || !selected.length) return;
+    downloading = true;
+    const ids = [...selected];
+    const generation = ++downloadGeneration;
+    downloadProgress = { started: 0, total: ids.length };
     track('modpack_download_click', {
       modpack_id: String(data.entity.id),
-      selected_count: selected.length,
+      selected_count: ids.length,
     });
-    selected.forEach((id, index) =>
-      setTimeout(() => {
+    try {
+      for (const id of ids) {
+        if (generation !== downloadGeneration) return;
         const frame = document.createElement('iframe');
         frame.hidden = true;
         frame.src = '/mod/' + id + '/download';
         frame.tabIndex = -1;
         document.body.append(frame);
         setTimeout(() => frame.remove(), config.modpackDownloadFrameTtlMs);
-      }, index * config.modpackDownloadIntervalMs),
-    );
+        downloadProgress = { started: downloadProgress!.started + 1, total: ids.length };
+        await new Promise((resolve) => setTimeout(resolve, config.modpackDownloadIntervalMs));
+      }
+    } finally {
+      if (generation === downloadGeneration) downloading = false;
+    }
   }
 </script>
 
-{#snippet relationRows(cards: CatalogCard[], type: string)}
+{#snippet relationRows(cards: CatalogCard[], type: string, total = cards.length)}
   {#if cards.length}
     <div class="relations">
       {#each cards as card (card.id)}
@@ -227,7 +251,8 @@
         </a>
       {/each}
     </div>
-  {:else}<p class="muted">Нет</p>{/if}
+  {:else if total === 0}<p class="muted">Нет</p>{/if}
+  {#if total > cards.length}<p class="muted">Недоступно: {total - cards.length}</p>{/if}
 {/snippet}
 {#snippet authorRows()}
   {#if data.authors.length}<div class="authors">
@@ -355,13 +380,22 @@
                 {formatSize(card.sizeDirect)}
               </span>
             </label>{/each}
+          {#if data.packEntries.length > data.packMods.length}<p class="muted">
+              Недоступно модов: {data.packEntries.length - data.packMods.length}
+            </p>{/if}
           <button
             class="primary pack-download"
-            disabled={!selected.length}
+            disabled={!selected.length || downloading}
             onclick={downloadSelected}
           >
-            <Icon name="download" />Скачать выбранные ({selected.length})
+            <Icon name="download" />{downloading
+              ? 'Запрошено ' + downloadProgress?.started + ' из ' + downloadProgress?.total
+              : 'Скачать выбранные (' + selected.length + ')'}
           </button>
+          {#if downloadProgress}<p class="muted" role="status">
+              Запрошено {downloadProgress.started} из {downloadProgress.total}. Если браузер
+              блокирует несколько скачиваний, разрешите их или скачайте архивы со страниц модов.
+            </p>{/if}
         </section>{/if}
       <section class="description-panel">
         <h2>Описание</h2>
@@ -392,12 +426,20 @@
         </div>
         {#if mod}
           <div class:active={activeTab === 'dependencies'} class="info-section">
-            <h3>Зависимости <span>{data.dependencies.length}</span></h3>
-            {@render relationRows(data.dependencies, 'dependencies')}
+            <h3>Зависимости <span>{mod.dependencies?.count ?? data.dependencies.length}</span></h3>
+            {@render relationRows(
+              data.dependencies,
+              'dependencies',
+              mod.dependencies?.count ?? data.dependencies.length,
+            )}
           </div>
           <div class:active={activeTab === 'conflicts'} class="info-section">
-            <h3>Конфликты <span>{data.conflicts.length}</span></h3>
-            {@render relationRows(data.conflicts, 'conflicts')}
+            <h3>Конфликты <span>{mod.conflicts?.count ?? data.conflicts.length}</span></h3>
+            {@render relationRows(
+              data.conflicts,
+              'conflicts',
+              mod.conflicts?.count ?? data.conflicts.length,
+            )}
           </div>
           <div class:active={activeTab === 'plugins'} class="info-section">
             <h3>Плагины <span>{data.pluginsTotal}</span></h3>
@@ -455,14 +497,19 @@
         </button>{/if}
     {:else if pack}<button
         class="primary download"
-        disabled={selected.length === 0}
+        disabled={selected.length === 0 || downloading}
         onclick={downloadSelected}
       >
-        <Icon name="download" />Скачать выбранные ({selected.length})
+        <Icon name="download" />{downloading
+          ? 'Запрошено ' + downloadProgress?.started + ' из ' + downloadProgress?.total
+          : 'Скачать выбранные (' + selected.length + ')'}
       </button>
     {:else if game}<a class="primary download" href={'/?kind=mod&game=' + game.id}>
         Моды игры<Icon name="chevron" />
       </a>{/if}
+    {#if pack && downloadProgress}<small role="status" class="muted">
+        Запрошено {downloadProgress.started} из {downloadProgress.total} архивов.
+      </small>{/if}
     {#if item}
       <div class="rating">
         <div>
@@ -518,6 +565,16 @@
   }
   .hero-stage {
     position: relative;
+    aspect-ratio: 16 / 9;
+    max-height: 500px;
+  }
+  .hero-button {
+    height: 100%;
+  }
+  .hero-stage .hero {
+    height: 100%;
+    max-height: none;
+    object-fit: contain;
   }
   .hero-arrow {
     position: absolute;

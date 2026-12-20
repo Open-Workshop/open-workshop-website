@@ -44,4 +44,5 @@ export async function uploadFile(
   onState('Обработка файла', 100);
   await waitForUpload(transfer);
   onState('Завершено', 100);
+  return transfer;
 }

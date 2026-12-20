@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FilePicker from '#lib/ui/FilePicker.svelte';
   import EntityPicker from '#lib/ui/EntityPicker.svelte';
   import RichEditor from '#lib/ui/RichEditor.svelte';
   import { managerClient, checked } from '#lib/api/browser.ts';
@@ -17,6 +18,7 @@
   let message = $state('');
   let busy = $state(false);
   let createdId = $state<number | null>(null);
+  let fieldsLocked = $derived(busy || createdId !== null);
   let completed = false;
   beforeNavigate((navigation) => {
     if (completed || !(name || description || game || file || adult || type !== 'game' || busy))
@@ -43,7 +45,15 @@
       description.length > 256 ||
       (data.kind === 'mod' && (!game || !file))
     ) {
-      message = 'Заполните обязательные поля';
+      message = !name.trim()
+        ? 'Введите название.'
+        : !description.trim()
+          ? 'Добавьте краткое описание.'
+          : description.length > 256
+            ? 'Краткое описание слишком длинное.'
+            : !game
+              ? 'Выберите игру.'
+              : 'Выберите ZIP-архив.';
       return;
     }
     busy = true;
@@ -106,6 +116,7 @@
       message = cause instanceof Error ? cause.message : 'Ошибка создания';
     } finally {
       busy = false;
+      stage = '';
     }
   }
 </script>
@@ -118,23 +129,25 @@
   <form class="panel stack" onsubmit={submit}>
     <h1>{label}</h1>
     <label class="form-field">
-      <span>Название</span><input
+      <span>Название *</span><input
         bind:value={name}
         maxlength="128"
         required
-        disabled={busy || createdId !== null}
+        disabled={fieldsLocked}
       />
     </label>
     {#if data.kind === 'game'}<label class="form-field">
-        <span>Тип</span><select bind:value={type} disabled={busy}>
+        <span>Тип</span><select bind:value={type} disabled={fieldsLocked}>
           <option value="game">Игра</option><option value="app">Приложение</option>
         </select>
       </label>{:else}
       <div class="form-field">
-        <span class="field-label">Игра</span>{#if game}<div class="chosen">
+        <span class="field-label">
+          Игра {data.kind === 'mod' ? '*' : '(необязательно)'}
+        </span>{#if game}<div class="chosen">
             <strong>{game.name}</strong><button
               type="button"
-              disabled={busy || createdId !== null}
+              disabled={fieldsLocked}
               onclick={() => (game = null)}
             >
               ×
@@ -143,23 +156,31 @@
             config={data.config}
             kind="game"
             placeholder="Выбрать игру"
-            disabled={busy}
+            disabled={fieldsLocked}
             onselect={(v) => (game = v)}
           />{/if}
       </div>
       <label class="check">
-        <input type="checkbox" bind:checked={adult} disabled={busy} />Контент 18+
+        <input type="checkbox" bind:checked={adult} disabled={fieldsLocked} />Контент 18+
       </label>
     {/if}
-    <RichEditor bind:value={description} label="Краткое описание" limit={256} disabled={busy} />
-    {#if data.kind === 'mod'}<label class="file-area">
-        <span>Первая версия мода</span><input
-          type="file"
-          accept=".zip,application/zip"
-          disabled={busy}
-          onchange={(e) => (file = e.currentTarget.files?.[0] ?? null)}
-        />
-      </label>{/if}
+    <RichEditor
+      bind:value={description}
+      label="Краткое описание"
+      limit={256}
+      required
+      disabled={fieldsLocked}
+    />
+    {#if data.kind === 'mod'}<FilePicker
+        label="Архив ZIP"
+        accept=".zip,application/zip"
+        bind:file
+        disabled={busy}
+        required
+      />{/if}
+    {#if data.kind !== 'game'}<p class="muted">
+        После создания настройте видимость в редакторе. Новая запись приватная.
+      </p>{/if}
     {#if busy || stage}<div class="progress">
         <div>{stage}</div>
         <progress max="100" value={progress}></progress>
@@ -204,19 +225,6 @@
     align-items: center;
     gap: 8px;
   }
-  .file-area {
-    border: 1px dashed var(--muted);
-    padding: 18px;
-    text-align: center;
-    border-radius: 4px;
-    display: grid;
-    gap: 10px;
-  }
-  .file-area input {
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
-  }
   .progress {
     display: grid;
     gap: 4px;
@@ -229,11 +237,6 @@
     .add-page form {
       padding: 14px;
       min-width: 0;
-    }
-    .file-area {
-      grid-template-columns: minmax(0, 1fr);
-      min-width: 0;
-      padding: 10px;
     }
     .buttons {
       flex-wrap: wrap;

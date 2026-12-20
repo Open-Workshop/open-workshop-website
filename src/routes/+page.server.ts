@@ -9,7 +9,9 @@ export const load: PageServerLoad = async (event) => {
       fetchCatalog(event),
       fetchCatalogFilters(event, parseCatalog(event.url.searchParams)),
     ]);
-    return { ...catalog, ...filters };
+    const catalogMode =
+      event.cookies.get('ow_catalog_mode') === 'table' ? ('table' as const) : ('grid' as const);
+    return { ...catalog, ...filters, catalogMode };
   } catch (cause) {
     failUpstream(cause);
   }

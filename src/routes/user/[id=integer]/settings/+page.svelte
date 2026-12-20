@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FilePicker from '#lib/ui/FilePicker.svelte';
   import { managerClient, checked } from '#lib/api/browser.ts';
   import { uploadFile } from '#lib/api/upload.ts';
   import { track } from '#lib/analytics.ts';
@@ -24,21 +25,23 @@
   let failed = $state(false);
   let stage = $state('');
   let progress = $state(0);
-  let initialized = 0;
+  let initialized = $state(0);
   let allowLeave = false;
-  let dirty = $derived(
+  let profileDirty = $derived(
     initialized > 0 &&
       (username !== p.username ||
         about !== (p.about ?? '') ||
         grade !== (p.grade ?? '') ||
         muteUntil !== (p.mute_until?.slice(0, 16) ?? '') ||
-        avatar !== null ||
-        password !== '' ||
-        passwordRepeat !== '' ||
-        rightsId !== (data.profile.rights?.rights_set_id ?? null) ||
+        avatar !== null),
+  );
+  let rightsDirty = $derived(
+    initialized > 0 &&
+      (rightsId !== (data.profile.rights?.rights_set_id ?? null) ||
         rightsOverride !== (data.profile.rights?.permissions_override ?? '') ||
         admin !== (data.profile.rights?.admin ?? false)),
   );
+  let dirty = $derived(profileDirty || rightsDirty || password !== '' || passwordRepeat !== '');
   beforeNavigate((navigation) => {
     if (allowLeave || (!dirty && !busy)) return;
     if (navigation.type === 'leave' || !confirm('Есть несохранённые изменения. Покинуть страницу?'))
@@ -47,6 +50,12 @@
   $effect(() => {
     if (initialized === p.id) return;
     initialized = p.id;
+    avatar = null;
+    password = '';
+    passwordRepeat = '';
+    deleting = false;
+    message = '';
+    tab = 'profile';
     username = p.username;
     about = p.about ?? '';
     grade = p.grade ?? '';
@@ -57,23 +66,30 @@
   });
   let client = $derived(managerClient(data.config));
   let edit = $derived(data.permission.edit);
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<void>, success = 'Изменения сохранены') {
     if (busy) return;
     busy = true;
     message = '';
     failed = false;
     try {
       await action();
-      message = 'Изменения сохранены';
+      message = success;
       await invalidateAll();
     } catch (cause) {
       failed = true;
       message = cause instanceof Error ? cause.message : 'Ошибка сохранения';
     } finally {
       busy = false;
+      stage = '';
     }
   }
   function saveProfile() {
+    if (!profileDirty) return;
+    if (!username.trim() || about.length > 512) {
+      message = 'Проверьте имя и длину описания.';
+      failed = true;
+      return;
+    }
     return run(async () => {
       checked(
         await client.PATCH('/profiles/{user_id}', {
@@ -108,11 +124,13 @@
     });
   }
   function removeAvatar() {
+    if (!confirm('Удалить текущий аватар?')) return;
     return run(async () => {
       checked(
         await client.DELETE('/profiles/{user_id}/avatar', { params: { path: { user_id: p.id } } }),
       );
-    });
+      avatar = null;
+    }, 'Аватар удалён');
   }
   function savePassword() {
     return run(async () => {
@@ -171,6 +189,8 @@
     <nav class="menu-group" aria-label="Настройки">
       {#each [['profile', 'Профиль'], ...(data.mine || edit.rights.value ? [['integrations', 'Интеграции']] : []), ...(edit.rights.value ? [['rights', 'Права']] : []), ...(data.mine && data.permission.delete.value ? [['delete', 'Удаление аккаунта']] : [])] as [key, label]}<button
           class:active={tab === key}
+          aria-current={tab === key ? 'page' : undefined}
+          disabled={busy}
           onclick={() => {
             tab = key;
             message = '';
@@ -179,20 +199,19 @@
           {label}
         </button>{/each}
     </nav>
-    <div class="stack">
+    <fieldset class="stack settings-main" disabled={busy}>
       {#if message}<p class="notice" class:error={failed} role="status">{message}</p>{/if}
       {#if tab === 'profile'}<section class="panel stack">
           <h2>Профиль</h2>
           <div class="avatar-row">
             <img src={p.avatar_url} alt="" />
             <div class="stack">
-              {#if edit.avatar.value}<label class="form-field">
-                  <span>Новый аватар</span><input
-                    type="file"
-                    accept="image/*"
-                    onchange={(e) => (avatar = e.currentTarget.files?.[0] ?? null)}
-                  />
-                </label><button disabled={busy} onclick={removeAvatar}>Удалить аватар</button>{/if}
+              {#if edit.avatar.value}<FilePicker
+                  label="Новый аватар"
+                  accept="image/*"
+                  bind:file={avatar}
+                  disabled={busy}
+                /><button disabled={busy} onclick={removeAvatar}>Удалить аватар</button>{/if}
             </div>
           </div>
           <label class="form-field">
@@ -213,7 +232,11 @@
               <span>Ограничение до</span><input type="datetime-local" bind:value={muteUntil} />
             </label>{/if}{#if stage}<div>
               {stage}<progress max="100" value={progress}></progress>
-            </div>{/if}<button class="primary" onclick={saveProfile} disabled={busy}>
+            </div>{/if}<button
+            class="primary"
+            onclick={saveProfile}
+            disabled={busy || !profileDirty}
+          >
             Сохранить
           </button>
         </section>
@@ -233,7 +256,11 @@
               />
             </label>
             <div class="form-row">
-              <button class="primary" disabled={busy} onclick={savePassword}>
+              <button
+                class="primary"
+                disabled={busy || !password || !passwordRepeat}
+                onclick={savePassword}
+              >
                 Изменить пароль
               </button><button onclick={removePassword} disabled={busy}>Удалить пароль</button>
             </div>
@@ -285,7 +312,7 @@
               rows="6"
               readonly
               value={data.profile.rights.permissions}></textarea>
-          </label><button class="primary" onclick={saveRights} disabled={busy}>
+          </label><button class="primary" onclick={saveRights} disabled={busy || !rightsDirty}>
             Сохранить права
           </button>
         </section>
@@ -298,7 +325,7 @@
             Удалить аккаунт
           </button>
         </section>{/if}
-    </div>
+    </fieldset>
   </div>
 </main>
 
@@ -311,7 +338,13 @@
     grid-template-columns: 235px minmax(0, 1fr);
     gap: 24px;
   }
-  .settings-grid > div {
+  .settings-main {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-inline-size: 0;
+  }
+  .settings-grid > fieldset {
     min-width: 0;
   }
   .settings-grid .panel {
@@ -335,9 +368,6 @@
     flex: 1;
     min-width: 0;
   }
-  .avatar-row input {
-    max-width: 100%;
-  }
   .provider {
     padding: 10px;
     border: 1px solid var(--border);
@@ -356,6 +386,18 @@
     display: block;
     width: 100%;
     accent-color: var(--success);
+  }
+  @media (max-width: 480px) {
+    .avatar-row > div {
+      flex-basis: 100%;
+    }
+    .provider > div {
+      flex: 1;
+      min-width: 0;
+    }
+    .provider > a {
+      width: 100%;
+    }
   }
   @media (max-width: 912px) {
     .settings-grid {

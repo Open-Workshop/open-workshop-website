@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { placePopup } from './anchored-popup';
   import { onDestroy } from 'svelte';
   import type { PublicConfig } from '#lib/config.ts';
   import { managerClient, checked } from '#lib/api/browser.ts';
@@ -24,6 +25,7 @@
   let pending = $state(false);
   let message = $state('');
   let root: HTMLDivElement;
+  let input = $state<HTMLInputElement>(null!);
   let selectedIndex = $state(0);
   const uid = $props.id();
   const listId = uid + '-options';
@@ -59,7 +61,7 @@
     }
     if (event.key === 'Enter' && open) {
       event.preventDefault();
-      if (!pending && results[selectedIndex]) choose(results[selectedIndex]);
+      if (!pending && !message && results[selectedIndex]) choose(results[selectedIndex]);
     }
   }
   let generation = 0;
@@ -74,6 +76,8 @@
     pending = true;
     open = true;
     selectedIndex = 0;
+    results = [];
+    message = '';
     const current = ++generation;
     timer = setTimeout(async () => {
       if (disabled) return;
@@ -146,6 +150,7 @@
 <div class="picker" bind:this={root} onfocusout={focusout}>
   <input
     type="search"
+    bind:this={input}
     role="combobox"
     aria-autocomplete="list"
     aria-expanded={open}
@@ -161,7 +166,14 @@
     onfocus={search}
     oninput={search}
   />
-  {#if open}<div class="results" id={listId} role="listbox" aria-label={placeholder}>
+  {#if open}<div
+      class="results"
+      popover="manual"
+      use:placePopup={{ input, close, minWidth: 220 }}
+      id={listId}
+      role="listbox"
+      aria-label={placeholder}
+    >
       {#if pending}<p>Поиск…</p>{:else if message}<p class="error-text">
           {message}
         </p>{:else if results.length === 0}<p class="muted">
@@ -191,10 +203,10 @@
     width: 100%;
   }
   .results {
-    position: absolute;
-    top: calc(100% + 4px);
-    left: 0;
-    right: 0;
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    color: var(--text);
     z-index: 10;
     background: var(--card);
     border: 1px solid var(--line);

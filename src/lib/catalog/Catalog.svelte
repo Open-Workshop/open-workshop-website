@@ -1,33 +1,40 @@
 <script lang="ts">
   import type { CatalogCard, CatalogKind, M } from '#lib/api/types.ts';
-  import { formatNumber, formatSize } from '#lib/format.ts';
+  import { formatNumber } from '#lib/format.ts';
   import { page } from '$app/state';
   import { goto, snapshot } from '$app/navigation';
   import { onMount, untrack, tick } from 'svelte';
   import { navigating } from '$app/state';
   import { plural } from '#lib/format.ts';
-  import { shortText } from '#lib/description-codec.js';
   import Icon from '#lib/ui/Icon.svelte';
   import BottomSheet from '#lib/ui/BottomSheet.svelte';
   import { slidingIndicator } from '#lib/ui/tabs.ts';
-  import CardMetrics from './CardMetrics.svelte';
   import RangeFilter from './RangeFilter.svelte';
   import { scrollCatalog } from './scroll';
   import FilterOptions from './FilterOptions.svelte';
-  import { PAGE_SIZE, profileGamePickerLink, profileGamePickerReturn, gameFilterLink } from './query';
-  import CardImage from './CardImage.svelte';
+  import {
+    parseCatalog,
+    PAGE_SIZE,
+    profileGamePickerLink,
+    profileGamePickerReturn,
+    gameFilterLink,
+  } from './query';
+  import CatalogCardView from './CatalogCard.svelte';
+  import CatalogPreviewOverlay from './CatalogPreviewOverlay.svelte';
   import { fetchBlurhashes, type Hash } from './blurhash-client';
   import type { PublicConfig } from '#lib/config.ts';
   import { fallbackImage } from '#lib/config.ts';
   import type { fetchCatalog, fetchCatalogFilters } from '#lib/server/catalog.server.ts';
   type Data = Awaited<ReturnType<typeof fetchCatalog>> &
     Awaited<ReturnType<typeof fetchCatalogFilters>>;
-  let { data }: { data: Data & { config: PublicConfig } } = $props();
-  let mode = $state<'grid' | 'table'>('grid');
+  let { data }: { data: Data & { config: PublicConfig; catalogMode: 'grid' | 'table' } } = $props();
+  let mode = $state<'grid' | 'table'>(untrack(() => data.catalogMode));
   let selected = $state<CatalogCard | null>(null);
   let filterOpen = $state(false);
   let mobile = $state(false);
-  let profileCatalog = $derived(page.url.pathname.startsWith('/user/') && Boolean(data.query.author));
+  let profileCatalog = $derived(
+    page.url.pathname.startsWith('/user/') && Boolean(data.query.author),
+  );
   let selectingGame = $derived(profileCatalog && data.query.kind === 'game');
   let filterButton: HTMLButtonElement;
   let previewTrigger: HTMLElement | null = null;
@@ -182,15 +189,31 @@
           navigating.to.url.searchParams.get('depen') === 'yes'
       : data.query.independent,
   );
+  let pendingUrl: URL | null = null;
+  function activeUrl() {
+    return new URL(
+      pendingUrl?.href ??
+        (navigating.to?.url.pathname === page.url.pathname
+          ? navigating.to.url.href
+          : page.url.href),
+    );
+  }
   function navigate(values: Record<string, string | number | null | undefined>, reset = true) {
-    const url = new URL(page.url.href);
+    const url = activeUrl();
     if (reset) url.searchParams.delete('page');
     for (const [key, value] of Object.entries(values)) {
       if (value === null || value === undefined || value === '') url.searchParams.delete(key);
       else url.searchParams.set(key, String(value));
     }
     selected = null;
-    void goto(url, { reset: false });
+    pendingUrl = url;
+    void goto(url, { reset: false })
+      .catch(() => {
+        if (pendingUrl === url) loadError = 'Не удалось применить фильтры. Попробуйте ещё раз.';
+      })
+      .finally(() => {
+        if (pendingUrl === url) pendingUrl = null;
+      });
   }
   function kindLink(kind: CatalogKind) {
     if (profileCatalog && kind === 'game')
@@ -198,7 +221,11 @@
     if (selectingGame && kind !== 'game') {
       const returnUrl = new URL(profileGamePickerReturn(page.url), page.url.href);
       return (
-        '/user/' + data.query.author + '/' + (kind === 'mod' ? 'mods' : 'modpacks') + returnUrl.search
+        '/user/' +
+        data.query.author +
+        '/' +
+        (kind === 'mod' ? 'mods' : 'modpacks') +
+        returnUrl.search
       );
     }
     const params = new URLSearchParams({ kind });
@@ -292,23 +319,37 @@
     };
   }
   function toggleList(key: string, id: number, values: number[]) {
+    const current = parseCatalog(activeUrl().searchParams, data.query.author, data.query.kind);
+    const lists = {
+      tags: current.tags,
+      excluded_tags: current.excludedTags,
+      dependencies: current.dependencies,
+      excluded_dependencies: current.excludedDependencies,
+      excluded_conflicts: current.excludedConflicts,
+      genres: current.genres,
+    };
+    values = lists[key as keyof typeof lists] ?? values;
     const adding = !values.includes(id);
     const changes: Record<string, string> = {
       [key]: (adding ? [...values, id] : values.filter((v) => v !== id)).join(','),
     };
     if (adding && key === 'tags')
-      changes.excluded_tags = data.query.excludedTags.filter((v) => v !== id).join(',');
+      changes.excluded_tags = current.excludedTags.filter((v) => v !== id).join(',');
     if (adding && key === 'excluded_tags')
-      changes.tags = data.query.tags.filter((v) => v !== id).join(',');
+      changes.tags = current.tags.filter((v) => v !== id).join(',');
     if (adding && key === 'dependencies')
-      changes.excluded_dependencies = data.query.excludedDependencies
+      changes.excluded_dependencies = current.excludedDependencies
         .filter((v) => v !== id)
         .join(',');
     if (adding && key === 'excluded_dependencies')
-      changes.dependencies = data.query.dependencies.filter((v) => v !== id).join(',');
+      changes.dependencies = current.dependencies.filter((v) => v !== id).join(',');
     navigate(changes);
   }
-  function selectDependency(key: string, entry: { id: number; name: string; logo?: string }, values: number[]) {
+  function selectDependency(
+    key: string,
+    entry: { id: number; name: string; logo?: string },
+    values: number[],
+  ) {
     dependencyOptions[entry.id] = entry;
     toggleList(key, entry.id, values);
   }
@@ -316,9 +357,13 @@
     mode = value;
     selected = null;
     localStorage.setItem('ow-catalog-mode', value);
+    document.cookie = 'ow_catalog_mode=' + value + '; Path=/; Max-Age=31536000; SameSite=Lax';
   }
   onMount(() => {
-    mode = localStorage.getItem('ow-catalog-mode') === 'table' ? 'table' : 'grid';
+    if (!document.cookie.split('; ').some((item) => item.startsWith('ow_catalog_mode='))) {
+      const saved = localStorage.getItem('ow-catalog-mode');
+      if (saved === 'table' || saved === 'grid') setMode(saved);
+    }
     const mq = window.matchMedia('(max-width: 912px)');
     const update = () => {
       mobile = mq.matches;
@@ -332,46 +377,42 @@
       stopScroll();
     };
   });
-  // Keep the original reading order while placing each card into the shortest
-  // available track after the natural image dimensions have been measured.
-  function masonry(node: HTMLElement) {
+  // Keep each card in its original column while natural image dimensions arrive.
+  // Each column packs independently, so loading a cover cannot reorder the catalog.
+  let masonryColumns = $state(0);
+  function measureColumns(node: HTMLElement) {
     const measure = () => {
-      node.style.gridRowEnd = 'span ' + Math.ceil((node.offsetHeight + 9) / 5);
+      masonryColumns = getComputedStyle(node).gridTemplateColumns.split(' ').filter(Boolean).length;
     };
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return { destroy: () => observer.disconnect() };
-  }
-  function placePreview(node: HTMLElement) {
-    const parent = node.parentElement!;
-    function measure() {
-      const rect = parent.getBoundingClientRect();
-      const top = Math.max(
-        catalogHeader.getBoundingClientRect().bottom,
-        document.querySelector('.site-header')?.getBoundingClientRect().bottom ?? 0,
-      );
-      const bottomSpace = window.innerHeight - rect.bottom;
-      const topSpace = rect.top - Math.max(0, top);
-      const above = bottomSpace < 180 && topSpace > bottomSpace;
-      node.classList.toggle('above', above);
-      node.style.maxHeight =
-        Math.max(
-          100,
-          (above ? topSpace : bottomSpace) /
-            (Number(getComputedStyle(document.documentElement).zoom) || 1) -
-            6,
-        ) + 'px';
-    }
     measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(parent);
-    window.addEventListener('resize', measure);
-    window.addEventListener('scroll', measure, { passive: true });
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
+    observer.observe(node);
     return {
       destroy: () => {
         observer.disconnect();
-        window.removeEventListener('resize', measure);
-        window.removeEventListener('scroll', measure);
+        cancelAnimationFrame(frame);
+      },
+    };
+  }
+  function masonry(node: HTMLElement) {
+    let frame = 0;
+    const measure = () => {
+      const span = 'span ' + Math.ceil((node.offsetHeight + 9) / 5);
+      if (node.style.gridRowEnd !== span) node.style.gridRowEnd = span;
+    };
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
+    observer.observe(node);
+    return {
+      destroy: () => {
+        observer.disconnect();
+        cancelAnimationFrame(frame);
       },
     };
   }
@@ -498,10 +539,15 @@
                 <button
                   type="button"
                   title={'Снять фильтр: ' + (dependencyOptions[id]?.name ?? '#' + id)}
-                  aria-label={'Снять фильтр «' + filter.label + '»: ' + (dependencyOptions[id]?.name ?? '#' + id)}
+                  aria-label={'Снять фильтр «' +
+                    filter.label +
+                    '»: ' +
+                    (dependencyOptions[id]?.name ?? '#' + id)}
                   disabled={independent && filter.key !== 'excluded_conflicts'}
                   onclick={() => toggleList(filter.key, id, filter.ids)}
-                ><Icon name="close" size={14} /></button>
+                >
+                  <Icon name="close" size={14} />
+                </button>
               </div>
             {/each}
           {/each}
@@ -534,27 +580,11 @@
     {:else}<p class="muted">Выберите игру, чтобы увидеть её теги.</p>{/if}
   {/if}
 {/snippet}
-{#snippet preview(card: CatalogCard)}
-  <div class="preview-content">
-    {#if mobile}<div>
-        <h2>{card.name}</h2>
-        <div class="preview-meta">
-          <span>
-            <Icon name="download" />{formatNumber(card.downloads)}
-          </span>{#if card.kind === 'mod'}<span>
-              <Icon name="archive" />{formatSize(card.sizeDirect)}
-            </span><span><Icon name="package" />{formatSize(card.sizeUnpacked)}</span><span>
-              <Icon name="torrent" />{formatSize(card.sizeTorrent)}
-            </span>{/if}
-        </div>
-      </div>{/if}
-    <div class="description">{@html card.shortHtml || '<p>Описание отсутствует.</p>'}</div>
-    {#if !mobile}{@render previewActions(card)}{/if}
-  </div>
-{/snippet}
 {#snippet previewActions(card: CatalogCard)}
   <a class="primary" href={cardLink(card)}>
-    {card.kind === 'game' ? (selectingGame ? 'Выбрать игру' : 'К каталогу игры') : 'Подробнее'}<Icon name="chevron" />
+    {card.kind === 'game' ? (selectingGame ? 'Выбрать игру' : 'К каталогу игры') : 'Подробнее'}<Icon
+      name="chevron"
+    />
   </a>{#if card.kind === 'game'}<a class="game-detail-link" href={'/game/' + card.id}>
       Об игре <Icon name="chevron" />
     </a>{/if}
@@ -569,26 +599,42 @@
     )
       closePreview();
   }}
+  onfocusin={(e) => {
+    if (
+      selected &&
+      !mobile &&
+      e.target instanceof Element &&
+      !e.target.closest('[data-card-id], .inline-preview')
+    )
+      selected = null;
+  }}
   onkeydown={(e) => {
     if (e.key === 'Escape' && !mobile && selected && !e.defaultPrevented) closePreview();
   }}
 />
 <section class="catalog-header" bind:this={catalogHeader}>
   {#if selectingGame}<a class="selected-game" href={gameFilterLink(page.url)}>
-      <span class="game-placeholder"><Icon name="grid" /></span><span>Все игры<small>Снять фильтр по игре</small></span>
+      <span class="game-placeholder"><Icon name="grid" /></span><span>
+        Все игры<small>Снять фильтр по игре</small>
+      </span>
     </a>
-  {:else}<a class="selected-game" href={profileCatalog ? profileGamePickerLink(page.url) : '/?kind=game'}>
-    {#if data.game}<img src={data.game.logo} alt="" /><span>
-        {data.game.name}<small>Выбрать игру</small>
-      </span>{:else}<span class="game-placeholder"><Icon name="grid" /></span><span>
-        Все игры<small>Выбрать игру</small>
-      </span>{/if}
-    <span class="game-picker-arrow"><Icon name="chevron" size={17} /></span>
-  </a>{/if}
+  {:else}<a
+      class="selected-game"
+      href={profileCatalog ? profileGamePickerLink(page.url) : '/?kind=game'}
+    >
+      {#if data.game}<img src={data.game.logo} alt="" /><span>
+          {data.game.name}<small>Выбрать игру</small>
+        </span>{:else}<span class="game-placeholder"><Icon name="grid" /></span><span>
+          Все игры<small>Выбрать игру</small>
+        </span>{/if}
+      <span class="game-picker-arrow"><Icon name="chevron" size={17} /></span>
+    </a>{/if}
   <nav class="tabs sliding-tabs" aria-label="Каталог" use:slidingIndicator={data.query.kind}>
     <a href={kindLink('mod')} class:active={data.query.kind === 'mod'}>Моды</a>
     <a href={kindLink('modpack')} class:active={data.query.kind === 'modpack'}>Модпаки</a>
-    <a href={kindLink('game')} class:active={data.query.kind === 'game'}>{profileCatalog ? 'Выбор игры' : 'Игры'}</a>
+    <a href={kindLink('game')} class:active={data.query.kind === 'game'}>
+      {profileCatalog ? 'Выбор игры' : 'Игры'}
+    </a>
   </nav>
   <div class="catalog-controls">
     <button class="filter-button" bind:this={filterButton} onclick={() => (filterOpen = true)}>
@@ -650,42 +696,50 @@
   >
     {#if data.query.name}<div class="list-meta">
         <span>
-          {formatNumber(pagination.total)}
-          {plural(pagination.total, 'результат', 'результата', 'результатов')}
+          {formatNumber(data.query.independent ? list.length : pagination.total)}
+          {data.query.independent && pagination.has_next
+            ? 'найдено пока'
+            : plural(
+                data.query.independent ? list.length : pagination.total,
+                'результат',
+                'результата',
+                'результатов',
+              )}
         </span><span>
           Поиск: {data.query.name}
         </span>
       </div>{/if}
     {#if mode === 'grid'}
-      <div class="masonry">
-        {#each list as card (card.id)}
+      <div class="masonry" use:measureColumns>
+        {#each list as card, index (card.id)}
           <article
             data-card-id={card.id}
+            style:grid-column={masonryColumns ? (index % masonryColumns) + 1 : undefined}
             class="card"
             use:masonry
             class:selected={selected?.id === card.id}
           >
-            <a
+            <CatalogCardView
+              {card}
               href={cardLink(card)}
-              class="card-button"
-              onclick={(e) => {
-                if (!selectingGame && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
-                  e.preventDefault();
-                  show(card, e.currentTarget);
-                }
-              }}
-              aria-expanded={selected?.id === card.id}
-            >
-              <CardImage src={card.logo} hash={hashes[card.logo]} />
-              <div class="card-body"><strong>{card.name}</strong><CardMetrics {card} /></div>
-            </a>
-            {#if selected?.id === card.id && !mobile}<div class="inline-preview" use:placePreview>
-                {@render preview(card)}
-              </div>{/if}
+              hash={hashes[card.logo]}
+              expanded={selected?.id === card.id}
+              selecting={selectingGame}
+              onopen={(target) => show(card, target)}
+            />
+            {#if selected?.id === card.id && !mobile}<CatalogPreviewOverlay
+                {card}
+                onClose={closePreview}
+              >
+                {#snippet actions()}{@render previewActions(card)}{/snippet}
+              </CatalogPreviewOverlay>{/if}
           </article>
         {/each}
         {#each Array.from({ length: placeholders }) as _, index (index)}<article
             class="card skeleton-card"
+            style:grid-column={masonryColumns
+              ? ((list.length + index) % masonryColumns) + 1
+              : undefined}
             use:masonry
             aria-hidden="true"
           >
@@ -718,46 +772,22 @@
       <div class="catalog-table">
         {#each list as card (card.id)}
           <article data-card-id={card.id} class:selected={selected?.id === card.id}>
-            <div class="table-row">
-              <div class="row-image"><CardImage src={card.logo} hash={hashes[card.logo]} /></div>
-              <div class="row-title">
-                <a
-                  href={cardLink(card)}
-                  class="row-toggle"
-                  onclick={(e) => {
-                    if (!selectingGame && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
-                      e.preventDefault();
-                      show(card, e.currentTarget);
-                    }
-                  }}
-                  aria-expanded={selectingGame ? undefined : selected?.id === card.id}
-                >
-                  <strong>{card.name}</strong>
-                </a>
-                <div class="short">{shortText(card.shortDescription)}</div>
-              </div>
-              <div class="row-side">
-                <CardMetrics {card} table />
-              </div>
-              {#if selectingGame}<a class="row-arrow" href={cardLink(card)} aria-label={'Выбрать ' + card.name}><Icon name="chevron" /></a>{:else}<button
-                type="button"
-                class="row-arrow"
-                onclick={(e) => show(card, e.currentTarget)}
-                aria-label={selected?.id === card.id
-                  ? 'Свернуть ' + card.name
-                  : 'Раскрыть ' + card.name}
+            <CatalogCardView
+              {card}
+              mode="table"
+              href={cardLink(card)}
+              hash={hashes[card.logo]}
+              expanded={selected?.id === card.id}
+              selecting={selectingGame}
+              onopen={(target) => show(card, target)}
+            />
+            {#if selected?.id === card.id && !mobile}<CatalogPreviewOverlay
+                {card}
+                mode="table"
+                onClose={closePreview}
               >
-                {#if selected?.id === card.id}<Icon name="close" />{:else}<Icon
-                    name="chevron"
-                  />{/if}
-              </button>{/if}
-            </div>
-            {#if selected?.id === card.id && !mobile}<div
-                class="inline-preview table-preview row-full"
-                use:placePreview
-              >
-                {@render preview(card)}
-              </div>{/if}
+                {#snippet actions()}{@render previewActions(card)}{/snippet}
+              </CatalogPreviewOverlay>{/if}
           </article>
         {/each}
         {#each Array.from({ length: placeholders }) as _, index (index)}<div
@@ -773,7 +803,7 @@
           </div>{/each}
       </div>
     {/if}
-    {#if !list.length && !isNavigating}<div class="empty stack">
+    {#if !list.length && !isNavigating && !pagination.has_next}<div class="empty stack">
         <strong>Ничего не найдено</strong>
         {#if data.query.name}<div class="empty-links">
             {#each [['mod', 'Искать в модах'], ['modpack', 'Искать в модпаках'], ['game', 'Искать в играх']] as [kind, label]}{#if kind !== data.query.kind}<a
@@ -797,22 +827,22 @@
         >
           {loadingMore ? 'Загрузка…' : 'Загрузить ещё'}
         </a>{#if loadError}<span class="error-text">{loadError}</span>{/if}
-      </div>{:else if list.length}<p class="empty">Вы увидели все карточки</p>{/if}
+      </div>{/if}
     {#if data.pagination.has_previous}<div class="pagination">
         <a href={pageLink(data.pagination.page - 1)}>← Предыдущая страница</a>
       </div>{/if}
   </main>
 </div>
-{#if mobile && selected}
-  <BottomSheet label="Просмотр карточки" onClose={closePreview}>
-    <img class="sheet-image" src={selected.logo} alt="" />{@render preview(selected)}
-    {#snippet footer()}
-      {#if selected}<div class="sheet-preview-actions">{@render previewActions(selected)}</div>{/if}
-    {/snippet}
-  </BottomSheet>
-{/if}
+{#if mobile && selected}<CatalogPreviewOverlay card={selected} mobile onClose={closePreview}>
+    {#snippet actions()}{#if selected}{@render previewActions(selected)}{/if}{/snippet}
+  </CatalogPreviewOverlay>{/if}
 {#if filterOpen}
-  <BottomSheet label="Фильтры" closeLabel="Закрыть фильтры" initiallyExpanded onClose={closeFilters}>
+  <BottomSheet
+    label="Фильтры"
+    closeLabel="Закрыть фильтры"
+    initiallyExpanded
+    onClose={closeFilters}
+  >
     {@render filters()}
     {#snippet footer(dismiss)}
       <button class="primary filter-results" onclick={dismiss}>Показать результаты</button>
@@ -1096,28 +1126,11 @@
   .card:hover {
     border-color: var(--muted);
   }
-  .card-button {
-    color: var(--text);
-    width: 100%;
-    padding: 0;
-    display: block;
-    text-align: left;
-    background: transparent;
-    border: 0;
-    border-radius: 3px;
-    overflow: hidden;
-  }
   .card-body {
     display: flex;
     flex-direction: column;
     gap: 5px;
     padding: 5px 8px 7px;
-  }
-  .card-body strong {
-    font-size: 15px;
-    line-height: 1.2;
-    overflow-wrap: anywhere;
-    display: block;
   }
   .selected {
     position: relative;
@@ -1162,50 +1175,6 @@
     flex-direction: column;
     gap: 4px;
   }
-  .row-title strong {
-    line-height: 1.1;
-    font-size: 17px;
-  }
-  .short {
-    max-height: 22px;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    line-height: 22px;
-    font-size: 14px;
-  }
-  .short :global(*) {
-    display: inline !important;
-  }
-  .short :global(img) {
-    height: 18px;
-    width: auto;
-    vertical-align: middle;
-  }
-  .inline-preview {
-    position: absolute;
-    overflow: auto;
-    overscroll-behavior: contain;
-    z-index: 13;
-    top: 100%;
-    left: -1px;
-    right: -1px;
-    padding: 12px;
-    border: 1px solid var(--focus);
-    border-radius: 0 0 5px 5px;
-    background: var(--card);
-    box-shadow: 0 12px 24px #0007;
-  }
-  .inline-preview:global(.above) {
-    top: auto;
-    bottom: 100%;
-    border-radius: 5px 5px 0 0;
-  }
-  .table-preview {
-    width: min(600px, 100%);
-    left: 0;
-    right: auto;
-  }
   .chosen-filters {
     display: grid;
     gap: 4px;
@@ -1229,7 +1198,8 @@
     height: 34px;
     object-fit: contain;
     border-radius: 3px;
-    background: var(--background) url('/assets/images/image-not-found.webp') center / contain no-repeat;
+    background: var(--background) url('/assets/images/image-not-found.webp') center / contain
+      no-repeat;
   }
   .chosen-content {
     flex: 1;
@@ -1274,40 +1244,6 @@
     cursor: not-allowed;
   }
 
-  .preview-content {
-    animation: preview-in 150ms ease-out;
-    display: grid;
-    gap: 14px;
-  }
-  @keyframes preview-in {
-    from {
-      opacity: 0;
-      transform: translateY(-3px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-  .preview-meta {
-    display: flex;
-    gap: 9px;
-    flex-wrap: wrap;
-    color: var(--muted);
-    font-size: 12px;
-  }
-  .preview-meta span {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
-  .preview-content .description {
-    max-height: 340px;
-    overflow: auto;
-  }
-  .preview-content .primary {
-    justify-self: start;
-  }
   .game-detail-link {
     justify-self: start;
     display: flex;
@@ -1326,12 +1262,6 @@
   }
   .filter-results {
     width: 100%;
-  }
-  .sheet-preview-actions {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
   }
 
   @media (max-width: 912px) {
@@ -1417,24 +1347,12 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0 7px;
     }
-    .inline-preview {
-      display: none;
-    }
     .table-row {
       gap: 9px;
       padding: 7px 4px;
     }
     .table-heading div {
       display: none;
-    }
-    .row-title strong {
-      font-size: 15px;
-    }
-    .sheet-image {
-      max-height: 210px;
-      width: 100%;
-      object-fit: contain;
-      border-radius: 4px;
     }
     .pagination {
       font-size: 12px;
@@ -1446,70 +1364,11 @@
     padding: 6px 7px;
     min-height: 54px;
   }
-  .row-image {
-    width: 80px;
-    height: 45px;
-    flex: none;
-    overflow: hidden;
-    border-radius: 3px;
-  }
-  .row-image :global(.media) {
-    min-height: 0;
-    height: 100%;
-  }
-  .row-image :global(img) {
-    height: 100%;
-    width: 100%;
-    object-fit: contain;
-  }
-  .row-toggle {
-    display: block;
-    text-align: left;
-    background: transparent;
-    border: 0;
-    padding: 0;
-    font-size: 15px;
-    justify-content: flex-start;
-  }
-  .row-toggle:hover {
-    background: var(--control);
-    text-decoration: none;
-  }
-  .row-title strong {
-    font-size: 15px;
-  }
-  .row-title .short {
-    color: var(--muted);
-  }
-  .row-full {
-    overflow: auto;
-  }
-  .row-full :global(img) {
-    max-width: 100%;
-    height: auto;
-  }
-  .row-side {
-    display: grid;
-    align-content: center;
-    gap: 10px;
-    align-self: stretch;
-  }
-  .row-arrow {
-    border: 0;
-    background: transparent;
-    padding: 4px;
-    align-self: center;
-    color: var(--muted);
-  }
   .table-heading div {
     padding-right: 34px;
   }
   .catalog-main {
     padding-top: 12px;
-  }
-  .card-button:hover {
-    text-decoration: none;
-    background: var(--control);
   }
   .load-more {
     padding: 9px 16px;
@@ -1537,17 +1396,6 @@
     }
     .catalog-main {
       padding-top: 5px;
-    }
-    .row-image {
-      width: 74px;
-      height: 44px;
-    }
-    .row-side,
-    .row-full {
-      display: none;
-    }
-    .row-arrow {
-      margin-left: auto;
     }
     .row-title {
       max-width: none;

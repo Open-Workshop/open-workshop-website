@@ -467,3 +467,83 @@ a.tag {
     background-position: -100% 0;
   }
 }
+
+/* Shared control states, including native keyboard and touch interactions. */
+input[type='checkbox'] {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  inline-size: 17px;
+  block-size: 17px;
+  flex: 0 0 17px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+  background: var(--surface);
+  cursor: pointer;
+  vertical-align: middle;
+}
+input[type='checkbox']::after {
+  content: '';
+  inline-size: 8px;
+  block-size: 4px;
+  border: solid var(--accent-text);
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg) scale(0);
+  transition: transform 120ms ease;
+}
+input[type='checkbox']:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+input[type='checkbox']:checked::after {
+  transform: translateY(-1px) rotate(-45deg) scale(1);
+}
+input[type='checkbox']:hover:not(:disabled) {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px #a1a3ab22;
+}
+input[type='checkbox']:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+input[type='checkbox']:indeterminate::after {
+  border: 0;
+  block-size: 2px;
+  background: var(--secondary);
+  transform: none;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.check:has(input:disabled) {
+  cursor: default;
+  opacity: 0.65;
+}
+.menu-group :is(button, a) {
+  position: relative;
+  background: transparent;
+}
+.menu-group :is(button, a):hover:not(:disabled) {
+  background: var(--card);
+}
+.menu-group .active {
+  background: var(--control);
+  border-color: var(--line);
+  color: var(--text);
+}
+.menu-group .active::before {
+  content: '';
+  position: absolute;
+  inset: 8px auto 8px 0;
+  width: 3px;
+  background: var(--link);
+  border-radius: 0 2px 2px 0;
+}
+.menu-group .active:hover {
+  background: var(--control);
+}

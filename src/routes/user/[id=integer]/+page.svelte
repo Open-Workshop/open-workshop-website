@@ -3,26 +3,45 @@
   import { formatNumber, dateLabel } from '#lib/format.ts';
   import type { CatalogCard } from '#lib/api/types.ts';
   import Icon from '#lib/ui/Icon.svelte';
+  import CatalogCardView from '#lib/catalog/CatalogCard.svelte';
   let { data } = $props();
   let p = $derived(data.profile.general);
   let rating = $state<number | null>(null);
   let votes = $state<number | null>(null);
   let message = $state('');
+  let voting = $state(false);
+  let selectedVote = $state<number | null>(null);
+  $effect(() => {
+    p.id;
+    rating = null;
+    votes = null;
+    message = '';
+    selectedVote = null;
+  });
   let canEdit = $derived(
     data.mine || Object.values(data.permission.edit).some((right) => right.value),
   );
   async function vote(value: 1 | -1) {
+    if (voting || !data.permission.vote_for_reputation.value) return;
+    voting = true;
+    message = '';
+    const target = p.id;
+    const next = selectedVote === value ? 0 : value;
     try {
       const result = checked(
         await managerClient(data.config).PUT('/profiles/{user_id}/rating', {
           params: { path: { user_id: p.id } },
-          body: { value },
+          body: { value: next },
         }),
       );
+      if (p.id !== target) return;
+      selectedVote = next;
       rating = result?.rating ?? null;
       votes = result?.votes_count ?? null;
     } catch (cause) {
-      message = cause instanceof Error ? cause.message : 'Ошибка';
+      if (p.id === target) message = cause instanceof Error ? cause.message : 'Ошибка';
+    } finally {
+      voting = false;
     }
   }
 </script>
@@ -35,11 +54,9 @@
 </svelte:head>
 {#snippet cards(items: CatalogCard[], kind: 'mod' | 'modpack')}
   <div class="profile-cards">
-    {#each items as item (item.id)}<a href={'/' + kind + '/' + item.id}>
-        <img src={item.logo} alt="" /><strong>{item.name}</strong><span>
-          {item.rating ?? 0}% · {formatNumber(item.downloads)} скачиваний
-        </span>
-      </a>{:else}<p class="muted">Пока ничего нет</p>{/each}
+    {#each items as item (item.id)}<article>
+        <CatalogCardView card={item} href={'/' + kind + '/' + item.id} />
+      </article>{:else}<p class="muted">Пока ничего нет</p>{/each}
   </div>
 {/snippet}
 <main class="content-width profile">
@@ -81,13 +98,17 @@
       </div>
       <div class="vote-buttons">
         <button
-          disabled={!data.permission.vote_for_reputation.value}
+          disabled={!data.permission.vote_for_reputation.value || voting}
+          aria-pressed={selectedVote === 1}
+          class:active={selectedVote === 1}
           onclick={() => vote(1)}
           aria-label="Нравится"
         >
           <Icon name="up" />
         </button><button
-          disabled={!data.permission.vote_for_reputation.value}
+          disabled={!data.permission.vote_for_reputation.value || voting}
+          aria-pressed={selectedVote === -1}
+          class:active={selectedVote === -1}
           onclick={() => vote(-1)}
           aria-label="Не нравится"
         >
@@ -152,31 +173,17 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 10px;
   }
-  .profile-cards a {
-    display: grid;
-    gap: 5px;
+  .profile-cards article {
+    min-width: 0;
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: 4px;
     overflow: hidden;
-    padding-bottom: 7px;
-    align-content: start;
+    align-self: start;
   }
-  .profile-cards img {
-    width: 100%;
-    height: auto;
-    max-height: 150px;
-    object-fit: contain;
-    background: var(--background);
-  }
-  .profile-cards strong,
-  .profile-cards span {
-    padding: 0 6px;
-    overflow-wrap: anywhere;
-  }
-  .profile-cards span {
-    color: var(--muted);
-    font-size: 12px;
+  .vote-buttons button.active {
+    border-color: var(--focus);
+    background: var(--control);
   }
   .stat {
     display: flex;

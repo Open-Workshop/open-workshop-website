@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatSize } from '#lib/format.ts';
+  import { untrack } from 'svelte';
   let {
     label,
     minimum,
@@ -17,12 +18,14 @@
   } = $props();
   const scale = 1000;
   const thumbGap = 20;
-  let minPosition = $state(0);
-  let maxPosition = $state(scale);
+  const initialLower = untrack(() => Math.max(minimum, Math.min(maximum, lower ?? minimum)));
+  const initialUpper = untrack(() => Math.max(initialLower, Math.min(maximum, upper ?? maximum)));
+  let minPosition = $state(untrack(() => toSlider(initialLower)));
+  let maxPosition = $state(untrack(() => (maximum <= minimum ? scale : toSlider(initialUpper))));
   let minInput: HTMLInputElement;
   let maxInput: HTMLInputElement;
-  let min = $state(0);
-  let max = $state(0);
+  let min = $state(initialLower);
+  let max = $state(initialUpper);
 
   function fromSlider(value: number) {
     return Math.round(minimum + (maximum - minimum) * (value / scale));

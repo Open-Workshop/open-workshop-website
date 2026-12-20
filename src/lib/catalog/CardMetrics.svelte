@@ -26,7 +26,11 @@
       </span><span title="Размер прямого скачивания">
         <Icon name="archive" size={13} />{formatSize(card.sizeDirect)}
       </span>
-    {:else if card.kind === 'game'}<span>{formatNumber(card.modsCount)} модов</span>{/if}
+    {:else if card.kind === 'game'}<span>{formatNumber(card.modsCount)} модов</span>{:else}<span
+        title="Рейтинг"
+      >
+        {card.rating ?? 0}%
+      </span>{/if}
   </div>
 {/if}
 

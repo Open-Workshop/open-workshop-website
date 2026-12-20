@@ -1,11 +1,14 @@
 <script lang="ts">
+  import FilePicker from '#lib/ui/FilePicker.svelte';
   import type { PageData } from '../../routes/[kind=entity]/[id=integer]/edit/$types';
   import type { M, Mod, Modpack, Game, Resource } from '#lib/api/types.ts';
   import { managerClient, checked } from '#lib/api/browser.ts';
   import { uploadFile } from '#lib/api/upload.ts';
   import { goto, beforeNavigate } from '$app/navigation';
-  import { untrack } from 'svelte';
-  import CardMetrics from '#lib/catalog/CardMetrics.svelte';
+  import { onMount, untrack } from 'svelte';
+  import CatalogCardView from '#lib/catalog/CatalogCard.svelte';
+  import CatalogPreviewOverlay from '#lib/catalog/CatalogPreviewOverlay.svelte';
+  import { toHtml } from '#lib/description-codec.js';
   import { invalidateAll } from '$app/navigation';
   import RichEditor from './RichEditor.svelte';
   import EntityPicker from './EntityPicker.svelte';
@@ -13,12 +16,29 @@
   import Icon from './Icon.svelte';
   import { fallbackImage } from '#lib/config.ts';
   import { track } from '#lib/analytics.ts';
-  import { shortText } from '#lib/description-codec.js';
   let { data }: { data: PageData } = $props();
   let tab = $state('general');
-  let name = $state('');
-  let short = $state('');
-  let description = $state('');
+  let previewMode = $state<'table' | 'grid' | null>(null);
+  let mobilePreview = $state(false);
+  let previewTrigger: HTMLElement | null = null;
+  onMount(() => {
+    const media = matchMedia('(max-width: 912px)');
+    const sync = () => (mobilePreview = media.matches);
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  });
+  function togglePreview(mode: 'table' | 'grid', trigger: HTMLElement) {
+    previewTrigger = trigger;
+    previewMode = previewMode === mode ? null : mode;
+  }
+  function closePreview() {
+    previewMode = null;
+    previewTrigger?.focus({ preventScroll: true });
+  }
+  let name = $state(untrack(() => data.entity.name));
+  let short = $state(untrack(() => data.entity.short_description ?? ''));
+  let description = $state(untrack(() => data.entity.description ?? ''));
   let visibility = $state(2);
   let adult = $state(false);
   let gitUrl = $state('');
@@ -30,8 +50,9 @@
   let conflicts = $state<{ id: number; name: string }[]>([]);
   let packMods = $state<{ id: number; name: string; auto_added: boolean }[]>([]);
   let authors = $state<{ id: number; name: string; owner: boolean }[]>([]);
-  let originalKey = '';
-  let baseline = $state('');
+  let originalKey = $state('');
+  let tagsBusy = $state(false);
+  let baseline = $state<ReturnType<typeof draft> | null>(null);
   let saveAtTop = $state(true);
   function observeSave(node: HTMLElement) {
     const observer = new IntersectionObserver(
@@ -63,12 +84,22 @@
   let moderatorSet = $state<number | null>(null);
   let moderatorOverride = $state('');
   let graphConflicts = $state<string[]>([]);
+  let graphChecked = $state(false);
+  let graphMessage = $state('');
   let excludedAuto = new Set<number>();
   let selectedGame = $derived(data.kind === 'game' ? data.entity.id : data.game?.id);
   let mod = $derived(data.kind === 'mod' ? (data.entity as Mod) : null);
   let pack = $derived(data.kind === 'modpack' ? (data.entity as Modpack) : null);
   let game = $derived(data.kind === 'game' ? (data.entity as Game) : null);
   let entity = $derived(mod ?? pack);
+  let canManageMedia = $derived(allowed('screenshots') || Boolean(pack && allowed('title')));
+  let previewCard = $derived({
+    ...data.card,
+    name: name.trim() || 'Без названия',
+    shortDescription: short,
+    shortHtml: toHtml(short, true),
+    logo: resources.find((r) => r.type === 'logo')?.url ?? fallbackImage,
+  });
   let link = $derived('/' + data.kind + '/' + data.entity.id);
   let client = $derived(managerClient(data.config));
   let ownerType = $derived(
@@ -83,7 +114,7 @@
     return edit[field]?.value ?? false;
   }
   function draft() {
-    return JSON.stringify([
+    return {
       name,
       short,
       description,
@@ -91,24 +122,24 @@
       adult,
       gitUrl,
       gameType,
-      tags.map((t) => t.id),
-      genres.map((g) => g.id),
-      deps,
-      conflicts,
-      packMods,
-      authors,
-    ]);
+      tags: tags.map((t) => t.id),
+      genres: genres.map((g) => g.id),
+      deps: deps.map(({ id, optional }) => ({ id, optional })),
+      conflicts: conflicts.map((c) => c.id),
+      packMods: packMods.map(({ id, auto_added }) => ({ id, auto_added })),
+      authors: authors.map(({ id, owner }) => ({ id, owner })),
+    };
   }
   let dirty = $derived(
-    Boolean(baseline) &&
-      (draft() !== baseline || archive !== null || mediaFile !== null || mediaUrl.trim() !== ''),
+    Boolean(baseline) && (JSON.stringify(draft()) !== JSON.stringify(baseline) || archive !== null),
   );
+  let pendingMedia = $derived(mediaFile !== null || mediaUrl.trim() !== '');
   beforeNavigate((navigation) => {
-    if (allowLeave || (!dirty && !busy)) return;
+    if (allowLeave || (!dirty && !busy && !tagsBusy && !pendingMedia)) return;
     if (
       navigation.type === 'leave' ||
       !confirm(
-        busy
+        busy || tagsBusy
           ? 'Операция ещё выполняется. Покинуть страницу?'
           : 'Есть несохранённые изменения. Покинуть страницу?',
       )
@@ -129,40 +160,51 @@
     tags = [...(data.entity.tags ?? [])];
     genres = [...(game?.genres ?? [])];
     resources = [...data.resources];
-    deps = data.dependencies.map((card) => ({
-      id: card.id,
-      name: card.name,
-      optional: mod?.dependencies?.items.find((i) => i.mod_id === card.id)?.optional ?? false,
+    const nameFor = (cards: { id: number; name: string }[], id: number) =>
+      cards.find((c) => c.id === id)?.name ?? `Мод #${id}`;
+    deps = (mod?.dependencies?.items ?? []).map((dep) => ({
+      id: dep.mod_id,
+      name: nameFor(data.dependencies, dep.mod_id),
+      optional: Boolean(dep.optional),
     }));
-    conflicts = data.conflicts.map((card) => ({ id: card.id, name: card.name }));
-    packMods = data.packMods.map((card) => ({
-      id: card.id,
-      name: card.name,
-      auto_added: data.packEntries.find((i) => i.mod_id === card.id)?.auto_added ?? false,
+    conflicts = (mod?.conflicts?.items ?? []).map((id) => ({
+      id,
+      name: nameFor(data.conflicts, id),
     }));
-    authors = data.authors.map((author) => ({
-      id: author.id,
-      name: author.username,
-      owner: data.entity.authors?.[String(author.id)]?.owner ?? false,
+    packMods = data.packEntries.map((entry) => ({
+      id: entry.mod_id,
+      name: nameFor(data.packMods, entry.mod_id),
+      auto_added: entry.auto_added,
+    }));
+    authors = Object.entries(data.entity.authors ?? {}).map(([id, author]) => ({
+      id: Number(id),
+      name: data.authors.find((a) => a.id === Number(id))?.username ?? `Пользователь #${id}`,
+      owner: Boolean(author.owner),
     }));
     baseline = untrack(draft);
   });
-  async function run(action: () => Promise<void>) {
-    if (busy) return;
+  async function run(action: () => Promise<void>, success: string) {
+    if (busy || tagsBusy) return;
     busy = true;
     message = '';
     errorMessage = false;
     try {
       await action();
-      message = 'Изменения сохранены';
+      message = success;
     } catch (cause) {
       message = cause instanceof Error ? cause.message : 'Не удалось сохранить';
       errorMessage = true;
+      // A sequence of independent writes can fail after earlier writes succeeded.
+      // Refresh server state without replacing the unsaved draft before a retry.
+      await invalidateAll().catch(() => {});
     } finally {
       busy = false;
+      stage = '';
     }
   }
   async function save() {
+    if (!dirty || busy || tagsBusy || !baseline) return;
+    const original = baseline;
     if (!name.trim() || short.length > 256 || description.length > 10000) {
       message = 'Проверьте название и длину описания';
       errorMessage = true;
@@ -171,31 +213,44 @@
     await run(async () => {
       const id = data.entity.id;
       const fields = {
-        ...(allowed('title') && name.trim() !== data.entity.name ? { name: name.trim() } : {}),
-        ...(allowed('description') && description !== (data.entity.description ?? '')
+        ...(allowed('title') && name !== original.name && name.trim() !== data.entity.name
+          ? { name: name.trim() }
+          : {}),
+        ...(allowed('description') &&
+        description !== original.description &&
+        description !== (data.entity.description ?? '')
           ? { description }
           : {}),
-        ...(allowed('short_description') && short !== (data.entity.short_description ?? '')
+        ...(allowed('short_description') &&
+        short !== original.short &&
+        short !== (data.entity.short_description ?? '')
           ? { short_description: short }
           : {}),
       };
       const stateFields = {
-        ...(allowed('title') && entity && visibility !== entity.public
+        ...(allowed('title') &&
+        entity &&
+        visibility !== original.visibility &&
+        visibility !== entity.public
           ? { public: visibility }
           : {}),
-        ...(allowed('title') && entity && adult !== entity.adult ? { adult } : {}),
+        ...(allowed('title') && entity && adult !== original.adult && adult !== entity.adult
+          ? { adult }
+          : {}),
       };
       const modFields = {
         ...fields,
         ...stateFields,
-        ...(allowed('title') && mod && gitUrl !== (mod.git_url ?? '')
+        ...(allowed('title') && mod && gitUrl !== original.gitUrl && gitUrl !== (mod.git_url ?? '')
           ? { git_url: gitUrl || null }
           : {}),
       };
       const packFields = { ...fields, ...stateFields };
       const gameFields = {
         ...fields,
-        ...(allowed('title') && game && gameType !== game.type ? { type: gameType } : {}),
+        ...(allowed('title') && game && gameType !== original.gameType && gameType !== game.type
+          ? { type: gameType }
+          : {}),
       };
       if (mod && Object.keys(modFields).length)
         checked(
@@ -220,13 +275,17 @@
         );
       if (mod && allowed('tags')) {
         const old = data.entity.tags ?? [];
-        for (const tag of old.filter((t) => !tags.some((v) => v.id === t.id)))
+        for (const tag of old.filter(
+          (t) => original.tags.includes(t.id) && !tags.some((v) => v.id === t.id),
+        ))
           checked(
             await client.DELETE('/mods/{mod_id}/tags/{tag_id}', {
               params: { path: { mod_id: id, tag_id: tag.id } },
             }),
           );
-        for (const tag of tags.filter((t) => !old.some((v) => v.id === t.id)))
+        for (const tag of tags.filter(
+          (t) => !original.tags.includes(t.id) && !old.some((v) => v.id === t.id),
+        ))
           checked(
             await client.POST('/mods/{mod_id}/tags/{tag_id}', {
               params: { path: { mod_id: id, tag_id: tag.id } },
@@ -235,25 +294,30 @@
       }
       if (pack && allowed('title')) {
         const old = data.entity.tags ?? [];
-        for (const tag of old.filter((t) => !tags.some((v) => v.id === t.id)))
+        for (const tag of old.filter(
+          (t) => original.tags.includes(t.id) && !tags.some((v) => v.id === t.id),
+        ))
           checked(
             await client.DELETE('/modpacks/{modpack_id}/tags/{tag_id}', {
               params: { path: { modpack_id: id, tag_id: tag.id } },
             }),
           );
-        for (const tag of tags.filter((t) => !old.some((v) => v.id === t.id)))
+        for (const tag of tags.filter(
+          (t) => !original.tags.includes(t.id) && !old.some((v) => v.id === t.id),
+        ))
           checked(
             await client.POST('/modpacks/{modpack_id}/tags/{tag_id}', {
               params: { path: { modpack_id: id, tag_id: tag.id } },
             }),
           );
         if (
-          packMods.length !== data.packEntries.length ||
-          packMods.some(
-            (item, index) =>
-              item.id !== data.packEntries[index]?.mod_id ||
-              item.auto_added !== data.packEntries[index]?.auto_added,
-          )
+          JSON.stringify(draft().packMods) !== JSON.stringify(original.packMods) &&
+          (packMods.length !== data.packEntries.length ||
+            packMods.some(
+              (item, index) =>
+                item.id !== data.packEntries[index]?.mod_id ||
+                item.auto_added !== data.packEntries[index]?.auto_added,
+            ))
         )
           checked(
             await client.PUT('/modpacks/{modpack_id}/mods', {
@@ -266,7 +330,10 @@
       }
       if (mod && allowed('dependencies')) {
         for (const old of mod.dependencies?.items ?? [])
-          if (!deps.some((dep) => dep.id === old.mod_id))
+          if (
+            original.deps.some((dep) => dep.id === old.mod_id) &&
+            !deps.some((dep) => dep.id === old.mod_id)
+          )
             checked(
               await client.DELETE('/mods/{mod_id}/dependencies/{dependency_mod_id}', {
                 params: { path: { mod_id: id, dependency_mod_id: old.mod_id } },
@@ -274,6 +341,7 @@
             );
         for (const dep of deps)
           if (
+            !original.deps.some((old) => old.id === dep.id && old.optional === dep.optional) &&
             !mod.dependencies?.items.some(
               (old) => old.mod_id === dep.id && Boolean(old.optional) === dep.optional,
             )
@@ -285,14 +353,14 @@
               }),
             );
         for (const old of mod.conflicts?.items ?? [])
-          if (!conflicts.some((conf) => conf.id === old))
+          if (original.conflicts.includes(old) && !conflicts.some((conf) => conf.id === old))
             checked(
               await client.DELETE('/mods/{mod_id}/conflicts/{conflict_mod_id}', {
                 params: { path: { mod_id: id, conflict_mod_id: old } },
               }),
             );
         for (const conf of conflicts)
-          if (!mod.conflicts?.items.includes(conf.id))
+          if (!original.conflicts.includes(conf.id) && !mod.conflicts?.items.includes(conf.id))
             checked(
               await client.PUT('/mods/{mod_id}/conflicts/{conflict_mod_id}', {
                 params: { path: { mod_id: id, conflict_mod_id: conf.id } },
@@ -301,14 +369,14 @@
       }
       if (game && allowed('genres')) {
         for (const genre of game.genres ?? [])
-          if (!genres.some((v) => v.id === genre.id))
+          if (original.genres.includes(genre.id) && !genres.some((v) => v.id === genre.id))
             checked(
               await client.DELETE('/games/{game_id}/genres/{genre_id}', {
                 params: { path: { game_id: id, genre_id: genre.id } },
               }),
             );
         for (const genre of genres)
-          if (!game.genres?.some((v) => v.id === genre.id))
+          if (!original.genres.includes(genre.id) && !game.genres?.some((v) => v.id === genre.id))
             checked(
               await client.POST('/games/{game_id}/genres/{genre_id}', {
                 params: { path: { game_id: id, genre_id: genre.id } },
@@ -317,7 +385,11 @@
       }
       if (allowed('authors')) {
         const previous = data.entity.authors ?? {};
-        for (const a of authors.filter((a) => previous[String(a.id)]?.owner !== a.owner)) {
+        for (const a of authors.filter(
+          (a) =>
+            !original.authors.some((old) => old.id === a.id && old.owner === a.owner) &&
+            previous[String(a.id)]?.owner !== a.owner,
+        )) {
           if (mod)
             checked(
               await client.PUT('/mods/{mod_id}/authors/{author_id}', {
@@ -341,7 +413,10 @@
             );
         }
         for (const key of Object.keys(previous))
-          if (!authors.some((a) => a.id === Number(key))) {
+          if (
+            original.authors.some((a) => a.id === Number(key)) &&
+            !authors.some((a) => a.id === Number(key))
+          ) {
             const author_id = Number(key);
             if (mod)
               checked(
@@ -377,22 +452,33 @@
       }
       track('content_updated', { entity_kind: data.kind, entity_id: String(id) });
       await invalidateAll();
+      // Rebase the form against the server's normalized values and any independent edits.
+      originalKey = '';
       baseline = draft();
-    });
+    }, 'Изменения сохранены');
   }
   async function refreshResources() {
-    resources = (
-      checked(
+    const items: Resource[] = [];
+    for (let page = 0; ; page++) {
+      const result = checked(
         await client.GET('/resources', {
-          params: { query: { owner_type: ownerType, owner_id: data.entity.id, page_size: 50 } },
+          params: {
+            query: { owner_type: ownerType, owner_id: data.entity.id, page_size: 50, page },
+          },
         }),
-      )?.items ?? []
-    ).filter((r): r is Resource => typeof r !== 'string');
+      );
+      if (!result) break;
+      items.push(...result.items.filter((r): r is Resource => typeof r !== 'string'));
+      if (!result.pagination.has_next) break;
+    }
+    resources = items.sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
   }
   async function addMedia() {
     await run(async () => {
-      if (mediaFile)
-        await uploadFile(
+      let id: number | null | undefined;
+      const sortOrder = Math.max(-1, ...resources.map((r) => r.sort_order)) + 1;
+      if (mediaFile) {
+        const upload = await uploadFile(
           data.config,
           {
             kind: 'resource_image',
@@ -400,8 +486,8 @@
             mode: 'create',
             resource_owner_type: ownerType,
             resource_owner_id: data.entity.id,
-            resource_type: mediaType,
-            resource_sort_order: resources.length,
+            resource_type: 'screenshot',
+            resource_sort_order: sortOrder,
           },
           mediaFile,
           (s, p) => {
@@ -409,31 +495,68 @@
             progress = p;
           },
         );
-      else if (mediaUrl.trim())
-        checked(
+        id = upload.resource_id;
+      } else if (mediaUrl.trim()) {
+        const resource = checked(
           await client.POST('/resources', {
             body: {
               owner_type: ownerType,
               owner_id: data.entity.id,
-              type: mediaType,
+              type: 'screenshot',
               url: mediaUrl.trim(),
-              sort_order: resources.length,
+              sort_order: sortOrder,
             },
           }),
         );
-      else throw new Error('Укажите URL или выберите файл');
+        id = resource?.id;
+      } else throw new Error('Укажите URL или выберите файл');
       mediaUrl = '';
       mediaFile = null;
+      addMediaOpen = false;
       await refreshResources();
-    });
+      if (mediaType === 'logo') {
+        if (!id) throw new Error('Изображение добавлено. Выберите его обложкой в списке.');
+        await promoteCover(id);
+      }
+      await invalidateAll();
+    }, 'Изображение добавлено');
+  }
+  async function promoteCover(id: number) {
+    const old = resources.filter((r) => r.type === 'logo' && r.id !== id);
+    // Promotion first keeps an existing cover on a partially failed operation.
+    checked(
+      await client.PATCH('/resources/{resource_id}', {
+        params: { path: { resource_id: id } },
+        body: { type: 'logo' },
+      }),
+    );
+    try {
+      for (const item of old)
+        checked(
+          await client.PATCH('/resources/{resource_id}', {
+            params: { path: { resource_id: item.id } },
+            body: { type: 'screenshot' },
+          }),
+        );
+    } finally {
+      await refreshResources();
+    }
+  }
+  async function setCover(id: number) {
+    await run(async () => {
+      await promoteCover(id);
+      await invalidateAll();
+    }, 'Обложка обновлена');
   }
   async function removeMedia(id: number) {
+    if (!confirm('Удалить изображение?')) return;
     await run(async () => {
       checked(
         await client.DELETE('/resources/{resource_id}', { params: { path: { resource_id: id } } }),
       );
       await refreshResources();
-    });
+      await invalidateAll();
+    }, 'Изображение удалено');
   }
   async function moveMedia(index: number, change: number) {
     await run(async () => {
@@ -450,7 +573,8 @@
             }),
           );
       await refreshResources();
-    });
+      await invalidateAll();
+    }, 'Порядок изображений обновлён');
   }
   async function remove() {
     await run(async () => {
@@ -464,7 +588,7 @@
         checked(await client.DELETE('/games/{game_id}', { params: { path: { game_id: id } } }));
       allowLeave = true;
       await goto('/');
-    });
+    }, 'Удалено');
   }
   function movePack(index: number, delta: number) {
     const copy = [...packMods];
@@ -475,6 +599,8 @@
   }
   async function checkPack() {
     if (!pack || !allowed('title')) return;
+    graphChecked = false;
+    graphMessage = '';
     await run(async () => {
       const ids = packMods.filter((item) => !item.auto_added).map((item) => item.id);
       const missing = ids.length
@@ -485,19 +611,20 @@
           )
         : null;
       const needed = missing?.nodes.filter((node) => !node.selected) ?? [];
-      packMods = [
+      const nextPackMods = [
         ...packMods.filter((item) => !item.auto_added),
         ...needed
           .filter((node) => !ids.includes(node.mod_id) && !excludedAuto.has(node.mod_id))
           .map((node) => ({ id: node.mod_id, name: node.mod_name, auto_added: true })),
       ];
-      const results = packMods.length
+      const results = nextPackMods.length
         ? checked(
             await client.GET('/mods/build/conflicts', {
-              params: { query: { mods_ids: packMods.map((item) => item.id) } },
+              params: { query: { mods_ids: nextPackMods.map((item) => item.id) } },
             }),
           )
         : null;
+      packMods = nextPackMods;
       const names = new Map(results?.nodes.map((node) => [node.mod_id, node.mod_name]) ?? []);
       graphConflicts =
         results?.edges.map(
@@ -506,7 +633,11 @@
             ' ↔ ' +
             (names.get(edge.target_mod_id) ?? edge.target_mod_id),
         ) ?? [];
-    });
+      graphChecked = true;
+      graphMessage = graphConflicts.length
+        ? 'Проверка завершена. Обнаружены конфликты.'
+        : 'Зависимости проверены, конфликтов нет.';
+    }, '');
   }
   async function setModerator() {
     if (!moderatorUser) return;
@@ -522,7 +653,7 @@
       moderatorSet = null;
       moderatorOverride = '';
       await invalidateAll();
-    });
+    }, 'Права модератора обновлены');
   }
   async function removeModerator(user_id: number) {
     await run(async () => {
@@ -532,10 +663,30 @@
         }),
       );
       await invalidateAll();
-    });
+    }, 'Модератор удалён');
   }
 </script>
 
+{#snippet previewActions()}
+  <a href={game ? '/?kind=mod&game=' + game.id : link} class="primary">
+    {game ? 'К каталогу игры' : 'Подробнее'}
+    <Icon name="chevron" />
+  </a>{#if game}<a href={link}>Об игре <Icon name="chevron" /></a>{/if}
+{/snippet}
+<svelte:window
+  onkeydown={(e) => {
+    if (e.key === 'Escape' && previewMode && !mobilePreview) closePreview();
+  }}
+  onpointerdown={(e) => {
+    if (
+      previewMode &&
+      !mobilePreview &&
+      e.target instanceof Element &&
+      !e.target.closest('.catalog-row-preview, .catalog-grid-preview')
+    )
+      previewMode = null;
+  }}
+/>
 <main class="content-width">
   <div class="breadcrumbs">
     <a href="/">Каталог</a><span>›</span><a href={link}>{data.entity.name}</a><span>
@@ -551,36 +702,54 @@
             ? 'Редактор модпака'
             : 'Редактор мода'}
       </h1>
-      <p class="muted">{data.entity.name}</p>
     </div>
     <div class="editor-buttons" use:observeSave>
       <a class="cancel-button" href={link}>Отмена</a><button
         class="primary"
-        disabled={busy || !dirty}
+        disabled={busy || !dirty || tagsBusy}
         onclick={save}
       >
         <Icon name="check" />{busy ? 'Сохранение…' : 'Сохранить'}
       </button>
     </div>
   </div>
-  {#if message}<p class="notice" class:error={errorMessage} role="status">{message}</p>{/if}
+  {#if message}<div class="operation-notice notice" class:error={errorMessage}>
+      <span role={errorMessage ? 'alert' : 'status'}>{message}</span><button
+        aria-label="Закрыть уведомление"
+        onclick={() => (message = '')}
+      >
+        <Icon name="close" />
+      </button>
+    </div>{/if}
   {#if stage}<div class="notice">{stage}<progress max="100" value={progress}></progress></div>{/if}
-  <div class="editor-layout">
-    <nav class="menu-group" aria-label="Разделы редактора">
-      {#each [['general', 'Основное', 'edit'], ['card', 'Карточка каталога', 'grid'], ['parameters', 'Параметры', 'filter'], ...(game && allowed('tags') ? [['tags', 'Теги игры', 'table']] : [])] as [key, label, icon]}
-        <button class:active={tab === key} onclick={() => (tab = key)}>
+  <div class="editor-layout entity-editor-layout">
+    <nav class="menu-group editor-nav" aria-label="Разделы редактора">
+      {#each [['general', 'Основное', 'edit'], ['card', 'Карточка', 'grid'], ['parameters', 'Параметры', 'filter'], ['media', 'Медиа', 'archive'], ...(game && allowed('tags') ? [['tags', 'Теги игры', 'table']] : [])] as [key, label, icon]}
+        <button
+          type="button"
+          class:active={tab === key}
+          aria-current={tab === key ? 'page' : undefined}
+          aria-label={key === 'card' ? 'Карточка каталога' : label}
+          disabled={busy || tagsBusy}
+          onclick={() => {
+            tab = key;
+            previewMode = null;
+          }}
+        >
           <Icon name={icon} />{label}
         </button>
       {/each}
-      <a href={link} class="secondary"><Icon name="link" />Открыть страницу</a>
-      {#if data.permissions.delete.value}<button
-          class="danger"
-          onclick={() => (deleteConfirm = true)}
-        >
-          Удалить
-        </button>{/if}
+      <div class="editor-secondary">
+        <a href={link}><Icon name="link" />Открыть страницу</a>
+        {#if data.permissions.delete.value}<button
+            class="danger"
+            onclick={() => (deleteConfirm = true)}
+          >
+            Удалить
+          </button>{/if}
+      </div>
     </nav>
-    <div class="editor-main">
+    <fieldset class="editor-main" disabled={busy}>
       {#if tab === 'general'}<section class="panel stack">
           <label class="form-field">
             <span>Название</span><input
@@ -635,31 +804,51 @@
               }}
             />
           </section>{/if}
-      {:else if tab === 'card'}<section class="panel stack">
-          <RichEditor
-            bind:value={short}
-            html={data.shortHtml}
-            label="Краткое описание"
-            limit={256}
-            disabled={!allowed('short_description') || busy}
-          />
-          <h2>Предпросмотр в таблице</h2>
-          <div class="card-preview">
-            <img src={resources.find((r) => r.type === 'logo')?.url ?? fallbackImage} alt="" />
-            <div>
-              <strong>{name}</strong>
-              <div class="description preview-description">
-                {shortText(short)}
+      {:else if tab === 'card'}<section class="panel stack catalog-preview-panel">
+          <h2>Карточка в каталоге</h2>
+          <div class="stack">
+            <h3>Таблица</h3>
+            <div class="catalog-row-preview">
+              <CatalogCardView
+                card={previewCard}
+                mode="table"
+                href={link}
+                expanded={previewMode === 'table'}
+                onopen={(trigger) => togglePreview('table', trigger)}
+              />
+              {#if previewMode === 'table' && !mobilePreview}<CatalogPreviewOverlay
+                  card={previewCard}
+                  mode="table"
+                  onClose={closePreview}
+                >
+                  {#snippet actions()}{@render previewActions()}{/snippet}
+                </CatalogPreviewOverlay>{/if}
+            </div>
+          </div>
+          <div class="catalog-preview-split">
+            <div class="stack">
+              <h3>Карточка</h3>
+              <div class="catalog-grid-preview">
+                <CatalogCardView
+                  card={previewCard}
+                  href={link}
+                  expanded={previewMode === 'grid'}
+                  onopen={(trigger) => togglePreview('grid', trigger)}
+                />{#if previewMode === 'grid' && !mobilePreview}<CatalogPreviewOverlay
+                    card={previewCard}
+                    onClose={closePreview}
+                  >
+                    {#snippet actions()}{@render previewActions()}{/snippet}
+                  </CatalogPreviewOverlay>{/if}
               </div>
             </div>
-            <CardMetrics card={data.card} table />
-          </div>
-          <h2>Предпросмотр карточки</h2>
-          <div class="grid-preview">
-            <img src={resources.find((r) => r.type === 'logo')?.url ?? fallbackImage} alt="" />
-            <div class="grid-preview-body">
-              <strong>{name}</strong><CardMetrics card={data.card} />
-            </div>
+            <RichEditor
+              bind:value={short}
+              html={data.shortHtml}
+              label="Краткое описание"
+              limit={256}
+              disabled={!allowed('short_description') || busy}
+            />
           </div>
         </section>
       {:else if tab === 'parameters'}
@@ -701,13 +890,12 @@
         </section>
         {#if mod && allowed('new_version')}<section class="panel stack">
             <h2>Новая версия</h2>
-            <label class="form-field">
-              <span>Архив ZIP</span><input
-                type="file"
-                accept=".zip,application/zip"
-                onchange={(e) => (archive = e.currentTarget.files?.[0] ?? null)}
-              />
-            </label>
+            <FilePicker
+              label="Архив ZIP"
+              accept=".zip,application/zip"
+              bind:file={archive}
+              disabled={busy}
+            />
           </section>{/if}
 
         {#if pack && allowed('title')}<section class="panel stack">
@@ -752,7 +940,15 @@
               }}
             /><button onclick={checkPack} disabled={busy}>
               Проверить зависимости и конфликты
-            </button>{#each graphConflicts as conflict}<p class="notice error">{conflict}</p>{/each}
+            </button>{#if graphChecked}<p
+                role="status"
+                class:error-text={graphConflicts.length > 0}
+                class="muted"
+              >
+                {graphMessage}
+              </p>{/if}{#each graphConflicts as conflict}<p class="notice error">
+                {conflict}
+              </p>{/each}
           </section>{/if}
         {#if allowed('authors')}<section class="panel stack">
             <h2>Авторы</h2>
@@ -814,110 +1010,154 @@
               Сохранить модератора
             </button>
           </section>{/if}
-      {:else if tab === 'tags' && game}<GameTagsEditor
-          config={data.config}
-          gameId={game.id}
-          initialTags={game.tags ?? []}
-          initialGroups={data.groups}
-        />{/if}
-    </div>
-    <aside class="stack">
-      <section class="panel stack">
-        <h2>Медиа</h2>
-        {#if resources.find((r) => r.type === 'logo')}<div class="logo-preview">
-            <span>Логотип</span><img
-              src={resources.find((r) => r.type === 'logo')?.url}
-              alt="Логотип"
-            />
-          </div>{/if}
-        {#each resources as resource, index (resource.id)}<div class="media-row">
-            <img src={resource.url} alt="" />
-            <div>
-              <strong>{resource.type === 'logo' ? 'Обложка' : resource.type}</strong><small>
-                {resource.sort_order}
-              </small>
-            </div>
-            {#if allowed('screenshots') || (allowed('title') && pack)}<button
-                disabled={busy || index === 0}
-                onclick={() => moveMedia(index, -1)}
-                aria-label="Выше"
-              >
-                ↑
-              </button><button
-                disabled={busy || index === resources.length - 1}
-                onclick={() => moveMedia(index, 1)}
-                aria-label="Ниже"
-              >
-                ↓
-              </button><button
-                disabled={busy}
-                onclick={() => removeMedia(resource.id)}
-                aria-label="Удалить"
-              >
-                ×
-              </button>{/if}
-          </div>{/each}
-        {#if allowed('screenshots') || (allowed('title') && pack)}
-          <button class="secondary" onclick={() => (addMediaOpen = !addMediaOpen)}>
-            <Icon name={addMediaOpen ? 'close' : 'plus'} />{addMediaOpen
-              ? 'Отмена'
-              : 'Добавить изображение'}
-          </button>
-          {#if addMediaOpen}<select bind:value={mediaType} aria-label="Тип изображения">
-              <option value="logo">Обложка</option><option value="screenshot">Скриншот</option>
-            </select><input
-              type="url"
-              placeholder="URL изображения"
-              aria-label="URL изображения"
-              bind:value={mediaUrl}
-            /><input
-              type="file"
-              aria-label="Файл изображения"
-              accept="image/*"
-              onchange={(e) => (mediaFile = e.currentTarget.files?.[0] ?? null)}
-            /><button disabled={busy} onclick={addMedia}>
-              <Icon name="plus" />Добавить изображение
-            </button>{/if}{/if}
-      </section>
-      {#if !game && selectedGame}<section class="panel stack">
-          <h2>Теги</h2>
-          <div class="chips">
-            {#each tags as tag (tag.id)}<button
-                class="tag"
-                disabled={!(allowed('tags') || (pack && allowed('title')))}
-                onclick={() => (tags = tags.filter((v) => v.id !== tag.id))}
-              >
-                {tag.name} ×
-              </button>{/each}
-          </div>
-          {#if allowed('tags') || (pack && allowed('title'))}<EntityPicker
-              config={data.config}
-              kind="tag"
-              gameId={selectedGame}
-              placeholder="Выбрать тег"
-              onselect={(v) => {
-                if (!tags.some((t) => t.id === v.id))
-                  tags = [...tags, { ...v, game_id: selectedGame! }];
+      {:else if tab === 'media'}
+        <section class="panel stack">
+          <h2>Медиа</h2>
+          {#if resources.find((r) => r.type === 'logo')}<div class="logo-preview">
+              <span>Логотип</span><img
+                src={resources.find((r) => r.type === 'logo')?.url}
+                alt="Логотип"
+              />
+            </div>{/if}
+          {#each resources as resource, index (resource.id)}<div class="media-row">
+              <img src={resource.url} alt="" />
+              <div>
+                <strong>
+                  {resource.type === 'logo'
+                    ? 'Обложка'
+                    : resource.type === 'screenshot'
+                      ? 'Скриншот'
+                      : resource.type}
+                </strong>
+              </div>
+              {#if canManageMedia}{#if resource.type !== 'logo'}<button
+                    class="make-cover"
+                    type="button"
+                    disabled={busy}
+                    onclick={() => setCover(resource.id)}
+                  >
+                    Сделать обложкой
+                  </button>{/if}<button
+                  disabled={busy || index === 0}
+                  onclick={() => moveMedia(index, -1)}
+                  aria-label="Выше"
+                >
+                  ↑
+                </button><button
+                  disabled={busy || index === resources.length - 1}
+                  onclick={() => moveMedia(index, 1)}
+                  aria-label="Ниже"
+                >
+                  ↓
+                </button><button
+                  disabled={busy}
+                  onclick={() => removeMedia(resource.id)}
+                  aria-label="Удалить"
+                >
+                  ×
+                </button>{/if}
+            </div>{/each}
+          {#if canManageMedia}
+            <button
+              class="secondary"
+              onclick={() => {
+                addMediaOpen = !addMediaOpen;
+                if (!addMediaOpen) {
+                  mediaFile = null;
+                  mediaUrl = '';
+                }
               }}
-            />{/if}
-        </section>{/if}
-      {#if mod}<section class="panel stack">
-          <h2>Ссылки</h2>
-          <label class="form-field">
-            <span>Git</span><input
-              type="url"
-              bind:value={gitUrl}
-              disabled={!allowed('title')}
-              placeholder="https://github.com/"
-            />
-          </label>
-        </section>{/if}
-    </aside>
+            >
+              <Icon name={addMediaOpen ? 'close' : 'plus'} />{addMediaOpen
+                ? 'Отмена'
+                : 'Добавить изображение'}
+            </button>
+            {#if addMediaOpen}<select bind:value={mediaType} aria-label="Тип изображения">
+                <option value="logo">Обложка</option><option value="screenshot">Скриншот</option>
+              </select><input
+                type="url"
+                placeholder="URL изображения"
+                aria-label="URL изображения"
+                bind:value={mediaUrl}
+                disabled={Boolean(mediaFile)}
+              /><FilePicker
+                label="Файл изображения"
+                accept="image/*"
+                bind:file={mediaFile}
+                disabled={busy || Boolean(mediaUrl.trim())}
+              /><button
+                type="button"
+                class="primary"
+                disabled={busy ||
+                  (!mediaFile && !mediaUrl.trim()) ||
+                  Boolean(mediaFile && mediaUrl.trim())}
+                onclick={addMedia}
+              >
+                <Icon name="plus" />Добавить изображение
+              </button>{/if}{/if}
+        </section>
+      {/if}
+      {#if tab === 'parameters'}
+        {#if !game && selectedGame}<section class="panel stack">
+            <h2>Теги</h2>
+            <div class="chips">
+              {#each tags as tag (tag.id)}<button
+                  class="tag"
+                  disabled={!(allowed('tags') || (pack && allowed('title')))}
+                  onclick={() => (tags = tags.filter((v) => v.id !== tag.id))}
+                >
+                  {tag.name} ×
+                </button>{/each}
+            </div>
+            {#if allowed('tags') || (pack && allowed('title'))}<EntityPicker
+                config={data.config}
+                kind="tag"
+                gameId={selectedGame}
+                placeholder="Выбрать тег"
+                onselect={(v) => {
+                  if (!tags.some((t) => t.id === v.id))
+                    tags = [...tags, { ...v, game_id: selectedGame! }];
+                }}
+              />{/if}
+          </section>{/if}
+        {#if mod}<section class="panel stack">
+            <h2>Ссылки</h2>
+            <label class="form-field">
+              <span>Git</span><input
+                type="url"
+                bind:value={gitUrl}
+                disabled={!allowed('title')}
+                placeholder="https://github.com/"
+              />
+            </label>
+          </section>{/if}
+      {/if}
+      {#if game && allowed('tags')}<div hidden={tab !== 'tags'}>
+          <GameTagsEditor
+            config={data.config}
+            gameId={game.id}
+            initialTags={game.tags ?? []}
+            initialGroups={data.groups}
+            bind:busy={tagsBusy}
+          />
+        </div>{/if}
+    </fieldset>
+    <div class="editor-secondary-mobile">
+      <a href={link}>
+        <Icon name="link" />Открыть страницу
+      </a>{#if data.permissions.delete.value}<button
+          class="danger"
+          disabled={busy}
+          onclick={() => (deleteConfirm = true)}
+        >
+          Удалить
+        </button>{/if}
+    </div>
   </div>
   {#if dirty && !saveAtTop}<div class="editor-bottom">
       <span class="muted">Не сохранено</span><button
         class="primary"
-        disabled={busy || !dirty}
+        disabled={busy || !dirty || tagsBusy}
         onclick={save}
         aria-label="Сохранить изменения"
       >
@@ -925,6 +1165,13 @@
       </button>
     </div>{/if}
 </main>
+{#if previewMode && mobilePreview}<CatalogPreviewOverlay
+    card={previewCard}
+    mobile
+    onClose={closePreview}
+  >
+    {#snippet actions()}{@render previewActions()}{/snippet}
+  </CatalogPreviewOverlay>{/if}
 {#if deleteConfirm}<dialog
     class="modal"
     bind:this={deleteDialog}
@@ -1030,6 +1277,27 @@
   .notice {
     margin: 8px 0;
   }
+  .operation-notice {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 45;
+    width: min(410px, calc(100% - 32px));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-shadow: 0 6px 26px #0008;
+  }
+  .operation-notice > button {
+    padding: 4px;
+    flex: none;
+  }
+  @media (max-width: 744px) {
+    .operation-notice {
+      bottom: 76px;
+    }
+  }
   .notice progress {
     display: block;
     width: 100%;
@@ -1055,59 +1323,9 @@
     flex: 1;
     min-width: 0;
   }
-  .media-row small {
-    display: block;
-    color: var(--muted);
-  }
   .media-row button,
   .relation button {
     padding: 2px 6px;
-  }
-  .card-preview {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px;
-    background: var(--card);
-    border: 1px solid var(--line);
-    overflow: hidden;
-  }
-  .card-preview img {
-    width: 100px;
-    height: 65px;
-    object-fit: contain;
-  }
-  .card-preview > div:nth-child(2) {
-    min-width: 0;
-    flex: 1;
-  }
-  .card-preview .preview-description {
-    font-size: 13px;
-    color: var(--muted);
-    max-height: 22px;
-    line-height: 22px;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    overflow: hidden;
-  }
-  .grid-preview {
-    width: 210px;
-    max-width: 100%;
-    background: var(--card);
-    border-radius: 4px;
-    padding-bottom: 8px;
-    border: 1px solid var(--border);
-    display: grid;
-    gap: 5px;
-  }
-  .grid-preview img {
-    width: 100%;
-    object-fit: contain;
-  }
-  .grid-preview-body {
-    padding: 0 7px;
-    display: grid;
-    gap: 5px;
   }
   .check {
     display: flex;
@@ -1167,12 +1385,199 @@
     .relation {
       flex-wrap: wrap;
     }
-    .card-preview img {
-      width: 68px;
-      height: 45px;
+  }
+  .entity-editor-layout {
+    grid-template-columns: minmax(155px, 220px) minmax(0, 1fr);
+    gap: 24px;
+  }
+  .editor-main {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-inline-size: 0;
+  }
+  .editor-secondary {
+    display: grid;
+    gap: 6px;
+    border-top: 1px solid var(--line);
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+  .editor-secondary .danger {
+    justify-content: flex-start;
+  }
+  .catalog-row-preview {
+    position: relative;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--card);
+  }
+  .catalog-grid-preview {
+    position: relative;
+    width: 210px;
+    max-width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  .catalog-preview-split {
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr);
+    align-items: start;
+    gap: 24px;
+  }
+  .catalog-preview-panel {
+    gap: 24px;
+  }
+  .media-row {
+    display: grid;
+    grid-template-columns: 62px minmax(0, 1fr) auto auto auto auto;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .media-row > img {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .media-row > div {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .media-row .make-cover {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .media-row > button:nth-last-child(3) {
+    grid-column: 4;
+    grid-row: 1;
+  }
+  .media-row > button:nth-last-child(2) {
+    grid-column: 5;
+    grid-row: 1;
+  }
+  .media-row > button:last-child {
+    grid-column: 6;
+    grid-row: 1;
+  }
+  .media-row button {
+    min-width: 28px;
+    min-height: 30px;
+  }
+  @media (max-width: 744px) {
+    .media-row {
+      grid-template-columns: 58px minmax(0, 1fr) repeat(3, auto);
+    }
+    .media-row .make-cover {
+      grid-column: 2/-1;
+      grid-row: 2;
+      justify-self: start;
+      padding: 6px 10px;
+    }
+    .media-row > button:nth-last-child(3) {
+      grid-column: 3;
+    }
+    .media-row > button:nth-last-child(2) {
+      grid-column: 4;
+    }
+    .media-row > button:last-child {
+      grid-column: 5;
     }
   }
-  .editor-layout aside input {
-    max-width: 100%;
+  @media (max-width: 420px) {
+    .media-row {
+      grid-template-columns: 58px minmax(0, 1fr) repeat(3, 30px);
+    }
+    .media-row > img {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .media-row > div {
+      grid-column: 2/-1;
+      grid-row: 1;
+    }
+    .media-row > button:nth-last-child(3) {
+      grid-column: 3;
+      grid-row: 2;
+    }
+    .media-row > button:nth-last-child(2) {
+      grid-column: 4;
+      grid-row: 2;
+    }
+    .media-row > button:last-child {
+      grid-column: 5;
+      grid-row: 2;
+    }
+    .media-row .make-cover {
+      grid-column: 1/3;
+      grid-row: 2;
+      font-size: 12px;
+    }
+  }
+  .editor-main [hidden] {
+    display: none;
+  }
+  .editor-secondary-mobile {
+    display: none;
+  }
+  @media (max-width: 1080px) {
+    .editor-secondary-mobile {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+    }
+    .editor-secondary {
+      display: none !important;
+    }
+  }
+  @media (max-width: 1080px) {
+    .entity-editor-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .editor-nav {
+      align-items: center;
+    }
+    .editor-secondary {
+      display: flex;
+      border: 0;
+      margin: 0;
+      padding: 0;
+    }
+  }
+  @media (max-width: 744px) {
+    .entity-editor-layout {
+      gap: 12px;
+    }
+    .editor-layout > .editor-nav {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+      padding-bottom: 5px;
+    }
+    .editor-nav > button {
+      white-space: normal;
+      flex: none;
+    }
+    .editor-secondary {
+      flex: none;
+    }
+    .catalog-preview-split {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+    }
+    .catalog-grid-preview {
+      width: min(230px, 100%);
+    }
+    .editor-buttons button {
+      min-width: 0;
+    }
+    .editor-heading {
+      gap: 8px;
+    }
+    .editor-heading h1 {
+      font-size: 22px;
+    }
   }
 </style>

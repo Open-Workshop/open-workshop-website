@@ -1,4 +1,7 @@
 import os
+import io
+import base64
+import zipfile
 from playwright.sync_api import sync_playwright
 
 base = os.environ.get("OW_SITE_ORIGIN", "http://127.0.0.1:6671")
@@ -32,23 +35,104 @@ with sync_playwright() as pw:
     assert page.goto(base + "/user/17/settings").status == 403
     context.add_cookies([{"name": "userID", "value": "17", "url": base}])
     assert page.goto(base + "/mod/3/edit").status == 200
+    page.locator(".ql-editor").wait_for(state="attached")
     page.get_by_role("button", name="Карточка каталога").click()
-    assert page.get_by_text("Предпросмотр в таблице").is_visible()
+    page.locator(".catalog-row-preview .table-row").wait_for()
+    assert page.locator(".catalog-grid-preview .card-button").is_visible()
     page.get_by_role("button", name="BBCode").click()
     page.get_by_role("textbox", name="Краткое описание").fill("[b]Fixture[/b]")
     page.get_by_role("button", name="Визуально").click()
     assert page.locator(".ql-editor strong").inner_text() == "Fixture"
+    page.locator(".catalog-grid-preview .card-button").click()
+    assert page.locator(".catalog-grid-preview .preview-content strong").inner_text() == "Fixture"
+    page.keyboard.press("Escape")
+    page.locator(".catalog-row-preview .row-toggle").click()
+    assert page.locator(".catalog-row-preview .preview-content strong").inner_text() == "Fixture"
+    page.keyboard.press("Escape")
     page.get_by_role("button", name="Основное").click()
+    page.get_by_text("Мод #999999", exact=True).wait_for()
     page.get_by_role("textbox", name="Название").fill("Harmony fixture")
     page.get_by_role("button", name="Сохранить", exact=True).click()
     page.get_by_text("Изменения сохранены").wait_for()
+    entity = page.request.get("http://127.0.0.1:6672/mods/3").json()
+    assert entity["authors"]["99"]["owner"] is False
+    assert entity["dependencies"]["items"][0]["mod_id"] == 999999
+    assert entity["conflicts"]["items"] == [999998]
+    page.get_by_role("button", name="Медиа", exact=True).click()
+    page.get_by_role("button", name="Сделать обложкой").click()
+    page.get_by_text("Обложка обновлена").wait_for()
+    assert page.request.get("http://127.0.0.1:6672/mods/3").json()["resources"][1]["type"] == "logo"
+    page.get_by_role("button", name="Добавить изображение", exact=True).click()
+    page.get_by_label("Тип изображения").select_option("logo")
+    image=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aU6kAAAAASUVORK5CYII=")
+    page.locator('input[type="file"]').set_input_files({"name":"cover.png","mimeType":"image/png","buffer":image})
+    page.get_by_role("button", name="Добавить изображение", exact=True).click()
+    page.get_by_text("Изображение добавлено", exact=True).wait_for()
+    media=page.request.get("http://127.0.0.1:6672/mods/3").json()["resources"]
+    assert len([r for r in media if r["type"]=="logo"]) == 1
+    assert media[-1]["type"] == "logo"
     page.goto(base + "/mod/3")
     assert page.get_by_role("heading", name="Harmony fixture").is_visible()
     assert page.goto(base + "/game/2/edit").status == 200
+    page.locator(".ql-editor").wait_for(state="attached")
     page.get_by_role("button", name="Теги игры").click()
-    assert page.get_by_role("heading", name="Теги игры").is_visible()
+    page.get_by_role("heading", name="Теги игры").wait_for()
+    page.get_by_label("Название тега", exact=True).first.fill("Fixture tag")
+    page.get_by_role("button", name="Создать", exact=True).click()
+    page.wait_for_function("Array.from(document.querySelectorAll('input[aria-label=\"Название тега\"]')).some(i=>i.value==='Fixture tag')")
+    page.get_by_role("button", name="Основное", exact=True).wait_for()
+    page.get_by_role("button", name="Основное", exact=True).click()
+    page.get_by_role("button", name="Теги игры", exact=True).click()
+    page.wait_for_function("Array.from(document.querySelectorAll('input[aria-label=\"Название тега\"]')).some(i=>i.value==='Fixture tag' && i.offsetWidth>0)")
     assert page.goto(base + "/user/17/settings").status == 200
     assert page.get_by_role("heading", name="Настройки").is_visible()
+    page.locator(".ql-editor").wait_for(state="attached")
+    profile_save=page.get_by_role("button",name="Сохранить",exact=True)
+    assert not profile_save.is_enabled()
+    page.get_by_role("textbox",name="Имя пользователя").fill("Workshop tester")
+    profile_save.click()
+    page.get_by_text("Изменения сохранены",exact=True).wait_for()
+    assert not profile_save.is_enabled()
+    # The visible input is localized, and the same draft survives a failed upload.
+    page.goto(base + "/mod/add")
+    page.locator(".ql-editor").wait_for(state="attached")
+    page.get_by_role("textbox", name="Название").fill("Upload fixture")
+    page.get_by_role("combobox", name="Выбрать игру").fill("RimWorld")
+    page.get_by_role("option", name="RimWorld", exact=False).first.click()
+    page.get_by_role("button", name="BBCode").click()
+    page.get_by_role("textbox", name="Краткое описание").fill("[b]Real upload[/b]")
+    page.locator('input[type="file"]').set_input_files({"name":"bad.zip","mimeType":"application/zip","buffer":b"reject fixture"})
+    page.get_by_role("button", name="Загрузить мод", exact=True).click()
+    page.get_by_role("alert").wait_for()
+    assert not page.get_by_role("textbox", name="Название").is_enabled()
+    assert not page.get_by_role("textbox", name="Краткое описание").is_enabled()
+    archive=io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as z: z.writestr("test.txt","fixture")
+    page.locator('input[type="file"]').set_input_files({"name":"good.zip","mimeType":"application/zip","buffer":archive.getvalue()})
+    page.get_by_role("button", name="Повторить загрузку").click()
+    page.wait_for_url("**/mod/*/edit")
+    assert page.get_by_role("textbox", name="Название").input_value() == "Upload fixture"
+    result=page.request.get("http://127.0.0.1:6672/mods?name=Upload%20fixture").json()
+    assert len(result["items"]) == 1
+    page.goto(base + "/modpack/add")
+    page.locator(".ql-editor").wait_for(state="attached")
+    page.get_by_role("textbox", name="Название").fill("Fixture collection")
+    page.get_by_role("button", name="BBCode").click()
+    page.get_by_role("textbox", name="Краткое описание").fill("Description")
+    page.get_by_role("button", name="Создать", exact=True).click()
+    page.wait_for_url("**/modpack/*/edit")
+    page.get_by_role("textbox", name="Название").wait_for()
+    assert page.get_by_role("textbox", name="Название").input_value() == "Fixture collection"
+    page.goto(base + "/game/add")
+    page.locator(".ql-editor").wait_for(state="attached")
+    page.get_by_role("textbox", name="Название").fill("Fixture game")
+    page.get_by_role("button", name="BBCode").click()
+    page.get_by_role("textbox", name="Краткое описание").fill("Description")
+    page.get_by_role("button", name="Создать", exact=True).click()
+    page.wait_for_url("**/game/*/edit")
+    page.get_by_role("textbox", name="Название").wait_for()
+    assert page.get_by_role("textbox", name="Название").input_value() == "Fixture game"
+
     assert not errors, errors
     context.close()
     nojs = browser.new_context(java_script_enabled=False)
@@ -56,7 +140,7 @@ with sync_playwright() as pw:
     assert p.goto(base + "/?kind=mod&game=2").status == 200
     assert p.get_by_role("link", name="Harmony", exact=False).first.is_visible()
     assert p.goto(base + "/mod/3").status == 200
-    assert p.get_by_role("heading", name="Harmony").is_visible()
+    assert p.get_by_role("heading", name="Harmony fixture").is_visible()
     nojs.close()
     browser.close()
-print("Browser checks passed: catalog, pagination, search, download, guest rights, editor, game tags, settings and SSR")
+print("Browser checks passed: catalog, guest rights, live previews, cover, tags, settings, creation, upload retry and SSR")
