@@ -21,7 +21,7 @@ with sync_playwright() as pw:
 
         if mobile:
             page.locator('.filter-button').click()
-        search = page.get_by_role('searchbox', name='Найти мод', exact=True)
+        search = page.get_by_role('searchbox', name='Найти зависимость или конфликт', exact=True)
         search.scroll_into_view_if_needed()
         search_height = search.locator('..').bounding_box()['height']
         search.fill('a')

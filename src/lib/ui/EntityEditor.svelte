@@ -1,5 +1,6 @@
 <script lang="ts">
   import FilePicker from '#lib/ui/FilePicker.svelte';
+  import MediaGallery from '#lib/ui/MediaGallery.svelte';
   import type { PageData } from '../../routes/[kind=entity]/[id=integer]/edit/$types';
   import type { M, Mod, Modpack, Game, Resource } from '#lib/api/types.ts';
   import { managerClient, checked } from '#lib/api/browser.ts';
@@ -14,7 +15,8 @@
   import EntityPicker from './EntityPicker.svelte';
   import GameTagsEditor from './GameTagsEditor.svelte';
   import Icon from './Icon.svelte';
-  import { fallbackImage } from '#lib/config.ts';
+  import { formatSize, dateLabel, plural } from '#lib/format.ts';
+  import { fallbackImage, fallbackAvatar } from '#lib/config.ts';
   import { track } from '#lib/analytics.ts';
   let { data }: { data: PageData } = $props();
   let tab = $state('general');
@@ -39,17 +41,20 @@
   let name = $state(untrack(() => data.entity.name));
   let short = $state(untrack(() => data.entity.short_description ?? ''));
   let description = $state(untrack(() => data.entity.description ?? ''));
-  let visibility = $state(2);
+  let visibility = $state(
+    untrack(() => (data.kind === 'game' ? 2 : (data.entity as Mod | Modpack).public)),
+  );
   let adult = $state(false);
   let gitUrl = $state('');
   let gameType = $state<'game' | 'app'>('game');
   let tags = $state<M['TagRead'][]>([]);
   let genres = $state<M['GenreRead'][]>([]);
-  let resources = $state<Resource[]>([]);
-  let deps = $state<{ id: number; name: string; optional: boolean }[]>([]);
-  let conflicts = $state<{ id: number; name: string }[]>([]);
-  let packMods = $state<{ id: number; name: string; auto_added: boolean }[]>([]);
-  let authors = $state<{ id: number; name: string; owner: boolean }[]>([]);
+  let resources = $state<Resource[]>(untrack(() => [...data.resources]));
+  type Related = { id: number; name: string; logo?: string };
+  let deps = $state<(Related & { optional: boolean })[]>([]);
+  let conflicts = $state<Related[]>([]);
+  let packMods = $state<(Related & { auto_added: boolean })[]>([]);
+  let authors = $state<(Related & { owner: boolean })[]>([]);
   let originalKey = $state('');
   let tagsBusy = $state(false);
   let baseline = $state<ReturnType<typeof draft> | null>(null);
@@ -69,12 +74,29 @@
   let progress = $state(0);
   let message = $state('');
   let errorMessage = $state(false);
+  $effect(() => {
+    if (!message || errorMessage) return;
+    const timeout = setTimeout(() => (message = ''), 4500);
+    return () => clearTimeout(timeout);
+  });
   let busy = $state(false);
   let archive = $state<File | null>(null);
   let mediaFile = $state<File | null>(null);
   let mediaUrl = $state('');
   let mediaType = $state('screenshot');
   let addMediaOpen = $state(false);
+  function openMediaDialog(node: HTMLDialogElement) {
+    node.showModal();
+    return { destroy: () => node.close() };
+  }
+  function closeMediaDialog() {
+    if (busy) return;
+    addMediaOpen = false;
+    mediaType = 'screenshot';
+    mediaFile = null;
+    mediaUrl = '';
+    message = '';
+  }
   let deleteConfirm = $state(false);
   let deleteDialog = $state<HTMLDialogElement>();
   $effect(() => {
@@ -98,6 +120,7 @@
     name: name.trim() || 'Без названия',
     shortDescription: short,
     shortHtml: toHtml(short, true),
+    visibility: entity ? visibility : null,
     logo: resources.find((r) => r.type === 'logo')?.url ?? fallbackImage,
   });
   let link = $derived('/' + data.kind + '/' + data.entity.id);
@@ -160,25 +183,25 @@
     tags = [...(data.entity.tags ?? [])];
     genres = [...(game?.genres ?? [])];
     resources = [...data.resources];
-    const nameFor = (cards: { id: number; name: string }[], id: number) =>
-      cards.find((c) => c.id === id)?.name ?? `Мод #${id}`;
+    const related = (cards: Related[], id: number): Related => {
+      const card = cards.find((candidate) => candidate.id === id);
+      return { id, name: card?.name ?? `Мод #${id}`, logo: card?.logo };
+    };
     deps = (mod?.dependencies?.items ?? []).map((dep) => ({
-      id: dep.mod_id,
-      name: nameFor(data.dependencies, dep.mod_id),
+      ...related(data.dependencies, dep.mod_id),
       optional: Boolean(dep.optional),
     }));
     conflicts = (mod?.conflicts?.items ?? []).map((id) => ({
-      id,
-      name: nameFor(data.conflicts, id),
+      ...related(data.conflicts, id),
     }));
     packMods = data.packEntries.map((entry) => ({
-      id: entry.mod_id,
-      name: nameFor(data.packMods, entry.mod_id),
+      ...related(data.packMods, entry.mod_id),
       auto_added: entry.auto_added,
     }));
     authors = Object.entries(data.entity.authors ?? {}).map(([id, author]) => ({
       id: Number(id),
       name: data.authors.find((a) => a.id === Number(id))?.username ?? `Пользователь #${id}`,
+      logo: data.authors.find((a) => a.id === Number(id))?.avatar_url,
       owner: Boolean(author.owner),
     }));
     baseline = untrack(draft);
@@ -474,6 +497,7 @@
     resources = items.sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
   }
   async function addMedia() {
+    const destination = mediaType;
     await run(async () => {
       let id: number | null | undefined;
       const sortOrder = Math.max(-1, ...resources.map((r) => r.sort_order)) + 1;
@@ -513,8 +537,9 @@
       mediaUrl = '';
       mediaFile = null;
       addMediaOpen = false;
+      mediaType = 'screenshot';
       await refreshResources();
-      if (mediaType === 'logo') {
+      if (destination === 'logo') {
         if (!id) throw new Error('Изображение добавлено. Выберите его обложкой в списке.');
         await promoteCover(id);
       }
@@ -558,21 +583,26 @@
       await invalidateAll();
     }, 'Изображение удалено');
   }
-  async function moveMedia(index: number, change: number) {
+  async function moveMedia(id: number, targetId: number) {
     await run(async () => {
-      const copy = [...resources];
-      const other = index + change;
-      if (other < 0 || other >= copy.length) return;
-      [copy[index], copy[other]] = [copy[other], copy[index]];
-      for (const [sort_order, item] of copy.entries())
-        if (item.sort_order !== sort_order)
-          checked(
-            await client.PATCH('/resources/{resource_id}', {
-              params: { path: { resource_id: item.id } },
-              body: { sort_order },
-            }),
-          );
-      await refreshResources();
+      const copy = resources.filter((item) => item.type !== 'logo');
+      const from = copy.findIndex((item) => item.id === id);
+      const to = copy.findIndex((item) => item.id === targetId);
+      if (from < 0 || to < 0 || from === to) return;
+      const [moved] = copy.splice(from, 1);
+      copy.splice(to, 0, moved);
+      try {
+        for (const [sort_order, item] of copy.entries())
+          if (item.sort_order !== sort_order)
+            checked(
+              await client.PATCH('/resources/{resource_id}', {
+                params: { path: { resource_id: item.id } },
+                body: { sort_order },
+              }),
+            );
+      } finally {
+        await refreshResources();
+      }
       await invalidateAll();
     }, 'Порядок изображений обновлён');
   }
@@ -591,6 +621,7 @@
     }, 'Удалено');
   }
   function movePack(index: number, delta: number) {
+    if (busy) return;
     const copy = [...packMods];
     const next = index + delta;
     if (next < 0 || next >= copy.length) return;
@@ -598,7 +629,7 @@
     packMods = copy;
   }
   async function checkPack() {
-    if (!pack || !allowed('title')) return;
+    if (!pack || !allowed('title') || busy) return;
     graphChecked = false;
     graphMessage = '';
     await run(async () => {
@@ -610,13 +641,21 @@
             }),
           )
         : null;
-      const needed = missing?.nodes.filter((node) => !node.selected) ?? [];
-      const nextPackMods = [
-        ...packMods.filter((item) => !item.auto_added),
-        ...needed
-          .filter((node) => !ids.includes(node.mod_id) && !excludedAuto.has(node.mod_id))
-          .map((node) => ({ id: node.mod_id, name: node.mod_name, auto_added: true })),
-      ];
+      const needed =
+        missing?.nodes.filter((node) => !node.selected && !ids.includes(node.mod_id)) ?? [];
+      const requiredIds = new Set(needed.map((node) => node.mod_id));
+      const nextPackMods = packMods.filter(
+        (item) => !item.auto_added || (requiredIds.has(item.id) && !excludedAuto.has(item.id)),
+      );
+      const retained = new Set(nextPackMods.map((item) => item.id));
+      const addedIds: number[] = [];
+      for (const node of needed) {
+        if (!retained.has(node.mod_id) && !excludedAuto.has(node.mod_id)) {
+          nextPackMods.push({ id: node.mod_id, name: node.mod_name, auto_added: true });
+          retained.add(node.mod_id);
+          addedIds.push(node.mod_id);
+        }
+      }
       const results = nextPackMods.length
         ? checked(
             await client.GET('/mods/build/conflicts', {
@@ -624,6 +663,23 @@
             }),
           )
         : null;
+      for (let offset = 0; offset < addedIds.length; offset += 50) {
+        const response = await client
+          .GET('/mods', {
+            params: {
+              query: {
+                ids: addedIds.slice(offset, offset + 50),
+                page_size: 50,
+                include: ['resources'],
+              },
+            },
+          })
+          .catch(() => null);
+        for (const card of response?.data?.items ?? []) {
+          const item = nextPackMods.find((candidate) => candidate.id === card.id);
+          if (item) item.logo = card.resources?.find((resource) => resource.type === 'logo')?.url;
+        }
+      }
       packMods = nextPackMods;
       const names = new Map(results?.nodes.map((node) => [node.mod_id, node.mod_name]) ?? []);
       graphConflicts =
@@ -634,9 +690,20 @@
             (names.get(edge.target_mod_id) ?? edge.target_mod_id),
         ) ?? [];
       graphChecked = true;
+      const excluded = needed.filter((node) => excludedAuto.has(node.mod_id));
       graphMessage = graphConflicts.length
         ? 'Проверка завершена. Обнаружены конфликты.'
         : 'Зависимости проверены, конфликтов нет.';
+      if (addedIds.length)
+        graphMessage +=
+          ' Добавлено: ' +
+          addedIds.length +
+          ' ' +
+          plural(addedIds.length, 'мод', 'мода', 'модов') +
+          '.';
+      if (excluded.length)
+        graphMessage +=
+          ' Не включены зависимости: ' + excluded.map((node) => node.mod_name).join(', ') + '.';
     }, '');
   }
   async function setModerator() {
@@ -656,6 +723,7 @@
     }, 'Права модератора обновлены');
   }
   async function removeModerator(user_id: number) {
+    if (!confirm('Удалить модератора игры?')) return;
     await run(async () => {
       checked(
         await client.DELETE('/games/{game_id}/mod-moderators/{user_id}', {
@@ -666,6 +734,21 @@
     }, 'Модератор удалён');
   }
 </script>
+
+{#snippet relatedImage(logo: string | undefined, avatar = false)}
+  <img
+    class="relation-image"
+    class:avatar
+    src={logo || (avatar ? fallbackAvatar : fallbackImage)}
+    alt=""
+    loading="lazy"
+    onerror={(event) => {
+      const fallback = avatar ? fallbackAvatar : fallbackImage;
+      if (event.currentTarget.getAttribute('src') !== fallback)
+        event.currentTarget.setAttribute('src', fallback);
+    }}
+  />
+{/snippet}
 
 {#snippet previewActions()}
   <a href={game ? '/?kind=mod&game=' + game.id : link} class="primary">
@@ -688,7 +771,7 @@
   }}
 />
 <main class="content-width">
-  <div class="breadcrumbs">
+  <div class="breadcrumbs editor-breadcrumbs">
     <a href="/">Каталог</a><span>›</span><a href={link}>{data.entity.name}</a><span>
       ›
     </span>Редактирование
@@ -704,16 +787,31 @@
       </h1>
     </div>
     <div class="editor-buttons" use:observeSave>
-      <a class="cancel-button" href={link}>Отмена</a><button
-        class="primary"
-        disabled={busy || !dirty || tagsBusy}
-        onclick={save}
-      >
-        <Icon name="check" />{busy ? 'Сохранение…' : 'Сохранить'}
-      </button>
+      {#if entity}<label class="editor-visibility">
+          <span>Видимость</span><select
+            aria-label="Видимость"
+            bind:value={visibility}
+            disabled={!allowed('title') || busy}
+          >
+            <option value={0}>Публичный</option><option value={1}>По ссылке</option><option
+              value={2}
+            >
+              Приватный
+            </option>
+          </select>
+        </label>{/if}
+      <a class="cancel-button" href={link}>
+        {dirty ? 'Отмена' : 'Готово'}
+      </a>{#if dirty || !['media', 'tags'].includes(tab)}<button
+          class="primary"
+          disabled={busy || !dirty || tagsBusy}
+          onclick={save}
+        >
+          <Icon name="check" />{busy && dirty ? 'Сохранение…' : 'Сохранить'}
+        </button>{/if}
     </div>
   </div>
-  {#if message}<div class="operation-notice notice" class:error={errorMessage}>
+  {#if message && !addMediaOpen}<div class="operation-notice notice" class:error={errorMessage}>
       <span role={errorMessage ? 'alert' : 'status'}>{message}</span><button
         aria-label="Закрыть уведомление"
         onclick={() => (message = '')}
@@ -721,10 +819,12 @@
         <Icon name="close" />
       </button>
     </div>{/if}
-  {#if stage}<div class="notice">{stage}<progress max="100" value={progress}></progress></div>{/if}
+  {#if stage && !addMediaOpen}<div class="notice">
+      {stage}<progress max="100" value={progress}></progress>
+    </div>{/if}
   <div class="editor-layout entity-editor-layout">
     <nav class="menu-group editor-nav" aria-label="Разделы редактора">
-      {#each [['general', 'Основное', 'edit'], ['card', 'Карточка', 'grid'], ['parameters', 'Параметры', 'filter'], ['media', 'Медиа', 'archive'], ...(game && allowed('tags') ? [['tags', 'Теги игры', 'table']] : [])] as [key, label, icon]}
+      {#each [['general', 'Основное', 'edit'], ['card', 'Карточка', 'grid'], ['parameters', 'Параметры', 'filter'], ...(mod && allowed('new_version') ? [['version', 'Версия', 'archive']] : []), ...(pack && allowed('title') ? [['composition', 'Состав', 'table']] : []), ...(allowed('authors') ? [['access', 'Доступ', 'user']] : []), ['media', 'Медиа', 'archive'], ...(game && allowed('tags') ? [['tags', 'Теги игры', 'table']] : [])] as [key, label, icon]}
         <button
           type="button"
           class:active={tab === key}
@@ -732,6 +832,7 @@
           aria-label={key === 'card' ? 'Карточка каталога' : label}
           disabled={busy || tagsBusy}
           onclick={() => {
+            if (tab !== key && !errorMessage) message = '';
             tab = key;
             previewMode = null;
           }}
@@ -768,7 +869,9 @@
         {#if mod && allowed('dependencies')}<section class="panel stack">
             <h2>Зависимости</h2>
             {#each deps as dep (dep.id)}<div class="relation">
-                <a href={'/mod/' + dep.id}>{dep.name}</a><label class="check">
+                <a href={'/mod/' + dep.id}>
+                  {@render relatedImage(dep.logo)}<span>{dep.name}</span>
+                </a><label class="check">
                   <input type="checkbox" bind:checked={dep.optional} />Необязательная
                 </label><button
                   aria-label="Удалить зависимость"
@@ -788,9 +891,9 @@
             />
             <h2>Конфликты</h2>
             {#each conflicts as conf (conf.id)}<div class="relation">
-                <a href={'/mod/' + conf.id}>{conf.name}</a><button
-                  onclick={() => (conflicts = conflicts.filter((c) => c.id !== conf.id))}
-                >
+                <a href={'/mod/' + conf.id}>
+                  {@render relatedImage(conf.logo)}<span>{conf.name}</span>
+                </a><button onclick={() => (conflicts = conflicts.filter((c) => c.id !== conf.id))}>
                   ×
                 </button>
               </div>{/each}<EntityPicker
@@ -826,7 +929,7 @@
             </div>
           </div>
           <div class="catalog-preview-split">
-            <div class="stack">
+            <div class="stack card-preview-sample">
               <h3>Карточка</h3>
               <div class="catalog-grid-preview">
                 <CatalogCardView
@@ -842,26 +945,20 @@
                   </CatalogPreviewOverlay>{/if}
               </div>
             </div>
-            <RichEditor
-              bind:value={short}
-              html={data.shortHtml}
-              label="Краткое описание"
-              limit={256}
-              disabled={!allowed('short_description') || busy}
-            />
+            <div class="short-editor">
+              <RichEditor
+                bind:value={short}
+                html={data.shortHtml}
+                label="Краткое описание"
+                limit={256}
+                disabled={!allowed('short_description') || busy}
+              />
+            </div>
           </div>
         </section>
       {:else if tab === 'parameters'}
         <section class="panel stack">
-          {#if entity}<label class="form-field">
-              <span>Видимость</span><select bind:value={visibility} disabled={!allowed('title')}>
-                <option value={0}>Доступен всем</option><option value={1}>По ссылке</option><option
-                  value={2}
-                >
-                  Приватный
-                </option>
-              </select>
-            </label><label class="check">
+          {#if entity}<label class="check">
               <input type="checkbox" bind:checked={adult} disabled={!allowed('title')} />Контент 18+
             </label>{/if}
           {#if game}<label class="form-field">
@@ -888,8 +985,15 @@
                 }}
               />{/if}{/if}
         </section>
+      {:else if tab === 'version'}
         {#if mod && allowed('new_version')}<section class="panel stack">
-            <h2>Новая версия</h2>
+            <h2>Файлы мода</h2>
+            <p class="muted">
+              Текущий архив: {formatSize(mod.size_direct)} · Обновлён {dateLabel(
+                mod.file_updated_at ?? mod.updated_at,
+              ).split(' · ')[0]}
+            </p>
+            <h3>Загрузить новую версию</h3>
             <FilePicker
               label="Архив ZIP"
               accept=".zip,application/zip"
@@ -897,13 +1001,40 @@
               disabled={busy}
             />
           </section>{/if}
-
+      {:else if tab === 'composition'}
         {#if pack && allowed('title')}<section class="panel stack">
-            <h2>Состав модпака</h2>
+            <h2>Состав модпака <span class="muted">({packMods.length})</span></h2>
+            <EntityPicker
+              config={data.config}
+              kind="mod"
+              gameId={selectedGame}
+              placeholder="Добавить мод"
+              onselect={(v) => {
+                if (busy) return;
+                excludedAuto.delete(v.id);
+                if (!packMods.some((d) => d.id === v.id)) {
+                  packMods = [...packMods, { ...v, auto_added: false }];
+                  void checkPack();
+                }
+              }}
+            />
+            <button onclick={checkPack} disabled={busy}>
+              Проверить зависимости и конфликты
+            </button>{#if graphChecked}<p
+                role="status"
+                class:error-text={graphConflicts.length > 0}
+                class="muted"
+              >
+                {graphMessage}
+              </p>{/if}{#each graphConflicts as conflict}<p class="notice error">
+                {conflict}
+              </p>{/each}
             {#each packMods as item, index (item.id)}<div class="relation">
                 <a href={'/mod/' + item.id}>
-                  {item.name}{#if item.auto_added}
-                    <small class="muted">Автоматически</small>{/if}
+                  {@render relatedImage(item.logo)}
+                  <span>
+                    {item.name}{#if item.auto_added}<small class="muted">Автоматически</small>{/if}
+                  </span>
                 </a><button
                   onclick={() => movePack(index, -1)}
                   aria-label="Выше"
@@ -918,6 +1049,7 @@
                   ↓
                 </button><button
                   onclick={() => {
+                    if (busy) return;
                     excludedAuto.add(item.id);
                     packMods = packMods.filter((v) => v.id !== item.id);
                     void checkPack();
@@ -926,34 +1058,16 @@
                 >
                   ×
                 </button>
-              </div>{/each}<EntityPicker
-              config={data.config}
-              kind="mod"
-              gameId={selectedGame}
-              placeholder="Добавить мод"
-              onselect={(v) => {
-                excludedAuto.delete(v.id);
-                if (!packMods.some((d) => d.id === v.id)) {
-                  packMods = [...packMods, { ...v, auto_added: false }];
-                  void checkPack();
-                }
-              }}
-            /><button onclick={checkPack} disabled={busy}>
-              Проверить зависимости и конфликты
-            </button>{#if graphChecked}<p
-                role="status"
-                class:error-text={graphConflicts.length > 0}
-                class="muted"
-              >
-                {graphMessage}
-              </p>{/if}{#each graphConflicts as conflict}<p class="notice error">
-                {conflict}
-              </p>{/each}
+              </div>{/each}
           </section>{/if}
+      {:else if tab === 'access'}
         {#if allowed('authors')}<section class="panel stack">
             <h2>Авторы</h2>
+            <p class="muted">Изменения списка авторов вступят в силу после сохранения.</p>
             {#each authors as author (author.id)}<div class="relation">
-                <a href={'/user/' + author.id}>{author.name}</a><label class="check">
+                <a href={'/user/' + author.id}>
+                  {@render relatedImage(author.logo, true)}<span>{author.name}</span>
+                </a><label class="check">
                   <input type="checkbox" bind:checked={author.owner} />Владелец
                 </label><button
                   onclick={() => (authors = authors.filter((v) => v.id !== author.id))}
@@ -972,6 +1086,7 @@
           </section>{/if}
         {#if game && allowed('authors')}<section class="panel stack">
             <h2>Модераторы модов игры</h2>
+            <p class="muted">Права модераторов применяются сразу.</p>
             {#each data.moderators as moderator (moderator.user_id)}<div class="relation">
                 <a href={'/user/' + moderator.user_id}>
                   Пользователь #{moderator.user_id} · {data.rightsSets.find(
@@ -1011,90 +1126,100 @@
             </button>
           </section>{/if}
       {:else if tab === 'media'}
-        <section class="panel stack">
-          <h2>Медиа</h2>
-          {#if resources.find((r) => r.type === 'logo')}<div class="logo-preview">
-              <span>Логотип</span><img
-                src={resources.find((r) => r.type === 'logo')?.url}
-                alt="Логотип"
-              />
-            </div>{/if}
-          {#each resources as resource, index (resource.id)}<div class="media-row">
-              <img src={resource.url} alt="" />
-              <div>
-                <strong>
-                  {resource.type === 'logo'
-                    ? 'Обложка'
-                    : resource.type === 'screenshot'
-                      ? 'Скриншот'
-                      : resource.type}
-                </strong>
-              </div>
-              {#if canManageMedia}{#if resource.type !== 'logo'}<button
-                    class="make-cover"
-                    type="button"
-                    disabled={busy}
-                    onclick={() => setCover(resource.id)}
-                  >
-                    Сделать обложкой
-                  </button>{/if}<button
-                  disabled={busy || index === 0}
-                  onclick={() => moveMedia(index, -1)}
-                  aria-label="Выше"
-                >
-                  ↑
-                </button><button
-                  disabled={busy || index === resources.length - 1}
-                  onclick={() => moveMedia(index, 1)}
-                  aria-label="Ниже"
-                >
-                  ↓
-                </button><button
-                  disabled={busy}
-                  onclick={() => removeMedia(resource.id)}
-                  aria-label="Удалить"
-                >
-                  ×
-                </button>{/if}
-            </div>{/each}
-          {#if canManageMedia}
-            <button
-              class="secondary"
-              onclick={() => {
-                addMediaOpen = !addMediaOpen;
-                if (!addMediaOpen) {
-                  mediaFile = null;
-                  mediaUrl = '';
-                }
-              }}
-            >
-              <Icon name={addMediaOpen ? 'close' : 'plus'} />{addMediaOpen
-                ? 'Отмена'
-                : 'Добавить изображение'}
-            </button>
-            {#if addMediaOpen}<select bind:value={mediaType} aria-label="Тип изображения">
-                <option value="logo">Обложка</option><option value="screenshot">Скриншот</option>
-              </select><input
-                type="url"
-                placeholder="URL изображения"
-                aria-label="URL изображения"
-                bind:value={mediaUrl}
-                disabled={Boolean(mediaFile)}
-              /><FilePicker
-                label="Файл изображения"
-                accept="image/*"
-                bind:file={mediaFile}
-                disabled={busy || Boolean(mediaUrl.trim())}
-              /><button
+        <section class="panel stack media-panel">
+          <div class="media-heading">
+            <div>
+              <h2>Изображения</h2>
+              <p class="muted">
+                {#if canManageMedia}Изменения применяются сразу.{/if}
+              </p>
+            </div>
+            {#if canManageMedia}<button
                 type="button"
                 class="primary"
-                disabled={busy ||
-                  (!mediaFile && !mediaUrl.trim()) ||
-                  Boolean(mediaFile && mediaUrl.trim())}
-                onclick={addMedia}
+                disabled={busy}
+                onclick={() => {
+                  message = '';
+                  addMediaOpen = true;
+                  mediaType = 'screenshot';
+                }}
               >
                 <Icon name="plus" />Добавить изображение
-              </button>{/if}{/if}
+              </button>{/if}
+          </div>
+          {#if canManageMedia && addMediaOpen}<dialog
+              class="media-dialog"
+              aria-labelledby="media-dialog-title"
+              use:openMediaDialog
+              oncancel={(event) => {
+                event.preventDefault();
+                closeMediaDialog();
+              }}
+            >
+              <section class="panel stack media-add">
+                <div class="media-dialog-heading">
+                  <h2 id="media-dialog-title">Добавить изображение</h2>
+                  <button
+                    type="button"
+                    aria-label="Закрыть"
+                    disabled={busy}
+                    onclick={closeMediaDialog}
+                  >
+                    <Icon name="close" />
+                  </button>
+                </div>
+                <label class="form-field">
+                  <span>Куда добавить</span><select
+                    bind:value={mediaType}
+                    disabled={busy}
+                    aria-label="Тип изображения"
+                  >
+                    <option value="screenshot">Галерея</option><option value="logo">Обложка</option>
+                  </select>
+                </label>
+                <FilePicker
+                  label="Файл изображения"
+                  accept="image/*"
+                  bind:file={mediaFile}
+                  disabled={busy || Boolean(mediaUrl.trim())}
+                />
+                <label class="form-field">
+                  <span>Или ссылка</span><input
+                    type="url"
+                    placeholder="https://…"
+                    aria-label="URL изображения"
+                    bind:value={mediaUrl}
+                    disabled={busy || Boolean(mediaFile)}
+                  />
+                </label>
+                {#if stage}<div class="notice" role="status">
+                    {stage}<progress max="100" value={progress}></progress>
+                  </div>{/if}
+                {#if message && errorMessage}<p class="notice error" role="alert">{message}</p>{/if}
+                <div class="media-add-actions">
+                  <button type="button" onclick={closeMediaDialog} disabled={busy}>
+                    Отмена
+                  </button><button
+                    type="button"
+                    class="primary"
+                    disabled={busy ||
+                      (!mediaFile && !mediaUrl.trim()) ||
+                      Boolean(mediaFile && mediaUrl.trim())}
+                    onclick={addMedia}
+                  >
+                    Добавить
+                  </button>
+                </div>
+              </section>
+            </dialog>{/if}
+          <MediaGallery
+            {resources}
+            editable={canManageMedia}
+            {busy}
+            onCover={setCover}
+            onRemove={removeMedia}
+            onMove={moveMedia}
+          />
         </section>
       {/if}
       {#if tab === 'parameters'}
@@ -1161,7 +1286,7 @@
         onclick={save}
         aria-label="Сохранить изменения"
       >
-        {busy ? 'Сохранение…' : 'Сохранить'}
+        {busy && dirty ? 'Сохранение…' : 'Сохранить'}
       </button>
     </div>{/if}
 </main>
@@ -1206,28 +1331,6 @@
     border-radius: 4px;
     font-weight: 700;
   }
-  .logo-preview {
-    position: relative;
-    background: var(--background);
-    border-radius: 4px;
-    overflow: hidden;
-  }
-  .logo-preview img {
-    width: 100%;
-    display: block;
-    max-height: 210px;
-    object-fit: contain;
-  }
-  .logo-preview span {
-    position: absolute;
-    top: 8px;
-    left: 8px;
-    background: #283b2f;
-    color: var(--success);
-    padding: 4px 10px;
-    border-radius: 4px;
-    font-size: 12px;
-  }
   @media (min-width: 1081px) {
     .editor-main > .panel {
       background: transparent;
@@ -1260,8 +1363,19 @@
   }
   @media (max-width: 912px) {
     .editor-heading {
-      top: 101px;
+      position: static;
     }
+  }
+  .editor-visibility {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .editor-visibility select {
+    font-size: 14px;
+    min-width: 110px;
   }
   .editor-buttons {
     display: flex;
@@ -1273,6 +1387,10 @@
   }
   .editor-main .panel {
     min-width: 0;
+    max-width: 980px;
+  }
+  .editor-main .panel:has(.relation) {
+    max-width: 650px;
   }
   .notice {
     margin: 8px 0;
@@ -1304,28 +1422,53 @@
     margin-top: 8px;
     accent-color: var(--success);
   }
-  .media-row,
   .relation {
     display: flex;
     align-items: center;
     gap: 9px;
     min-width: 0;
   }
-  .media-row img {
-    width: 62px;
-    height: 40px;
-    object-fit: contain;
-    background: var(--background);
-    border-radius: 4px;
-  }
-  .media-row div,
   .relation a {
     flex: 1;
     min-width: 0;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    overflow-wrap: anywhere;
   }
-  .media-row button,
+  .relation a small {
+    display: block;
+  }
+  .relation-image {
+    width: 52px;
+    height: 36px;
+    object-fit: contain;
+    border-radius: 3px;
+    background: var(--background);
+    flex: none;
+  }
+  .relation-image.avatar {
+    width: 36px;
+    border-radius: 50%;
+  }
   .relation button {
-    padding: 2px 6px;
+    padding: 6px 9px;
+    min-height: 32px;
+  }
+  .relation {
+    max-width: 650px;
+    padding: 7px 8px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--surface);
+  }
+  .relation:hover,
+  .relation:focus-within {
+    border-color: var(--muted);
+    background: var(--card);
+  }
+  .relation .check {
+    flex: none;
   }
   .check {
     display: flex;
@@ -1349,6 +1492,9 @@
     max-width: 440px;
   }
   @media (max-width: 744px) {
+    main:has(.editor-bottom) {
+      padding-bottom: 90px;
+    }
     .editor-layout > .menu-group {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1381,9 +1527,22 @@
       gap: 8px;
       flex-wrap: wrap;
     }
-    .media-row,
     .relation {
       flex-wrap: wrap;
+    }
+  }
+  @media (max-width: 480px) {
+    .relation a {
+      flex: 1 1 100%;
+    }
+    .relation .check {
+      margin-right: auto;
+    }
+    .relation button:first-of-type {
+      margin-left: auto;
+    }
+    .relation .check + button {
+      margin-left: 0;
     }
   }
   .entity-editor-layout {
@@ -1426,92 +1585,135 @@
     gap: 24px;
   }
   .catalog-preview-panel {
-    gap: 24px;
-  }
-  .media-row {
-    display: grid;
-    grid-template-columns: 62px minmax(0, 1fr) auto auto auto auto;
-    gap: 8px;
-    align-items: center;
-    padding: 8px 0;
-    border-bottom: 1px solid var(--border);
-  }
-  .media-row > img {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .media-row > div {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .media-row .make-cover {
-    grid-column: 3;
-    grid-row: 1;
-  }
-  .media-row > button:nth-last-child(3) {
-    grid-column: 4;
-    grid-row: 1;
-  }
-  .media-row > button:nth-last-child(2) {
-    grid-column: 5;
-    grid-row: 1;
-  }
-  .media-row > button:last-child {
-    grid-column: 6;
-    grid-row: 1;
-  }
-  .media-row button {
-    min-width: 28px;
-    min-height: 30px;
+    gap: 18px;
   }
   @media (max-width: 744px) {
-    .media-row {
-      grid-template-columns: 58px minmax(0, 1fr) repeat(3, auto);
+    .catalog-preview-split {
+      display: contents;
     }
-    .media-row .make-cover {
-      grid-column: 2/-1;
-      grid-row: 2;
-      justify-self: start;
-      padding: 6px 10px;
+    .short-editor {
+      order: 1;
     }
-    .media-row > button:nth-last-child(3) {
-      grid-column: 3;
+    .catalog-preview-panel > div.stack {
+      order: 2;
     }
-    .media-row > button:nth-last-child(2) {
-      grid-column: 4;
+    .card-preview-sample {
+      order: 3;
     }
-    .media-row > button:last-child {
-      grid-column: 5;
+    .catalog-preview-panel h2 {
+      order: 0;
+    }
+    .editor-visibility {
+      flex: none;
+      font-size: 12px;
+      gap: 5px;
+    }
+    .editor-visibility select {
+      font-size: 13px;
+      min-width: 0;
+      padding: 6px 8px;
+    }
+    .editor-buttons {
+      width: 100%;
+      gap: 7px;
+      justify-content: space-between;
+    }
+    .editor-buttons button,
+    .editor-buttons .cancel-button {
+      padding: 7px 10px;
+      min-height: 36px;
+      font-size: 13px;
+    }
+    .editor-heading h1 {
+      font-size: 23px;
+    }
+    .editor-breadcrumbs {
+      display: flex;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+      overflow: hidden;
+      font-size: 12px;
+    }
+    .editor-breadcrumbs a:nth-of-type(2) {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .editor-layout {
+      margin-top: 7px;
+    }
+    .editor-layout > .editor-nav {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .editor-layout > .editor-nav > button {
+      font-size: 12px;
+      gap: 4px;
+      padding: 7px 5px;
+    }
+    .editor-layout > .editor-nav > button :global(svg) {
+      width: 15px;
+      flex: none;
     }
   }
-  @media (max-width: 420px) {
-    .media-row {
-      grid-template-columns: 58px minmax(0, 1fr) repeat(3, 30px);
+  .media-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    max-width: 980px;
+    flex-wrap: wrap;
+  }
+  .media-heading h2 {
+    margin-bottom: 4px !important;
+  }
+  .media-heading p {
+    font-size: 13px;
+  }
+  .media-dialog {
+    width: min(520px, calc(100% - 24px));
+    max-height: calc(100dvh - 24px);
+    border: 0;
+    background: transparent;
+    padding: 0;
+    color: var(--text);
+  }
+  .media-dialog::backdrop {
+    background: #000a;
+  }
+  .media-add {
+    margin: 0;
+    padding: 18px;
+    background: var(--surface);
+  }
+  .media-dialog-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .media-dialog-heading h2 {
+    margin: 0;
+  }
+  .media-dialog-heading button {
+    padding: 6px;
+    flex: none;
+  }
+  .media-add-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  @media (max-width: 600px) {
+    .media-heading button {
+      width: 100%;
     }
-    .media-row > img {
-      grid-column: 1;
-      grid-row: 1;
+    .media-add-actions button {
+      flex: 1;
     }
-    .media-row > div {
-      grid-column: 2/-1;
-      grid-row: 1;
-    }
-    .media-row > button:nth-last-child(3) {
-      grid-column: 3;
-      grid-row: 2;
-    }
-    .media-row > button:nth-last-child(2) {
-      grid-column: 4;
-      grid-row: 2;
-    }
-    .media-row > button:last-child {
-      grid-column: 5;
-      grid-row: 2;
-    }
-    .media-row .make-cover {
-      grid-column: 1/3;
-      grid-row: 2;
-      font-size: 12px;
+    .media-panel {
+      padding: 10px;
     }
   }
   .editor-main [hidden] {
@@ -1552,7 +1754,7 @@
     }
     .editor-layout > .editor-nav {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 4px;
       padding-bottom: 5px;
     }

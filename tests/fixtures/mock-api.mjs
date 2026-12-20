@@ -31,7 +31,14 @@ const game = {
 };
 const mods = source.mods.map((mod) => ({
   ...mod,
-  resources: [resource(mod.id)],
+  resources: [
+    resource(mod.id),
+    ...(mod.resources ?? [])
+      .filter(
+        (r) => r.type !== 'logo' && existsSync(join(directory, 'logos', r.id + 10000000 + '.webp')),
+      )
+      .map((r) => ({ ...r, url: logo(r.id + 10000000) })),
+  ],
   dependencies: { count: 0, items: [] },
   created_at: '2025-03-16T15:00:00Z',
   file_updated_at: '2026-03-01T10:00:00Z',
@@ -120,9 +127,15 @@ function list(items, url) {
     ''
   ).toLowerCase();
   const ids = url.searchParams.getAll('ids').map(Number);
+  const author = url.searchParams.get('author_id');
   const filtered = items.filter(
     (item) =>
       (!ids.length || ids.includes(item.id)) &&
+      (!author || Boolean(item.authors?.[author])) &&
+      (item.public == null ||
+        item.public === 0 ||
+        url.searchParams.get('show_not_public') === 'true' ||
+        ids.length) &&
       (!url.searchParams.has('owner_id') ||
         item.owner_id === Number(url.searchParams.get('owner_id'))) &&
       (!url.searchParams.has('owner_type') ||
@@ -269,8 +282,16 @@ const server = createServer(async (req, res) => {
       size_unpacked: { min: 0, max: 1000000000 },
       tag_groups: [],
     });
-  if (path === '/mods/build/dependencies/missing' || path === '/mods/build/conflicts')
-    return send({ nodes: [], edges: [] });
+  if (path === '/mods/build/dependencies/missing') {
+    const ids = url.searchParams.getAll('mods_ids').map(Number);
+    const dependency = mods[4];
+    const missing = ids.includes(mods[1].id) && !ids.includes(dependency.id);
+    return send({
+      nodes: missing ? [{ mod_id: dependency.id, mod_name: dependency.name, selected: false }] : [],
+      edges: [],
+    });
+  }
+  if (path === '/mods/build/conflicts') return send({ nodes: [], edges: [] });
   if (path === '/mods') {
     if (req.method === 'POST') {
       const m = {
@@ -374,6 +395,19 @@ const server = createServer(async (req, res) => {
       return send({});
     }
     return send(item);
+  }
+  if (path === '/tags/merge' && req.method === 'POST') {
+    const items = tagList.filter((tag) => body.tags.includes(tag.id));
+    if (items.length < 2) return send({ detail: 'Need at least two tags' }, 422);
+    const merged = {
+      id: items[0].id,
+      name: body.title,
+      game_id: items[0].game_id,
+      group: groups.find((g) => g.id === body.group_id),
+    };
+    tagList = tagList.filter((t) => !body.tags.includes(t.id));
+    tagList.push(merged);
+    return send(merged);
   }
   if (path === '/tags') {
     if (req.method === 'POST') {

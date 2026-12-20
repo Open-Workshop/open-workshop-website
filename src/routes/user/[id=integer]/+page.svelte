@@ -121,14 +121,18 @@
       <section class="panel">
         <div class="split-heading">
           <h2>Моды</h2>
-          <a href={'/user/' + p.id + '/mods'}>Все моды →</a>
+          <a href={'/user/' + p.id + '/mods' + (data.mine ? '?show_not_public=true' : '')}>
+            Все моды →
+          </a>
         </div>
         {@render cards(data.mods, 'mod')}
       </section>
       <section class="panel">
         <div class="split-heading">
           <h2>Модпаки</h2>
-          <a href={'/user/' + p.id + '/modpacks'}>Все модпаки →</a>
+          <a href={'/user/' + p.id + '/modpacks' + (data.mine ? '?show_not_public=true' : '')}>
+            Все модпаки →
+          </a>
         </div>
         {@render cards(data.modpacks, 'modpack')}
       </section>
@@ -221,6 +225,9 @@
     .profile-grid {
       grid-template-columns: minmax(0, 1fr);
       gap: 12px;
+    }
+    .profile-grid > aside {
+      order: 2;
     }
     .profile-cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));

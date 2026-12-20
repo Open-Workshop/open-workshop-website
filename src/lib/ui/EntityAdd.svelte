@@ -128,6 +128,9 @@
   <div class="breadcrumbs"><a href="/">Каталог</a><span>›</span>{label}</div>
   <form class="panel stack" onsubmit={submit}>
     <h1>{label}</h1>
+    {#if data.kind !== 'game'}<p class="muted">
+        Новая запись приватная. Опубликовать её можно после заполнения редактора.
+      </p>{/if}
     <label class="form-field">
       <span>Название *</span><input
         bind:value={name}
@@ -178,9 +181,6 @@
         disabled={busy}
         required
       />{/if}
-    {#if data.kind !== 'game'}<p class="muted">
-        После создания настройте видимость в редакторе. Новая запись приватная.
-      </p>{/if}
     {#if busy || stage}<div class="progress">
         <div>{stage}</div>
         <progress max="100" value={progress}></progress>

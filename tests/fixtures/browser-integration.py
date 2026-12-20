@@ -59,24 +59,45 @@ with sync_playwright() as pw:
     assert entity["dependencies"]["items"][0]["mod_id"] == 999999
     assert entity["conflicts"]["items"] == [999998]
     page.get_by_role("button", name="Медиа", exact=True).click()
-    page.get_by_role("button", name="Сделать обложкой").click()
+    page.get_by_role("button", name="На обложку").click()
     page.get_by_text("Обложка обновлена").wait_for()
     assert page.request.get("http://127.0.0.1:6672/mods/3").json()["resources"][1]["type"] == "logo"
-    page.get_by_role("button", name="Добавить изображение", exact=True).click()
+    add_image = page.get_by_role("button", name="Добавить изображение", exact=True)
+    first_media = page.locator('.media-tile').first
+    position = first_media.bounding_box()
+    add_image.click()
+    media_dialog = page.get_by_role('dialog', name='Добавить изображение')
+    assert media_dialog.is_visible()
+    assert first_media.bounding_box() == position
+    page.get_by_label("Тип изображения").select_option("logo")
+    page.keyboard.press('Escape')
+    media_dialog.wait_for(state='hidden')
+    add_image.click()
+    assert page.get_by_label("Тип изображения").input_value() == 'screenshot'
     page.get_by_label("Тип изображения").select_option("logo")
     image=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aU6kAAAAASUVORK5CYII=")
     page.locator('input[type="file"]').set_input_files({"name":"cover.png","mimeType":"image/png","buffer":image})
-    page.get_by_role("button", name="Добавить изображение", exact=True).click()
+    page.get_by_role("button", name="Добавить", exact=True).click()
     page.get_by_text("Изображение добавлено", exact=True).wait_for()
     media=page.request.get("http://127.0.0.1:6672/mods/3").json()["resources"]
     assert len([r for r in media if r["type"]=="logo"]) == 1
     assert media[-1]["type"] == "logo"
+    screenshots = page.locator('[data-sortable-media]')
+    before = screenshots.evaluate_all("(tiles)=>tiles.map(t=>t.dataset.sortableMedia)")
+    assert len(before) >= 2
+    screenshots.nth(1).get_by_role('button',name='Переместить раньше').click()
+    page.get_by_text('Порядок изображений обновлён').wait_for()
+    after = screenshots.evaluate_all("(tiles)=>tiles.map(t=>t.dataset.sortableMedia)")
+    assert after[:2] == before[:2][::-1]
+    page.get_by_role('button',name='Версия',exact=True).click()
+    assert page.get_by_text('Порядок изображений обновлён').count() == 0
     page.goto(base + "/mod/3")
     assert page.get_by_role("heading", name="Harmony fixture").is_visible()
     assert page.goto(base + "/game/2/edit").status == 200
     page.locator(".ql-editor").wait_for(state="attached")
     page.get_by_role("button", name="Теги игры").click()
     page.get_by_role("heading", name="Теги игры").wait_for()
+    page.get_by_role("button",name="Тег",exact=True).click()
     page.get_by_label("Название тега", exact=True).first.fill("Fixture tag")
     page.get_by_role("button", name="Создать", exact=True).click()
     page.wait_for_function("Array.from(document.querySelectorAll('input[aria-label=\"Название тега\"]')).some(i=>i.value==='Fixture tag')")
@@ -84,6 +105,19 @@ with sync_playwright() as pw:
     page.get_by_role("button", name="Основное", exact=True).click()
     page.get_by_role("button", name="Теги игры", exact=True).click()
     page.wait_for_function("Array.from(document.querySelectorAll('input[aria-label=\"Название тега\"]')).some(i=>i.value==='Fixture tag' && i.offsetWidth>0)")
+    page.get_by_role('checkbox', name='Выбрать Gameplay').check()
+    page.get_by_role('checkbox', name='Выбрать Interface').check()
+    page.get_by_role('searchbox', name='Поиск тегов').fill('Gameplay')
+    page.get_by_role('button', name='Объединить', exact=True).click()
+    merge = page.get_by_role('dialog', name='Объединение тегов')
+    assert merge.get_by_text('Gameplay', exact=True).is_visible()
+    assert merge.get_by_text('Interface', exact=True).is_visible()
+    merge.get_by_label('Новое название').fill('Gameplay and interface')
+    merge.get_by_role('button', name='Объединить теги').click()
+    merge.wait_for(state='hidden')
+    tags = page.request.get('http://127.0.0.1:6672/tags').json()['items']
+    assert any(t['name']=='Gameplay and interface' for t in tags)
+    assert not any(t['name']=='Interface' for t in tags)
     assert page.goto(base + "/user/17/settings").status == 200
     assert page.get_by_role("heading", name="Настройки").is_visible()
     page.locator(".ql-editor").wait_for(state="attached")
@@ -112,8 +146,32 @@ with sync_playwright() as pw:
     page.get_by_role("button", name="Повторить загрузку").click()
     page.wait_for_url("**/mod/*/edit")
     assert page.get_by_role("textbox", name="Название").input_value() == "Upload fixture"
-    result=page.request.get("http://127.0.0.1:6672/mods?name=Upload%20fixture").json()
+    result=page.request.get("http://127.0.0.1:6672/mods?name=Upload%20fixture&show_not_public=true").json()
     assert len(result["items"]) == 1
+    page.locator('.account-toggle').click()
+    page.get_by_role('link', name='Мои моды', exact=True).click()
+    page.wait_for_url('**/user/17/mods?show_not_public=true')
+    draft = page.locator('.card-button, .table-row').filter(has_text='Upload fixture')
+    draft.wait_for()
+    assert draft.get_by_text('Приватный',exact=True).is_visible()
+    page.goto(base + '/modpack/1/edit')
+    page.get_by_role('button',name='Состав',exact=True).click()
+    page.get_by_role('button',name='Проверить зависимости и конфликты').click()
+    page.get_by_text('Зависимости проверены, конфликтов нет.',exact=False).wait_for()
+    rows = page.locator('.relation')
+    auto = rows.filter(has_text='Автоматически')
+    auto.wait_for()
+    auto.get_by_role('button',name='Выше').click()
+    expected = rows.locator('a').evaluate_all("(links)=>links.map(a=>a.href)")
+    page.get_by_role('button',name='Проверить зависимости и конфликты').click()
+    page.get_by_text('Зависимости проверены, конфликтов нет.',exact=False).wait_for()
+    assert rows.locator('a').evaluate_all("(links)=>links.map(a=>a.href)")==expected
+    auto.get_by_role('button',name='Удалить',exact=True).click()
+    page.get_by_text('Не включены зависимости:',exact=False).wait_for()
+    assert auto.count()==0
+    rows.nth(1).get_by_role('button',name='Выше').click()
+    page.get_by_role('button',name='Сохранить',exact=True).click()
+    page.get_by_text('Изменения сохранены').wait_for()
     page.goto(base + "/modpack/add")
     page.locator(".ql-editor").wait_for(state="attached")
     page.get_by_role("textbox", name="Название").fill("Fixture collection")

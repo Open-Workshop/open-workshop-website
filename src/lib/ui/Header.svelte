@@ -10,6 +10,15 @@
   import { logoutAnalytics } from '#lib/analytics.ts';
   let { session, config }: { session: Session; config: PublicConfig } = $props();
   let menu = $state(false);
+  let searchOpen = $state(false);
+  let searchInput: HTMLInputElement;
+  let inCatalog = $derived(
+    page.url.pathname === '/' || /^\/user\/\d+\/(mods|modpacks)$/.test(page.url.pathname),
+  );
+  function toggleSearch() {
+    searchOpen = !searchOpen;
+    if (searchOpen) requestAnimationFrame(() => searchInput?.focus());
+  }
   let account: HTMLDivElement;
   let accountToggle: HTMLButtonElement;
   let logoutPending = $state(false);
@@ -25,17 +34,20 @@
   }
   let search = $state('');
   let searchHint = $derived(
-    page.url.searchParams.get('select_game') === '1' ? 'Найти игру' : page.url.pathname === '/'
-      ? { game: 'Найти игру', mod: 'Найти мод', modpack: 'Найти модпак' }[
-          catalogKind(new URLSearchParams(page.url.search))
-        ]
-      : page.url.pathname.endsWith('/modpacks')
-        ? 'Найти модпак'
-        : 'Найти мод',
+    page.url.searchParams.get('select_game') === '1'
+      ? 'Найти игру'
+      : page.url.pathname === '/'
+        ? { game: 'Найти игру', mod: 'Найти мод', modpack: 'Найти модпак' }[
+            catalogKind(new URLSearchParams(page.url.search))
+          ]
+        : page.url.pathname.endsWith('/modpacks')
+          ? 'Найти модпак'
+          : 'Найти мод',
   );
   $effect(() => {
     search = page.url.searchParams.get('name') ?? '';
     menu = false;
+    searchOpen = false;
   });
   function submit(e: SubmitEvent) {
     e.preventDefault();
@@ -68,8 +80,10 @@
 </script>
 
 <svelte:window onkeydown={closeMenu} onpointerdown={outside} />
-<header class="site-header">
-  <a class="brand" href="/"><img src="/assets/images/favicon.png" alt="" />Open Workshop</a>
+<header class="site-header" class:compact={!inCatalog && !searchOpen}>
+  <a class="brand" href="/">
+    <img src="/assets/images/favicon.png" alt="" /><span>Open Workshop</span>
+  </a>
   <nav
     class="sliding-tabs"
     aria-label="Основная навигация"
@@ -92,8 +106,25 @@
       type="search"
       placeholder={searchHint}
       bind:value={search}
+      bind:this={searchInput}
     />
   </form>
+  {#if session.authenticated && session.canAddMod}<a
+      class="quick-upload"
+      href="/mod/add"
+      title="Загрузить мод"
+      aria-label="Загрузить мод"
+    >
+      <Icon name="plus" size={19} /><span>Загрузить мод</span>
+    </a>{/if}
+  {#if !inCatalog}<button
+      class="mobile-search-toggle"
+      aria-label="Поиск по каталогу"
+      aria-expanded={searchOpen}
+      onclick={toggleSearch}
+    >
+      <Icon name={searchOpen ? 'close' : 'search'} size={21} />
+    </button>{/if}
   <div class="account" bind:this={account}>
     {#if !session.authenticated}<a class="guest-login" href="/login">
         <Icon name="user" />Войти
@@ -109,7 +140,9 @@
       {#if session.authenticated}<img
           src={session.profile?.avatar_url || fallbackAvatar}
           alt=""
-        /><span class="desktop-label account-arrow" class:expanded={menu}><Icon name="chevron" size={14} /></span>
+        /><span class="desktop-label account-arrow" class:expanded={menu}>
+          <Icon name="chevron" size={14} />
+        </span>
       {:else}<span class="desktop-label"><Icon name="user" />Войти</span>{/if}
       <span class="mobile-label"><Icon name="menu" size={23} /></span>
     </button>
@@ -124,8 +157,8 @@
           {#if session.canAddMod}<a href="/mod/add"><Icon name="plus" />Загрузить мод</a>{/if}
           {#if session.canAddModpack}<a href="/modpack/add">Создать модпак</a>{/if}
           {#if session.canAddGame}<a href="/game/add">Создать игру</a>{/if}
-          <a href={'/user/' + session.id + '/mods'}>Мои моды</a><a
-            href={'/user/' + session.id + '/modpacks'}
+          <a href={'/user/' + session.id + '/mods?show_not_public=true'}>Мои моды</a><a
+            href={'/user/' + session.id + '/modpacks?show_not_public=true'}
           >
             Мои модпаки
           </a>
@@ -173,6 +206,7 @@
     white-space: nowrap;
   }
   .brand img {
+    flex: none;
     width: 30px;
     height: 30px;
     border-radius: 5px;
@@ -213,6 +247,18 @@
     width: 100%;
     padding: 5px;
     outline: none;
+  }
+  .mobile-search-toggle {
+    display: none;
+  }
+  .quick-upload {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    padding: 6px 9px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
   }
   .account {
     position: relative;
@@ -306,11 +352,24 @@
     margin: 4px 8px;
     background: var(--line);
   }
+  @media (max-width: 370px) {
+    .site-header .brand {
+      gap: 5px;
+      font-size: 14px;
+    }
+    header.site-header {
+      column-gap: 4px;
+    }
+    .brand span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
   @media (max-width: 912px) {
     .site-header {
       height: 101px;
       display: grid;
-      grid-template-columns: 1fr auto;
+      grid-template-columns: minmax(0, 1fr) auto auto;
       grid-template-rows: 51px 40px;
       gap: 0 8px;
       padding: 0 12px 6px;
@@ -318,7 +377,8 @@
     .brand {
       grid-column: 1;
       grid-row: 1;
-      font-size: 20px;
+      font-size: 18px;
+      min-width: 0;
     }
     .brand img {
       width: 27px;
@@ -328,7 +388,7 @@
       display: none;
     }
     .account {
-      grid-column: 2;
+      grid-column: 3;
       grid-row: 1;
       min-width: 0;
     }
@@ -347,6 +407,27 @@
       display: flex;
     }
     .guest-login {
+      display: none;
+    }
+    .quick-upload {
+      display: none;
+    }
+    .mobile-search-toggle {
+      display: grid;
+      grid-column: 2;
+      grid-row: 1;
+      place-items: center;
+      min-width: 32px;
+      padding: 4px;
+      background: transparent;
+      border: 0;
+    }
+    .site-header.compact {
+      height: 51px;
+      grid-template-rows: 51px;
+      padding-bottom: 0;
+    }
+    .site-header.compact .global-search {
       display: none;
     }
     .global-search {

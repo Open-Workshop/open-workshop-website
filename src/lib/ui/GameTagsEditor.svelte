@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { M } from '#lib/api/types.ts';
   import type { PublicConfig } from '#lib/config.ts';
+  import Icon from './Icon.svelte';
+  import { plural } from '#lib/format.ts';
   import { invalidateAll } from '$app/navigation';
   import { managerClient, checked } from '#lib/api/browser.ts';
   let {
@@ -24,6 +26,20 @@
   let selected = $state<number[]>([]);
   let filter = $state('');
   let message = $state('');
+  let createMode = $state<'tag' | 'group' | null>(null);
+  let mergeOpen = $state(false);
+  let mergeTitle = $state('');
+  let mergeGroup = $state<number | null>(null);
+  let selectedTags = $derived(tags.filter((tag) => selected.includes(tag.id)));
+  function showMerge(node: HTMLDialogElement) {
+    node.showModal();
+    return { destroy: () => node.close() };
+  }
+  function openMerge() {
+    mergeTitle = selectedTags[0]?.name ?? '';
+    mergeGroup = selectedTags[0]?.group?.id ?? null;
+    mergeOpen = true;
+  }
   let client = $derived(managerClient(config));
   $effect(() => {
     tags = initialTags.map((tag) => ({ ...tag }));
@@ -83,6 +99,7 @@
         }),
       );
       newTag = '';
+      createMode = null;
     });
   }
   async function createGroup() {
@@ -92,6 +109,7 @@
         await client.POST('/tag-groups', { body: { game_id: gameId, name: newGroup.trim() } }),
       );
       newGroup = '';
+      createMode = null;
     });
   }
   function changeTag(tag: M['TagRead'], changes: M['TagPatch']) {
@@ -108,11 +126,11 @@
     return run(async () => {
       checked(
         await client.POST('/tags/merge', {
-          body: { tags: selected, title: newTag.trim() || null, group_id: groupId },
+          body: { tags: selected, title: mergeTitle.trim() || null, group_id: mergeGroup },
         }),
       );
       selected = [];
-      newTag = '';
+      mergeOpen = false;
     });
   }
   function removeTag(tag: M['TagRead']) {
@@ -127,30 +145,49 @@
   <h2>Теги игры</h2>
   {#if message}<p class="notice error" role="alert">{message}</p>{/if}
   <fieldset class="tag-controls stack" disabled={busy}>
-    <div class="form-row">
-      <label class="form-field">
-        <span>Название тега</span><input bind:value={newTag} maxlength="128" />
-      </label><label class="form-field">
-        <span>Группа</span><select bind:value={groupId}>
-          <option value={null}>Без группы</option>{#each groups as group}<option value={group.id}>
-              {group.name}
-            </option>{/each}
-        </select>
-      </label><button class="primary" onclick={createTag} disabled={busy || !newTag.trim()}>
-        Создать
+    <div class="tag-tools">
+      <input type="search" placeholder="Поиск тегов" aria-label="Поиск тегов" bind:value={filter} />
+      <button
+        onclick={() => (createMode = createMode === 'tag' ? null : 'tag')}
+        aria-expanded={createMode === 'tag'}
+      >
+        <Icon name="plus" size={16} />Тег
+      </button>
+      <button
+        onclick={() => (createMode = createMode === 'group' ? null : 'group')}
+        aria-expanded={createMode === 'group'}
+      >
+        <Icon name="plus" size={16} />Группа
       </button>
     </div>
-    <div class="form-row">
-      <label class="form-field">
-        <span>Название группы</span><input bind:value={newGroup} maxlength="128" />
-      </label><button onclick={createGroup} disabled={busy || !newGroup.trim()}>
-        Создать группу
-      </button>
-    </div>
-    <input type="search" placeholder="Поиск тегов" aria-label="Поиск тегов" bind:value={filter} />
-    {#if selected.length > 1}<button onclick={merge} disabled={busy}>
-        Объединить выбранные ({selected.length})
-      </button>{/if}
+    {#if createMode === 'tag'}<div class="form-row create-form">
+        <label class="form-field">
+          <span>Название тега</span><input bind:value={newTag} maxlength="128" />
+        </label>
+        <label class="form-field">
+          <span>Группа</span><select bind:value={groupId}>
+            <option value={null}>Без группы</option>{#each groups as group}<option value={group.id}>
+                {group.name}
+              </option>{/each}
+          </select>
+        </label>
+        <button class="primary" onclick={createTag} disabled={busy || !newTag.trim()}>
+          Создать
+        </button>
+      </div>{:else if createMode === 'group'}<div class="form-row create-form">
+        <label class="form-field">
+          <span>Название группы</span><input bind:value={newGroup} maxlength="128" />
+        </label><button class="primary" onclick={createGroup} disabled={busy || !newGroup.trim()}>
+          Создать группу
+        </button>
+      </div>{/if}
+    {#if selected.length}<div class="selection-bar">
+        <span>Выбрано: {selected.length}</span><button onclick={() => (selected = [])}>
+          Снять выбор
+        </button>{#if selected.length > 1}<button class="primary" onclick={openMerge}>
+            Объединить
+          </button>{/if}
+      </div>{/if}
     {#each [{ id: 0, name: 'Без группы' }, ...groups] as group (group.id)}
       <details open>
         <summary>
@@ -232,9 +269,97 @@
     <button onclick={() => run(async () => {})} disabled={busy}>Обновить список</button>
   </fieldset>
 </section>
+{#if mergeOpen}<dialog
+    class="merge-dialog"
+    use:showMerge
+    aria-label="Объединение тегов"
+    oncancel={() => (mergeOpen = false)}
+  >
+    <div class="panel stack">
+      <h2>
+        Объединить {selectedTags.length}
+        {plural(selectedTags.length, 'тег', 'тега', 'тегов')}?
+      </h2>
+      <p class="muted">Выбранные теги будут заменены одним.</p>
+      <div class="merge-tags">
+        {#each selectedTags as tag}<span class="tag">{tag.name}</span>{/each}
+      </div>
+      <label class="form-field">
+        <span>Новое название</span><input bind:value={mergeTitle} maxlength="128" />
+      </label>
+      <label class="form-field">
+        <span>Группа результата</span><select bind:value={mergeGroup}>
+          <option value={null}>Без группы</option>{#each groups as group}<option value={group.id}>
+              {group.name}
+            </option>{/each}
+        </select>
+      </label>
+      <div class="merge-actions">
+        <button onclick={() => (mergeOpen = false)} disabled={busy}>Отмена</button><button
+          class="primary"
+          onclick={merge}
+          disabled={busy || !mergeTitle.trim()}
+        >
+          Объединить теги
+        </button>
+      </div>
+      {#if message}<p class="error-text" role="alert">{message}</p>{/if}
+    </div>
+  </dialog>{/if}
 
 <style>
+  .tag-tools {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .tag-tools input {
+    flex: 1;
+    min-width: 110px;
+  }
+  .tag-tools button {
+    flex: none;
+  }
+  .create-form,
+  .selection-bar {
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--surface);
+  }
+  .selection-bar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .selection-bar span {
+    flex: 1 0 max-content;
+    white-space: nowrap;
+  }
+  .merge-dialog {
+    background: transparent;
+    color: var(--text);
+    border: 0;
+    width: min(470px, 94%);
+    padding: 0;
+  }
+  .merge-dialog::backdrop {
+    background: #0009;
+  }
+  .merge-tags,
+  .merge-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .merge-actions {
+    justify-content: flex-end;
+  }
+
   .tag-controls {
+    max-width: 650px;
     border: 0;
     padding: 0;
     min-width: 0;
@@ -246,6 +371,12 @@
     align-items: center;
     gap: 7px;
     margin: 6px 0;
+    padding: 4px;
+    border-radius: 4px;
+  }
+  .tag-edit:hover,
+  .tag-edit:focus-within {
+    background: var(--card);
   }
   .tag-edit input:not([type='checkbox']) {
     flex: 1;
@@ -273,6 +404,10 @@
     .tag-edit input[type='checkbox'] {
       grid-column: 1;
       grid-row: 1;
+    }
+    .tag-edit:hover,
+    .tag-edit:focus-within {
+      background: var(--card);
     }
     .tag-edit input:not([type='checkbox']) {
       grid-column: 2;

@@ -41,7 +41,7 @@
               class:error-text={row.reputation_delta < 0}
             >
               {row.reputation_delta > 0 ? '+' : ''}{row.reputation_delta}
-            </td><td data-label="Дата">{dateLabel(row.created_at)}</td>
+            </td><td data-label="Дата"><span>{dateLabel(row.created_at)}</span></td>
           </tr>{:else}<tr><td colspan="5" class="muted">История пуста</td></tr>{/each}
       </tbody>
     </table>
@@ -122,6 +122,11 @@
     td[data-label]::before {
       content: attr(data-label);
       color: var(--muted);
+      flex-shrink: 0;
+    }
+    td[data-label='Дата'] span {
+      min-width: 0;
+      text-align: right;
     }
   }
 </style>

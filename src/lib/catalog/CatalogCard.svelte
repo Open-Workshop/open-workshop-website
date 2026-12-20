@@ -32,7 +32,13 @@
 
 {#snippet grid()}
   <CardImage src={card.logo} {hash} />
-  <div class="card-body"><strong>{card.name}</strong><CardMetrics {card} /></div>
+  <div class="card-body">
+    <strong>{card.name}</strong>{#if card.visibility === 1 || card.visibility === 2}<span
+        class="visibility"
+      >
+        {card.visibility === 1 ? 'По ссылке' : 'Приватный'}
+      </span>{/if}<CardMetrics {card} />
+  </div>
 {/snippet}
 {#if mode === 'grid'}
   {#if href}<a
@@ -40,6 +46,7 @@
       {href}
       onclick={click}
       aria-expanded={selecting ? undefined : expanded}
+      title={onopen && !selecting ? 'Быстрый просмотр' : undefined}
     >
       {@render grid()}
     </a>
@@ -53,24 +60,29 @@
           {href}
           onclick={click}
           aria-expanded={selecting ? undefined : expanded}
+          title={onopen && !selecting ? 'Быстрый просмотр' : undefined}
         >
           <strong>{card.name}</strong>
         </a>
       {:else}<strong class="row-toggle">{card.name}</strong>{/if}
       <div class="short">{shortText(card.shortDescription)}</div>
+      {#if card.visibility === 1 || card.visibility === 2}<span class="visibility">
+          {card.visibility === 1 ? 'По ссылке' : 'Приватный'}
+        </span>{/if}
+      <div class="mobile-metrics"><CardMetrics {card} compact /></div>
     </div>
     <div class="row-side"><CardMetrics {card} table /></div>
     {#if href && selecting}<a class="row-arrow" {href} aria-label={'Выбрать ' + card.name}>
         <Icon name="chevron" />
       </a>
-    {:else if onopen}<button
-        type="button"
+    {:else if onopen && href}<a
         class="row-arrow"
-        onclick={(e) => onopen?.(e.currentTarget)}
-        aria-label={(expanded ? 'Свернуть ' : 'Раскрыть ') + card.name}
+        {href}
+        aria-label={'Открыть страницу ' + card.name}
+        title="Открыть страницу"
       >
-        <Icon name={expanded ? 'close' : 'chevron'} />
-      </button>{/if}
+        <Icon name="chevron" />
+      </a>{/if}
   </div>
 {/if}
 
@@ -152,6 +164,19 @@
     text-overflow: ellipsis;
     overflow: hidden;
   }
+  .visibility {
+    align-self: start;
+    padding: 1px 5px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: 3px;
+    color: var(--muted);
+    font-size: 11px;
+    width: max-content;
+  }
+  .mobile-metrics {
+    display: none;
+  }
   .row-side {
     display: grid;
     align-content: center;
@@ -166,6 +191,9 @@
   @media (max-width: 912px) {
     .row-side {
       display: none;
+    }
+    .mobile-metrics {
+      display: block;
     }
     .row-image {
       width: 74px;

@@ -1,6 +1,10 @@
 <script lang="ts">
   let { name, size = 18 }: { name: string; size?: number } = $props();
   const paths: Record<string, string> = {
+    image: 'M3 4h18v16H3zM3 17l5-5 4 4 3-3 6 6M16 8h.1',
+    expand: 'M6 9l6 6 6-6',
+    grip: 'M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1',
+    trash: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7',
     search: 'M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm6-2 5 5',
     menu: 'M3 6h18M3 12h18M3 18h18',
     user: 'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM3 22v-3a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v3',

@@ -8,8 +8,7 @@
   import { track } from '#lib/analytics.ts';
   import { snapshot } from '$app/navigation';
   import { onDestroy } from 'svelte';
-  import PhotoSwipe from 'photoswipe';
-  import 'photoswipe/style.css';
+  import { createImageViewer } from './image-viewer';
   let {
     data,
     config,
@@ -38,22 +37,12 @@
   });
   let canEdit = $derived(Object.values(data.permissions.edit).some((right) => right.value));
   let activeImage = $state(0);
-  let galleryViewer: PhotoSwipe | undefined;
   let thumbnails = $state<HTMLDivElement>();
-  const imageSizes = new Map<string, { width: number; height: number }>();
+  const imageViewer = createImageViewer();
   onDestroy(() => {
-    galleryViewer?.destroy();
+    imageViewer.destroy();
     downloadGeneration++;
   });
-
-  function rememberSize(event: Event) {
-    const image = event.currentTarget as HTMLImageElement;
-    if (image.naturalWidth && image.naturalHeight)
-      imageSizes.set(image.getAttribute('src') ?? '', {
-        width: image.naturalWidth,
-        height: image.naturalHeight,
-      });
-  }
   function selectImage(index: number) {
     if (!images.length) return;
     activeImage = (index + images.length) % images.length;
@@ -68,61 +57,8 @@
       thumbnails.scrollBy({ left: (rect.right - strip.right) / zoom });
   }
   function openGallery() {
-    if (galleryViewer) return;
     const urls = images.length ? images.map((image) => image.url) : [data.card.logo];
-    const slides = urls.map((src) => ({
-      src,
-      alt: data.entity.name,
-      ...(imageSizes.get(src) ?? { width: 1600, height: 900 }),
-    }));
-    const host = document.createElement('div');
-    host.style.zoom = String(1 / (Number(getComputedStyle(document.documentElement).zoom) || 1));
-    document.body.append(host);
-    const viewer = new PhotoSwipe({
-      appendToEl: host,
-      dataSource: slides,
-      index: Math.min(activeImage, slides.length - 1),
-      wheelToZoom: true,
-      bgClickAction: 'close',
-      tapAction: (_point, event) => {
-        if (event.target instanceof Element && !event.target.closest('.pswp__img')) viewer.close();
-      },
-      imageClickAction: 'zoom',
-      doubleTapAction: 'zoom',
-      clickToCloseNonZoomable: false,
-      bgOpacity: 0.97,
-      showHideAnimationType: 'fade',
-      padding: { top: 52, bottom: 24, left: 16, right: 16 },
-      initialZoomLevel: (level) => level.fit,
-      secondaryZoomLevel: (level) => Math.max(1, level.initial * 2),
-      maxZoomLevel: (level) => Math.max(3, level.initial * 4),
-      closeTitle: 'Закрыть',
-      zoomTitle: 'Увеличить или уменьшить',
-      arrowPrevTitle: 'Предыдущее изображение',
-      arrowNextTitle: 'Следующее изображение',
-      errorMsg: 'Не удалось загрузить изображение',
-    });
-    galleryViewer = viewer;
-    viewer.on('change', () => selectImage(viewer.currIndex));
-    viewer.on('loadComplete', ({ content, isError }) => {
-      const image = content.element;
-      if (isError || !(image instanceof HTMLImageElement) || !image.naturalWidth) return;
-      const slide = slides[content.index];
-      const size = { width: image.naturalWidth, height: image.naturalHeight };
-      imageSizes.set(slide.src, size);
-      if (slide.width === size.width && slide.height === size.height) return;
-      Object.assign(slide, size);
-      requestAnimationFrame(() => {
-        if (galleryViewer === viewer) viewer.refreshSlideContent(content.index);
-      });
-    });
-    viewer.on('destroy', () => {
-      document.documentElement.classList.remove('image-viewer-open');
-      galleryViewer = undefined;
-      host.remove();
-    });
-    document.documentElement.classList.add('image-viewer-open');
-    viewer.init();
+    imageViewer.open(urls, activeImage, data.entity.name, selectImage);
   }
   let activeTab = $state('tags');
   let selected = $state<number[]>([]);
@@ -149,8 +85,8 @@
   $effect(() => {
     const key = data.kind + ':' + data.entity.id;
     if (previousEntity !== key) {
-      galleryViewer?.destroy();
-      imageSizes.clear();
+      imageViewer.destroy();
+      imageViewer.clear();
       previousEntity = key;
       selected = data.packMods.map((card) => card.id);
       activeImage = 0;
@@ -171,6 +107,21 @@
   );
   let tags = $derived(data.entity.tags ?? []);
   let downloadAllowed = $derived(data.canDownload);
+  let mandatoryDependencies = $derived(
+    mod?.dependencies?.items.filter((dep) => !dep.optional).length ?? 0,
+  );
+  let selectedArchiveSize = $derived(
+    data.packMods
+      .filter((card) => selected.includes(card.id))
+      .reduce((total, card) => total + (card.sizeDirect ?? 0), 0),
+  );
+  function goDependencies() {
+    activeTab = 'dependencies';
+    document
+      .getElementById('entity-information')
+      ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+
   function toggle(id: number) {
     selected = selected.includes(id) ? selected.filter((v) => v !== id) : [...selected, id];
   }
@@ -304,18 +255,22 @@
       </div>
     </div>
     <div class="dates">
-      {#if data.entity.created_at}<div>
-          Создано <strong>{dateLabel(data.entity.created_at)}</strong>
+      {#if data.entity.created_at}<div title={dateLabel(data.entity.created_at)}>
+          Создано <strong>{dateLabel(data.entity.created_at).split(' · ')[0]}</strong>
         </div>{/if}
-      {#if item && (mod?.file_updated_at ?? item.updated_at)}<div>
-          Обновлено <strong>{dateLabel(mod?.file_updated_at ?? item.updated_at)}</strong>
+      {#if item && (mod?.file_updated_at ?? item.updated_at)}<div
+          title={dateLabel(mod?.file_updated_at ?? item.updated_at)}
+        >
+          Обновлено <strong>
+            {dateLabel(mod?.file_updated_at ?? item.updated_at).split(' · ')[0]}
+          </strong>
         </div>{/if}
     </div>
     {#if canEdit}<a class="edit-link" href={'/' + data.kind + '/' + data.entity.id + '/edit'}>
         <Icon name="edit" />Редактировать
       </a>{/if}
   </div>
-  <div class="detail-grid">
+  <div class="detail-grid" class:pack-page={Boolean(pack)}>
     <div class="main-content">
       <div class="gallery">
         <div class="hero-stage">
@@ -324,7 +279,7 @@
               class="hero"
               src={images[activeImage]?.url ?? data.card.logo}
               alt={data.entity.name}
-              onload={rememberSize}
+              onload={imageViewer.remember}
             />
           </button>
           {#if images.length > 1}
@@ -353,12 +308,12 @@
                 aria-pressed={index === activeImage}
                 onclick={() => selectImage(index)}
               >
-                <img src={image.url} alt="" loading="lazy" onload={rememberSize} />
+                <img src={image.url} alt="" loading="lazy" onload={imageViewer.remember} />
               </button>{/each}
           </div>{/if}
       </div>
-      <div class="mobile-actions">{@render actions()}</div>
-      {#if pack}<section class="panel pack-list">
+      {#if !pack}<div class="mobile-actions">{@render actions(true)}</div>{/if}
+      {#if pack}<section class="panel pack-list" id="pack-contents">
           <div class="split-heading">
             <h2>Состав модпака</h2>
             <button
@@ -371,6 +326,20 @@
               {selected.length === data.packMods.length ? 'Снять выбор' : 'Выбрать все'}
             </button>
           </div>
+          <div class="pack-summary">
+            <span>Выбрано {selected.length} из {data.packMods.length}</span><strong>
+              {formatSize(selectedArchiveSize)}
+            </strong>
+          </div>
+          <button
+            class="primary pack-download"
+            disabled={!selected.length || downloading}
+            onclick={downloadSelected}
+          >
+            <Icon name="download" />{downloading
+              ? 'Запрошено ' + downloadProgress?.started + ' из ' + downloadProgress?.total
+              : 'Скачать выбранные (' + selected.length + ')'}
+          </button>
           {#each data.packMods as card (card.id)}<label class="pack-row">
               <input
                 type="checkbox"
@@ -383,15 +352,6 @@
           {#if data.packEntries.length > data.packMods.length}<p class="muted">
               Недоступно модов: {data.packEntries.length - data.packMods.length}
             </p>{/if}
-          <button
-            class="primary pack-download"
-            disabled={!selected.length || downloading}
-            onclick={downloadSelected}
-          >
-            <Icon name="download" />{downloading
-              ? 'Запрошено ' + downloadProgress?.started + ' из ' + downloadProgress?.total
-              : 'Скачать выбранные (' + selected.length + ')'}
-          </button>
           {#if downloadProgress}<p class="muted" role="status">
               Запрошено {downloadProgress.started} из {downloadProgress.total}. Если браузер
               блокирует несколько скачиваний, разрешите их или скачайте архивы со страниц модов.
@@ -404,11 +364,12 @@
         </div>
       </section>
     </div>
+    {#if item}<div class="mobile-rating panel action-panel">{@render ratingSection()}</div>{/if}
     <aside class="right-column">
       <div class="desktop-actions">{@render actions()}</div>
-      <section class="panel details">
+      <section class="panel details" id="entity-information">
         <div class="mobile-tabs" role="navigation" aria-label="Информация">
-          {#each [['tags', 'Теги'], ['authors', 'Авторы'], ...(mod ? [['dependencies', 'Зависимости'], ['conflicts', 'Конфликты'], ['plugins', 'Плагины']] : []), ...(sourceLinks.length ? [['links', 'Ссылки']] : [])] as [key, label]}<button
+          {#each [['tags', 'Теги'], ['authors', 'Авторы'], ...(mod ? [['dependencies', 'Зависимости' + (mandatoryDependencies ? ' (' + mandatoryDependencies + ')' : '')], ['conflicts', 'Конфликты'], ['plugins', 'Плагины']] : []), ...(sourceLinks.length ? [['links', 'Ссылки']] : [])] as [key, label]}<button
               class:active={activeTab === key}
               aria-pressed={activeTab === key}
               onclick={() => (activeTab = key)}
@@ -469,20 +430,51 @@
     </aside>
   </div>
 </main>
-{#snippet actions()}
+{#snippet ratingSection()}
+  {#if item}
+    <div class="rating">
+      <div>
+        <h3>Рейтинг</h3>
+        {#if count > 0}<strong>{rating}%</strong> <span>положительных</span><small>
+            {formatNumber(count)}
+            {plural(count, 'оценка', 'оценки', 'оценок')}
+          </small>
+        {:else}<small>Нет оценок</small>{/if}
+      </div>
+      <div class="vote-buttons">
+        <button
+          class:active={selectedVote === 1}
+          aria-pressed={selectedVote === 1}
+          title="Нравится"
+          aria-label="Нравится"
+          disabled={!data.canVote || voting}
+          onclick={() => vote(1)}
+        >
+          <Icon name="up" />
+        </button><button
+          class:active={selectedVote === -1}
+          aria-pressed={selectedVote === -1}
+          title="Не нравится"
+          aria-label="Не нравится"
+          disabled={!data.canVote || voting}
+          onclick={() => vote(-1)}
+        >
+          <Icon name="down" />
+        </button>
+      </div>
+    </div>
+    {#if count > 0}<div class="rating-bar"><span style:width={rating + '%'}></span></div>{/if}
+    {#if !session.authenticated}<a class="login-hint" href="/login">
+        <Icon name="user" size={19} />
+        <span><strong>Войдите</strong>, чтобы поставить оценку</span>
+        <Icon name="chevron" size={16} />
+      </a>{/if}
+  {/if}
+{/snippet}
+{#snippet actions(mobile = false)}
   <section class="panel action-panel">
     {#if mod}
       <h2>Скачать мод</h2>
-      <div class="download-sizes">
-        <div>
-          <small><Icon name="torrent" size={15} />Через торрент</small>
-          <strong>{formatSize(mod.size_torrent)}</strong>
-        </div>
-        <div>
-          <small><Icon name="package" size={15} />После распаковки</small>
-          <strong>{formatSize(mod.size_unpacked)}</strong>
-        </div>
-      </div>
       {#if downloadAllowed}<a
           class="primary download"
           href={'/mod/' + mod.id + '/download'}
@@ -495,60 +487,29 @@
         </a>{:else}<button class="primary download" disabled>
           <Icon name="download" />Скачивание недоступно
         </button>{/if}
-    {:else if pack}<button
-        class="primary download"
-        disabled={selected.length === 0 || downloading}
-        onclick={downloadSelected}
-      >
-        <Icon name="download" />{downloading
-          ? 'Запрошено ' + downloadProgress?.started + ' из ' + downloadProgress?.total
-          : 'Скачать выбранные (' + selected.length + ')'}
-      </button>
+      {#if mandatoryDependencies}<button class="dependency-shortcut" onclick={goDependencies}>
+          <Icon name="conflict" />Обязательные зависимости: {mandatoryDependencies}<Icon
+            name="chevron"
+            size={16}
+          />
+        </button>{/if}
+      <div class="download-sizes">
+        <div>
+          <small><Icon name="torrent" size={15} />Через торрент</small>
+          <strong>{formatSize(mod.size_torrent)}</strong>
+        </div>
+        <div>
+          <small><Icon name="package" size={15} />После распаковки</small>
+          <strong>{formatSize(mod.size_unpacked)}</strong>
+        </div>
+      </div>
+    {:else if pack}<a class="primary download" href="#pack-contents">
+        Выбрать моды ({data.packMods.length})<Icon name="chevron" />
+      </a>
     {:else if game}<a class="primary download" href={'/?kind=mod&game=' + game.id}>
         Моды игры<Icon name="chevron" />
       </a>{/if}
-    {#if pack && downloadProgress}<small role="status" class="muted">
-        Запрошено {downloadProgress.started} из {downloadProgress.total} архивов.
-      </small>{/if}
-    {#if item}
-      <div class="rating">
-        <div>
-          <h3>Рейтинг</h3>
-          {#if count > 0}<strong>{rating}%</strong> <span>положительных</span><small>
-              {formatNumber(count)}
-              {plural(count, 'оценка', 'оценки', 'оценок')}
-            </small>
-          {:else}<small>Нет оценок</small>{/if}
-        </div>
-        <div class="vote-buttons">
-          <button
-            class:active={selectedVote === 1}
-            aria-pressed={selectedVote === 1}
-            title="Нравится"
-            aria-label="Нравится"
-            disabled={!data.canVote || voting}
-            onclick={() => vote(1)}
-          >
-            <Icon name="up" />
-          </button><button
-            class:active={selectedVote === -1}
-            aria-pressed={selectedVote === -1}
-            title="Не нравится"
-            aria-label="Не нравится"
-            disabled={!data.canVote || voting}
-            onclick={() => vote(-1)}
-          >
-            <Icon name="down" />
-          </button>
-        </div>
-      </div>
-      {#if count > 0}<div class="rating-bar"><span style:width={rating + '%'}></span></div>{/if}
-      {#if !session.authenticated}<a class="login-hint" href="/login">
-          <Icon name="user" size={19} />
-          <span><strong>Войдите</strong>, чтобы поставить оценку</span>
-          <Icon name="chevron" size={16} />
-        </a>{/if}
-    {/if}
+    {#if !mobile}{@render ratingSection()}{/if}
     {#if message}<p class="error-text">{message}</p>{/if}
   </section>
 {/snippet}
@@ -602,6 +563,29 @@
   }
   :global(.pswp__button:hover:enabled) {
     background: #ffffff20;
+  }
+  .action-panel.mobile-rating {
+    display: none;
+  }
+  .dependency-shortcut {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--link);
+    font-size: 13px;
+    width: 100%;
+  }
+  .pack-summary {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding-block: 12px;
+    color: var(--secondary);
+  }
+  #entity-information,
+  #pack-contents {
+    scroll-margin-top: 130px;
   }
   .entity-page {
     max-width: 1460px;
@@ -956,33 +940,78 @@
   }
   .pack-row a {
     flex: 1;
+    min-width: 0;
   }
   .pack-row span {
     color: var(--muted);
     font-size: 13px;
+  }
+  @media (max-width: 480px) {
+    .pack-row {
+      display: grid;
+      grid-template-columns: auto 48px minmax(0, 1fr);
+      gap: 3px 8px;
+    }
+    .pack-row input {
+      grid-row: 1/3;
+    }
+    .pack-row img {
+      grid-row: 1/3;
+      width: 48px;
+    }
+    .pack-row a {
+      grid-column: 3;
+      grid-row: 1;
+    }
+    .pack-row span {
+      grid-column: 3;
+      grid-row: 2;
+    }
+    .pack-summary {
+      padding: 7px 0;
+    }
+    .pack-list .split-heading h2 {
+      font-size: 18px;
+    }
+    .pack-list .split-heading button {
+      font-size: 13px;
+      padding: 6px;
+    }
   }
   @media (max-width: 912px) {
     .main-content,
     .right-column {
       display: contents;
     }
-    .gallery {
+    .mobile-actions {
       order: 1;
     }
-    .mobile-actions {
+    .gallery {
       order: 2;
     }
-    .details {
+    .pack-page .pack-list {
+      order: 1;
+    }
+    .pack-page .gallery {
+      order: 2;
+    }
+    .action-panel.mobile-rating {
+      display: grid;
+      order: 5;
+    }
+    .mobile-rating .rating {
+      padding: 0;
+      border: 0;
+    }
+
+    .description-panel {
       order: 3;
     }
-    .pack-list {
-      order: 3;
-    }
-    .details {
+    .pack-page .description-panel {
       order: 4;
     }
-    .description-panel {
-      order: 5;
+    .details {
+      order: 6;
     }
     .entity-heading {
       flex-wrap: wrap;
@@ -1035,6 +1064,19 @@
     }
     .mobile-actions {
       display: block;
+    }
+    .mobile-actions .action-panel {
+      padding: 12px;
+      gap: 9px;
+    }
+    .mobile-actions .action-panel h2 {
+      display: none;
+    }
+    .mobile-actions .download-sizes strong {
+      font-size: 17px;
+    }
+    .mobile-actions .download-sizes {
+      gap: 8px;
     }
     .mobile-tabs {
       display: flex;

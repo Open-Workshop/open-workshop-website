@@ -28,6 +28,20 @@
   type Data = Awaited<ReturnType<typeof fetchCatalog>> &
     Awaited<ReturnType<typeof fetchCatalogFilters>>;
   let { data }: { data: Data & { config: PublicConfig; catalogMode: 'grid' | 'table' } } = $props();
+  let activeFilters = $derived(
+    data.query.tags.length +
+      data.query.excludedTags.length +
+      data.query.dependencies.length +
+      data.query.excludedDependencies.length +
+      data.query.excludedConflicts.length +
+      data.query.genres.length +
+      Number(data.query.independent) +
+      Number(data.query.adult !== 0) +
+      Number(data.query.gameType !== 'all') +
+      Number(data.query.directMin !== undefined || data.query.directMax !== undefined) +
+      Number(data.query.torrentMin !== undefined || data.query.torrentMax !== undefined) +
+      Number(data.query.unpackedMin !== undefined || data.query.unpackedMax !== undefined),
+  );
   let mode = $state<'grid' | 'table'>(untrack(() => data.catalogMode));
   let selected = $state<CatalogCard | null>(null);
   let filterOpen = $state(false);
@@ -233,6 +247,7 @@
     if (kind !== 'game' && data.query.game) params.set('game', String(data.query.game));
     if (data.query.author && kind !== 'game') params.set('author_id', String(data.query.author));
     if (data.query.author && page.url.pathname.startsWith('/user/') && kind !== 'game') {
+      if (data.query.showNotPublic) params.set('show_not_public', 'true');
       params.delete('author_id');
       return (
         '/user/' + data.query.author + '/' + (kind === 'mod' ? 'mods' : 'modpacks') + '?' + params
@@ -256,6 +271,7 @@
           'sgame',
           'select_game',
           'return_query',
+          'show_not_public',
         ].includes(key)
       )
         url.searchParams.delete(key);
@@ -424,7 +440,10 @@
 
 {#snippet filters()}
   <div class="filter-head">
-    <strong>Фильтры</strong><a href={resetLink()}>Сбросить</a>
+    <strong>
+      Фильтры{#if activeFilters}
+        <span class="filter-count">{activeFilters}</span>{/if}
+    </strong><a href={resetLink()}>Сбросить</a>
   </div>
   {#if data.query.kind === 'game'}
     <label class="form-field">
@@ -463,17 +482,6 @@
         />Включить закрытые
       </label>{/if}
     {#if data.query.kind === 'mod'}
-      {#each [{ key: 'size_direct', label: 'Вес архива', min: data.query.directMin, max: data.query.directMax, range: data.feed?.size_direct }, { key: 'size_torrent', label: 'Через торрент', min: data.query.torrentMin, max: data.query.torrentMax, range: data.feed?.size_torrent }, { key: 'size_unpacked', label: 'Вес мода', min: data.query.unpackedMin, max: data.query.unpackedMax, range: data.feed?.size_unpacked }] as range}
-        {#if range.range}<RangeFilter
-            label={range.label}
-            minimum={range.range.min ?? 0}
-            maximum={range.range.max ?? 0}
-            lower={range.min}
-            upper={range.max}
-            onchange={(min, max) =>
-              navigate({ [range.key + '_min']: min, [range.key + '_max']: max })}
-          />{/if}
-      {/each}
       <div class="filter-head border-top"><strong>Зависимости и конфликты</strong></div>
       <label class="check">
         <input
@@ -578,6 +586,30 @@
         ]}
       />
     {:else}<p class="muted">Выберите игру, чтобы увидеть её теги.</p>{/if}
+    {#if data.query.kind === 'mod'}<details
+        class="size-filters"
+        open={data.query.directMin !== undefined ||
+          data.query.directMax !== undefined ||
+          data.query.torrentMin !== undefined ||
+          data.query.torrentMax !== undefined ||
+          data.query.unpackedMin !== undefined ||
+          data.query.unpackedMax !== undefined}
+      >
+        <summary>Размер файлов</summary>
+        <div class="size-filter-content">
+          {#each [{ key: 'size_direct', label: 'Вес архива', min: data.query.directMin, max: data.query.directMax, range: data.feed?.size_direct }, { key: 'size_torrent', label: 'Через торрент', min: data.query.torrentMin, max: data.query.torrentMax, range: data.feed?.size_torrent }, { key: 'size_unpacked', label: 'Вес мода', min: data.query.unpackedMin, max: data.query.unpackedMax, range: data.feed?.size_unpacked }] as range}
+            {#if range.range}<RangeFilter
+                label={range.label}
+                minimum={range.range.min ?? 0}
+                maximum={range.range.max ?? 0}
+                lower={range.min}
+                upper={range.max}
+                onchange={(min, max) =>
+                  navigate({ [range.key + '_min']: min, [range.key + '_max']: max })}
+              />{/if}
+          {/each}
+        </div>
+      </details>{/if}
   {/if}
 {/snippet}
 {#snippet previewActions(card: CatalogCard)}
@@ -638,7 +670,9 @@
   </nav>
   <div class="catalog-controls">
     <button class="filter-button" bind:this={filterButton} onclick={() => (filterOpen = true)}>
-      <Icon name="filter" />Фильтры
+      <Icon name="filter" />Фильтры{#if activeFilters}<span class="filter-count">
+          {activeFilters}
+        </span>{/if}
     </button>
     <div class="sort">
       <select
@@ -1001,6 +1035,30 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+  }
+  .filter-count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 4px;
+    border-radius: 4px;
+    background: var(--control);
+    color: var(--text);
+    font-size: 12px;
+  }
+  .size-filters {
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+  }
+  .size-filters summary {
+    cursor: pointer;
+    font-weight: 700;
+  }
+  .size-filter-content {
+    display: grid;
+    gap: 12px;
+    margin-top: 8px;
   }
   .filter-head {
     display: flex;
@@ -1366,6 +1424,23 @@
   }
   .table-heading div {
     padding-right: 34px;
+  }
+  @media (max-width: 375px) {
+    .selected-game img {
+      max-width: 32px;
+    }
+    .selected-game {
+      gap: 6px;
+    }
+    .selected-game span {
+      font-size: 13px;
+    }
+    .selected-game small {
+      font-size: 10px;
+    }
+    .view-switch button {
+      padding: 5px 7px;
+    }
   }
   .catalog-main {
     padding-top: 12px;

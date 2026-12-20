@@ -2,7 +2,11 @@
   import type { CatalogCard } from '#lib/api/types.ts';
   import { formatNumber, formatSize } from '#lib/format.ts';
   import Icon from '#lib/ui/Icon.svelte';
-  let { card, table = false }: { card: CatalogCard; table?: boolean } = $props();
+  let {
+    card,
+    table = false,
+    compact = false,
+  }: { card: CatalogCard; table?: boolean; compact?: boolean } = $props();
 </script>
 
 {#if table}
@@ -21,9 +25,9 @@
 {:else}
   <div class="metrics">
     <span title="Скачивания"><Icon name="download" size={14} />{formatNumber(card.downloads)}</span>
-    {#if card.kind === 'mod'}<span title="Распакованный размер">
-        <Icon name="package" size={13} />{formatSize(card.sizeUnpacked)}
-      </span><span title="Размер прямого скачивания">
+    {#if card.kind === 'mod'}{#if !compact}<span title="Распакованный размер">
+          <Icon name="package" size={13} />{formatSize(card.sizeUnpacked)}
+        </span>{/if}<span title="Размер прямого скачивания">
         <Icon name="archive" size={13} />{formatSize(card.sizeDirect)}
       </span>
     {:else if card.kind === 'game'}<span>{formatNumber(card.modsCount)} модов</span>{:else}<span

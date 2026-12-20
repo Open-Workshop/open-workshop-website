@@ -3,7 +3,8 @@
   import { onDestroy } from 'svelte';
   import type { PublicConfig } from '#lib/config.ts';
   import { managerClient, checked } from '#lib/api/browser.ts';
-  import type { CatalogKind } from '#lib/api/types.ts';
+  import { fallbackImage, fallbackAvatar } from '#lib/config.ts';
+  import type { CatalogKind, Resource } from '#lib/api/types.ts';
   let {
     config,
     kind,
@@ -15,12 +16,22 @@
     config: PublicConfig;
     kind: CatalogKind | 'profile' | 'tag' | 'genre';
     gameId?: number | null;
-    onselect: (value: { id: number; name: string }) => void;
+    onselect: (value: { id: number; name: string; logo?: string }) => void;
     placeholder?: string;
     disabled?: boolean;
   } = $props();
   let query = $state('');
-  let results = $state<{ id: number; name: string }[]>([]);
+  type Picked = { id: number; name: string; logo?: string };
+  let results = $state<Picked[]>([]);
+  function withLogo(
+    items: { id: number; name: string; resources?: Resource[] | null }[],
+  ): Picked[] {
+    return items.map((item) => ({
+      id: item.id,
+      name: item.name,
+      logo: item.resources?.find((r) => r.type === 'logo')?.url || fallbackImage,
+    }));
+  }
   let open = $state(false);
   let pending = $state(false);
   let message = $state('');
@@ -88,26 +99,38 @@
       const signal = AbortSignal.timeout(config.requestTimeoutMs);
       const common = { name: query.trim() || undefined, page_size: 15 };
       try {
-        let next: { id: number; name: string }[] = [];
+        let next: Picked[] = [];
         if (kind === 'game')
-          next =
-            checked(await client.GET('/games', { params: { query: common }, signal }))?.items ?? [];
+          next = withLogo(
+            checked(
+              await client.GET('/games', {
+                params: { query: { ...common, include: ['resources'] } },
+                signal,
+              }),
+            )?.items ?? [],
+          );
         if (kind === 'mod')
-          next =
+          next = withLogo(
             checked(
               await client.GET('/mods', {
-                params: { query: { ...common, game_id: gameId ?? undefined } },
+                params: {
+                  query: { ...common, game_id: gameId ?? undefined, include: ['resources'] },
+                },
                 signal,
               }),
-            )?.items ?? [];
+            )?.items ?? [],
+          );
         if (kind === 'modpack')
-          next =
+          next = withLogo(
             checked(
               await client.GET('/modpacks', {
-                params: { query: { ...common, game_id: gameId ?? undefined } },
+                params: {
+                  query: { ...common, game_id: gameId ?? undefined, include: ['resources'] },
+                },
                 signal,
               }),
-            )?.items ?? [];
+            )?.items ?? [],
+          );
         if (kind === 'tag')
           next =
             checked(
@@ -127,7 +150,12 @@
               signal,
             }),
           );
-          next = response?.items.map((item) => ({ id: item.id, name: item.username })) ?? [];
+          next =
+            response?.items.map((item) => ({
+              id: item.id,
+              name: item.username,
+              logo: config.manager + '/profiles/' + item.id + '/avatar',
+            })) ?? [];
         }
         if (generation === current) results = next;
       } catch (cause) {
@@ -138,7 +166,7 @@
       }
     }, 250);
   }
-  function choose(value: { id: number; name: string }) {
+  function choose(value: Picked) {
     onselect(value);
     query = '';
     results = [];
@@ -189,7 +217,15 @@
             onpointerdown={(e) => e.preventDefault()}
             onclick={() => choose(result)}
           >
-            {result.name}<small>#{result.id}</small>
+            {#if result.logo}<img
+                src={result.logo}
+                alt=""
+                onerror={(e) => {
+                  const fallback = kind === 'profile' ? fallbackAvatar : fallbackImage;
+                  if (e.currentTarget.getAttribute('src') !== fallback)
+                    e.currentTarget.setAttribute('src', fallback);
+                }}
+              />{/if}<span>{result.name}</span><small>#{result.id}</small>
           </button>{/each}{/if}
     </div>{/if}
 </div>
@@ -227,6 +263,21 @@
     background: transparent;
     border: 0;
     padding: 7px;
+  }
+  .choice img {
+    width: 42px;
+    height: 30px;
+    object-fit: contain;
+    flex: none;
+    border-radius: 3px;
+    background: var(--background);
+  }
+  .choice span {
+    flex: 1;
+    min-width: 0;
+  }
+  .choice small {
+    flex: none;
   }
   .choice small {
     color: var(--muted);

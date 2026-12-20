@@ -176,8 +176,8 @@
 <div class="options" role="group" bind:this={root} onfocusout={focusout} aria-busy={loading}>
   <input
     type="search"
-    aria-label={kind === 'tag' ? 'Найти тег' : 'Найти мод'}
-    placeholder={kind === 'tag' ? 'Найти тег' : 'Найти мод'}
+    aria-label={kind === 'tag' ? 'Найти тег' : 'Найти зависимость или конфликт'}
+    placeholder={kind === 'tag' ? 'Найти тег' : 'Найти зависимость или конфликт'}
     bind:value={query}
     bind:this={input}
     oninput={search}

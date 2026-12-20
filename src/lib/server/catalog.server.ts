@@ -34,6 +34,7 @@ export function toCard(entity: Entity, kind: CatalogKind, resources: Resource[] 
     sizeTorrent: mod?.size_torrent ?? null,
     sizeUnpacked: mod?.size_unpacked ?? null,
     gameId: common.game_id ?? null,
+    visibility: kind === 'game' ? null : common.public,
   };
 }
 export async function fetchCatalog(
@@ -222,8 +223,8 @@ export async function fetchCatalogFilters(
         id,
         name,
         logo:
-          resources?.find((resource) => resource.type === 'logo' && resource.owner_id === id)?.url ||
-          fallbackImage,
+          resources?.find((resource) => resource.type === 'logo' && resource.owner_id === id)
+            ?.url || fallbackImage,
       })) ?? [],
   };
 }
