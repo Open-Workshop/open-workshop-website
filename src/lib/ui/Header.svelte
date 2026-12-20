@@ -25,7 +25,7 @@
   }
   let search = $state('');
   let searchHint = $derived(
-    page.url.pathname === '/'
+    page.url.searchParams.get('select_game') === '1' ? 'Найти игру' : page.url.pathname === '/'
       ? { game: 'Найти игру', mod: 'Найти мод', modpack: 'Найти модпак' }[
           catalogKind(new URLSearchParams(page.url.search))
         ]

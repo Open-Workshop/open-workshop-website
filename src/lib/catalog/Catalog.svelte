@@ -14,7 +14,7 @@
   import RangeFilter from './RangeFilter.svelte';
   import { scrollCatalog } from './scroll';
   import FilterOptions from './FilterOptions.svelte';
-  import { PAGE_SIZE } from './query';
+  import { PAGE_SIZE, profileGamePickerLink, profileGamePickerReturn, gameFilterLink } from './query';
   import CardImage from './CardImage.svelte';
   import { fetchBlurhashes, type Hash } from './blurhash-client';
   import type { PublicConfig } from '#lib/config.ts';
@@ -27,6 +27,8 @@
   let selected = $state<CatalogCard | null>(null);
   let filterOpen = $state(false);
   let mobile = $state(false);
+  let profileCatalog = $derived(page.url.pathname.startsWith('/user/') && Boolean(data.query.author));
+  let selectingGame = $derived(profileCatalog && data.query.kind === 'game');
   let filterButton: HTMLButtonElement;
   let previewTrigger: HTMLElement | null = null;
   let isNavigating = $derived(
@@ -191,6 +193,14 @@
     void goto(url, { reset: false });
   }
   function kindLink(kind: CatalogKind) {
+    if (profileCatalog && kind === 'game')
+      return selectingGame ? page.url.pathname + page.url.search : profileGamePickerLink(page.url);
+    if (selectingGame && kind !== 'game') {
+      const returnUrl = new URL(profileGamePickerReturn(page.url), page.url.href);
+      return (
+        '/user/' + data.query.author + '/' + (kind === 'mod' ? 'mods' : 'modpacks') + returnUrl.search
+      );
+    }
     const params = new URLSearchParams({ kind });
     if (data.query.name) params.set('name', data.query.name);
     if (kind !== 'game' && data.query.game) params.set('game', String(data.query.game));
@@ -217,6 +227,8 @@
           'sort',
           'catalog_kind',
           'sgame',
+          'select_game',
+          'return_query',
         ].includes(key)
       )
         url.searchParams.delete(key);
@@ -225,6 +237,7 @@
     return url.pathname + url.search;
   }
   function cardLink(card: CatalogCard) {
+    if (card.kind === 'game' && selectingGame) return gameFilterLink(page.url, card.id);
     return card.kind === 'game' ? '/?kind=mod&game=' + card.id : '/' + card.kind + '/' + card.id;
   }
   function pageLink(index: number) {
@@ -541,7 +554,7 @@
 {/snippet}
 {#snippet previewActions(card: CatalogCard)}
   <a class="primary" href={cardLink(card)}>
-    {card.kind === 'game' ? 'К каталогу игры' : 'Подробнее'}<Icon name="chevron" />
+    {card.kind === 'game' ? (selectingGame ? 'Выбрать игру' : 'К каталогу игры') : 'Подробнее'}<Icon name="chevron" />
   </a>{#if card.kind === 'game'}<a class="game-detail-link" href={'/game/' + card.id}>
       Об игре <Icon name="chevron" />
     </a>{/if}
@@ -561,17 +574,21 @@
   }}
 />
 <section class="catalog-header" bind:this={catalogHeader}>
-  <a class="selected-game" href="/?kind=game">
+  {#if selectingGame}<a class="selected-game" href={gameFilterLink(page.url)}>
+      <span class="game-placeholder"><Icon name="grid" /></span><span>Все игры<small>Снять фильтр по игре</small></span>
+    </a>
+  {:else}<a class="selected-game" href={profileCatalog ? profileGamePickerLink(page.url) : '/?kind=game'}>
     {#if data.game}<img src={data.game.logo} alt="" /><span>
-        {data.game.name}<small>К выбору игры</small>
+        {data.game.name}<small>Выбрать игру</small>
       </span>{:else}<span class="game-placeholder"><Icon name="grid" /></span><span>
         Все игры<small>Выбрать игру</small>
       </span>{/if}
-  </a>
+    <span class="game-picker-arrow"><Icon name="chevron" size={17} /></span>
+  </a>{/if}
   <nav class="tabs sliding-tabs" aria-label="Каталог" use:slidingIndicator={data.query.kind}>
     <a href={kindLink('mod')} class:active={data.query.kind === 'mod'}>Моды</a>
     <a href={kindLink('modpack')} class:active={data.query.kind === 'modpack'}>Модпаки</a>
-    <a href={kindLink('game')} class:active={data.query.kind === 'game'}>Игры</a>
+    <a href={kindLink('game')} class:active={data.query.kind === 'game'}>{profileCatalog ? 'Выбор игры' : 'Игры'}</a>
   </nav>
   <div class="catalog-controls">
     <button class="filter-button" bind:this={filterButton} onclick={() => (filterOpen = true)}>
@@ -652,7 +669,7 @@
               href={cardLink(card)}
               class="card-button"
               onclick={(e) => {
-                if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+                if (!selectingGame && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
                   e.preventDefault();
                   show(card, e.currentTarget);
                 }
@@ -708,12 +725,12 @@
                   href={cardLink(card)}
                   class="row-toggle"
                   onclick={(e) => {
-                    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+                    if (!selectingGame && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
                       e.preventDefault();
                       show(card, e.currentTarget);
                     }
                   }}
-                  aria-expanded={selected?.id === card.id}
+                  aria-expanded={selectingGame ? undefined : selected?.id === card.id}
                 >
                   <strong>{card.name}</strong>
                 </a>
@@ -722,7 +739,7 @@
               <div class="row-side">
                 <CardMetrics {card} table />
               </div>
-              <button
+              {#if selectingGame}<a class="row-arrow" href={cardLink(card)} aria-label={'Выбрать ' + card.name}><Icon name="chevron" /></a>{:else}<button
                 type="button"
                 class="row-arrow"
                 onclick={(e) => show(card, e.currentTarget)}
@@ -733,7 +750,7 @@
                 {#if selected?.id === card.id}<Icon name="close" />{:else}<Icon
                     name="chevron"
                   />{/if}
-              </button>
+              </button>{/if}
             </div>
             {#if selected?.id === card.id && !mobile}<div
                 class="inline-preview table-preview row-full"
@@ -874,6 +891,12 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     flex: 1;
+  }
+  .game-picker-arrow {
+    display: flex;
+    flex: none;
+    color: var(--secondary);
+    padding-right: 4px;
   }
   .tabs {
     display: flex;

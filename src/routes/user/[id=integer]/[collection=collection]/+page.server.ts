@@ -8,12 +8,14 @@ export const load: PageServerLoad = async (event) => {
   try {
     const author = Number(event.params.id),
       kind = event.params.collection === 'mods' ? 'mod' : 'modpack';
+    const selectingGame = event.url.searchParams.get('select_game') === '1';
+    const catalogKind = selectingGame ? 'game' : kind;
     const [catalog, filters, profile] = await Promise.all([
-      fetchCatalog(event, author, kind),
-      fetchCatalogFilters(event, parseCatalog(event.url.searchParams, author, kind)),
+      fetchCatalog(event, author, catalogKind),
+      fetchCatalogFilters(event, parseCatalog(event.url.searchParams, author, catalogKind)),
       loadProfile(event, author),
     ]);
-    return { ...catalog, ...filters, profile: profile.profile.general };
+    return { ...catalog, ...filters, profile: profile.profile.general, collectionKind: kind, selectingGame };
   } catch (cause) {
     failUpstream(cause);
   }

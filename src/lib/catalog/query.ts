@@ -105,3 +105,36 @@ export function parseCatalog(params: URLSearchParams, authorId?: number, forcedK
   };
 }
 export type CatalogQuery = ReturnType<typeof parseCatalog>;
+
+export function profileGamePickerLink(url: Pick<URL, 'pathname' | 'search'>) {
+  const params = new URLSearchParams({ select_game: '1' });
+  if (url.search) params.set('return_query', url.search.slice(1));
+  return url.pathname + '?' + params;
+}
+
+export function profileGamePickerReturn(url: Pick<URL, 'pathname' | 'search'>) {
+  const search = new URLSearchParams(url.search).get('return_query');
+  return url.pathname + (search ? '?' + search : '');
+}
+
+export function gameFilterLink(url: Pick<URL, 'pathname' | 'search'>, gameId?: number) {
+  const current = new URLSearchParams(url.search);
+  const params = new URLSearchParams(current.get('return_query') ?? '');
+  for (const key of [
+    'game',
+    'game_id',
+    'page',
+    'tags',
+    'excluded_tags',
+    'dependencies',
+    'excluded_dependencies',
+    'excluded_conflicts',
+  ]) {
+    params.delete(key);
+  }
+  params.delete('select_game');
+  params.delete('return_query');
+  if (gameId) params.set('game', String(gameId));
+  const search = params.toString();
+  return url.pathname + (search ? '?' + search : '');
+}

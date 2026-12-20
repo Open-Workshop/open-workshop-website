@@ -1,6 +1,26 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCatalog, catalogKind } from '../../../src/lib/catalog/query.ts';
+import { parseCatalog, catalogKind, gameFilterLink, profileGamePickerLink, profileGamePickerReturn } from '../../../src/lib/catalog/query.ts';
+
+test('changing games preserves the author collection and clears game-specific filters', () => {
+  const url = new URL(
+    'https://example.test/user/1/mods?game_id=2&tags=7&dependencies=4&show_not_public=true&page=3&sort=-rating',
+  );
+  const picker = new URL(profileGamePickerLink(url), url);
+  assert.equal(picker.pathname, '/user/1/mods');
+  assert.equal(picker.searchParams.get('select_game'), '1');
+  assert.equal(profileGamePickerReturn(picker), url.pathname + url.search);
+  picker.searchParams.set('name', 'Factorio');
+  assert.equal(
+    gameFilterLink(picker, 5),
+    '/user/1/mods?show_not_public=true&sort=-rating&game=5',
+  );
+  assert.equal(gameFilterLink(picker), '/user/1/mods?show_not_public=true&sort=-rating');
+  assert.equal(
+    gameFilterLink(new URL('https://example.test/user/1/modpacks?select_game=1'), 5),
+    '/user/1/modpacks?game=5',
+  );
+});
 
 test('preserves links to games, mods and modpacks', () => {
   assert.equal(catalogKind(new URLSearchParams()), 'game');
