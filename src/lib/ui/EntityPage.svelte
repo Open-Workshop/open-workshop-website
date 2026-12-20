@@ -546,6 +546,9 @@
   :global(.pswp__button:hover:enabled) {
     background: #ffffff20;
   }
+  .entity-page {
+    max-width: 1460px;
+  }
   .entity-heading {
     display: flex;
     align-items: flex-start;
