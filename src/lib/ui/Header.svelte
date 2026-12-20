@@ -109,7 +109,7 @@
       {#if session.authenticated}<img
           src={session.profile?.avatar_url || fallbackAvatar}
           alt=""
-        /><span class="desktop-label"><Icon name="chevron" /></span>
+        /><span class="desktop-label account-arrow" class:expanded={menu}><Icon name="chevron" size={14} /></span>
       {:else}<span class="desktop-label"><Icon name="user" />Войти</span>{/if}
       <span class="mobile-label"><Icon name="menu" size={23} /></span>
     </button>
@@ -141,6 +141,7 @@
         {:else}
           <a href="/login" onclick={() => (menu = false)}>Войти или зарегистрироваться</a>
         {/if}
+        <div class="menu-divider mobile-label" role="separator"></div>
         <a class="mobile-label" href="/about">О проекте</a><a class="mobile-label" href="/apis">
           API
         </a>
@@ -215,16 +216,23 @@
   }
   .account {
     position: relative;
-    min-width: 104px;
+    flex-shrink: 0;
   }
   .account-toggle {
-    width: 100%;
     height: 34px;
     border: 1px solid var(--border);
-    padding: 5px 9px;
-    justify-content: flex-start;
+    padding: 3px 6px;
+    gap: 5px;
   }
-  .account-toggle img,
+  .account-toggle[aria-expanded='true'] {
+    background: var(--control);
+  }
+  .account-toggle img {
+    width: 26px;
+    height: 26px;
+    object-fit: cover;
+    border-radius: 4px;
+  }
   .account-menu img {
     width: 29px;
     height: 29px;
@@ -235,6 +243,14 @@
     display: flex;
     align-items: center;
     gap: 8px;
+  }
+  .account-arrow {
+    color: var(--secondary);
+    transform: rotate(90deg);
+    transition: transform 140ms ease;
+  }
+  .account-arrow.expanded {
+    transform: rotate(-90deg);
   }
   .mobile-label,
   .account-menu a.mobile-label,
@@ -250,6 +266,7 @@
     border-radius: 4px;
     padding: 6px 10px;
     height: 34px;
+    min-width: 104px;
   }
   .guest-login:hover {
     background: var(--control);
@@ -283,6 +300,11 @@
   .account-menu button:hover {
     background: var(--control);
     text-decoration: none;
+  }
+  .menu-divider {
+    height: 1px;
+    margin: 4px 8px;
+    background: var(--line);
   }
   @media (max-width: 912px) {
     .site-header {

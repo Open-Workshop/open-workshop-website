@@ -3,6 +3,7 @@ export function scrollCatalog(header: HTMLElement, sidebar: HTMLElement, rail: H
   const siteHeader = document.querySelector<HTMLElement>('.site-header');
   if (!siteHeader) return () => {};
   const mainHeader = siteHeader;
+  const catalogBody = rail.parentElement!;
 
   let previousScroll = window.scrollY;
   let previousTop = sidebar.getBoundingClientRect().top;
@@ -19,7 +20,8 @@ export function scrollCatalog(header: HTMLElement, sidebar: HTMLElement, rail: H
     const top = mainHeader.getBoundingClientRect().bottom;
     const headerHeight = header.getBoundingClientRect().height;
 
-    const visible = upward || scroll === 0 || Boolean(header.querySelector(':focus-visible'));
+    const scrollable = root.scrollHeight > window.innerHeight + 1;
+    const visible = !scrollable || upward || scroll === 0 || Boolean(header.querySelector(':focus-visible'));
     const headerTop = visible ? top : top - headerHeight;
     const panel = sidebar.getBoundingClientRect();
     const bounds = rail.getBoundingClientRect();
@@ -28,15 +30,17 @@ export function scrollCatalog(header: HTMLElement, sidebar: HTMLElement, rail: H
     // Resizing filters alone must never move them. After a shrink, scrolling
     // down holds the current offset until scrolling up uses the free space.
     let offset = previousTop;
-    if (delta > 0) offset = Math.min(previousTop, Math.max(bottomTop, previousTop - delta));
-    if (delta < 0) offset = Math.max(previousTop, Math.min(availableTop, previousTop - delta));
+    if (scroll === 0) offset = bounds.top;
+    else if (delta > 0) offset = Math.min(previousTop, Math.max(bottomTop, previousTop - delta));
+    else if (delta < 0) offset = Math.max(previousTop, Math.min(availableTop, previousTop - delta));
     previousTop = Math.min(bounds.bottom - panel.height, Math.max(bounds.top, offset));
     previousScroll = scroll;
 
     header.style.setProperty('--catalog-header-top', `${headerTop / zoom}px`);
     sidebar.style.setProperty('--filter-top', `${offset / zoom}px`);
-    // Keep the current viewport reachable even when the sidebar was the tallest column.
-    rail.style.minHeight = `${Math.min(bounds.height, Math.max(0, window.innerHeight - bounds.top)) / zoom}px`;
+    // Keep enough space for a shrunken panel to reach the current scroll position.
+    // Release that space once the reader scrolls back up or changes the catalog.
+    rail.style.minHeight = `${Math.max(0, Math.min(bounds.height, previousTop + panel.height - bounds.top)) / zoom}px`;
   }
 
   function schedule() {
@@ -44,7 +48,7 @@ export function scrollCatalog(header: HTMLElement, sidebar: HTMLElement, rail: H
   }
 
   const observer = new ResizeObserver(schedule);
-  for (const element of [siteHeader, header, sidebar, rail]) observer.observe(element);
+  for (const element of [siteHeader, header, sidebar, rail, catalogBody]) observer.observe(element);
   window.addEventListener('scroll', schedule, { passive: true });
   function resize() {
     zoom = Number(getComputedStyle(root).zoom) || 1;
