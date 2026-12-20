@@ -18,7 +18,7 @@ with sync_playwright() as pw:
     page.get_by_text("Загрузить ещё", exact=True).scroll_into_view_if_needed()
     page.wait_for_function("document.querySelectorAll('.card-button').length >= 60")
     page.get_by_role("button", name="Таблица", exact=True).click()
-    page.locator(".row-toggle").first.click()
+    page.locator(".row-toggle .row-image").first.click()
     assert page.locator(".row-full").is_visible()
     page.get_by_role("searchbox", name="Найти игру, мод или модпак").fill("Harmony")
     page.get_by_role("searchbox", name="Найти игру, мод или модпак").press("Enter")
@@ -46,10 +46,17 @@ with sync_playwright() as pw:
     page.locator(".catalog-grid-preview .card-button").click()
     assert page.locator(".catalog-grid-preview .preview-content strong").inner_text() == "Fixture"
     page.keyboard.press("Escape")
-    page.locator(".catalog-row-preview .row-toggle").click()
+    page.locator(".catalog-row-preview .row-toggle .row-side").click()
     assert page.locator(".catalog-row-preview .preview-content strong").inner_text() == "Fixture"
     page.keyboard.press("Escape")
+    assert page.url.endswith('?tab=card')
     page.get_by_role("button", name="Основное").click()
+    page.wait_for_url('**/mod/3/edit')
+    page.go_back()
+    page.wait_for_url('**?tab=card')
+    assert page.locator(".ql-editor strong").inner_text() == "Fixture"
+    page.go_forward()
+    page.wait_for_url('**/mod/3/edit')
     page.get_by_text("Мод #999999", exact=True).wait_for()
     page.get_by_role("textbox", name="Название").fill("Harmony fixture")
     page.get_by_role("button", name="Сохранить", exact=True).click()
@@ -58,11 +65,11 @@ with sync_playwright() as pw:
     assert entity["authors"]["99"]["owner"] is False
     assert entity["dependencies"]["items"][0]["mod_id"] == 999999
     assert entity["conflicts"]["items"] == [999998]
-    page.get_by_role("button", name="Медиа", exact=True).click()
+    assert page.get_by_role("heading", name="Медиа", exact=True).is_visible()
     page.get_by_role("button", name="На обложку").click()
     page.get_by_text("Обложка обновлена").wait_for()
     assert page.request.get("http://127.0.0.1:6672/mods/3").json()["resources"][1]["type"] == "logo"
-    add_image = page.get_by_role("button", name="Добавить изображение", exact=True)
+    add_image = page.locator(".media-panel").get_by_role("button", name="Добавить изображение", exact=True)
     first_media = page.locator('.media-tile').first
     position = first_media.bounding_box()
     add_image.click()
@@ -76,7 +83,7 @@ with sync_playwright() as pw:
     assert page.get_by_label("Тип изображения").input_value() == 'screenshot'
     page.get_by_label("Тип изображения").select_option("logo")
     image=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aU6kAAAAASUVORK5CYII=")
-    page.locator('input[type="file"]').set_input_files({"name":"cover.png","mimeType":"image/png","buffer":image})
+    media_dialog.locator('input[type="file"]').set_input_files({"name":"cover.png","mimeType":"image/png","buffer":image})
     page.get_by_role("button", name="Добавить", exact=True).click()
     page.get_by_text("Изображение добавлено", exact=True).wait_for()
     media=page.request.get("http://127.0.0.1:6672/mods/3").json()["resources"]
@@ -90,6 +97,7 @@ with sync_playwright() as pw:
     after = screenshots.evaluate_all("(tiles)=>tiles.map(t=>t.dataset.sortableMedia)")
     assert after[:2] == before[:2][::-1]
     page.get_by_role('button',name='Версия',exact=True).click()
+    page.wait_for_url('**?tab=version')
     assert page.get_by_text('Порядок изображений обновлён').count() == 0
     page.goto(base + "/mod/3")
     assert page.get_by_role("heading", name="Harmony fixture").is_visible()

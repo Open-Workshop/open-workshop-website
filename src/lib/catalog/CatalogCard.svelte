@@ -13,6 +13,7 @@
     expanded,
     onopen,
     selecting = false,
+    openInNewTab = false,
   }: {
     card: CatalogCard;
     mode?: 'grid' | 'table';
@@ -21,6 +22,7 @@
     expanded?: boolean;
     onopen?: (target: HTMLElement) => void;
     selecting?: boolean;
+    openInNewTab?: boolean;
   } = $props();
   function click(event: MouseEvent) {
     if (!onopen || selecting || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
@@ -40,10 +42,32 @@
       </span>{/if}<CardMetrics {card} />
   </div>
 {/snippet}
+{#snippet tableContent()}
+  <div class="row-image"><CardImage src={card.logo} {hash} /></div>
+  <div class="row-title">
+    <strong>{card.name}</strong>
+    <div class="short">{shortText(card.shortDescription)}</div>
+    {#if card.visibility === 1 || card.visibility === 2}<span class="visibility">
+        {card.visibility === 1 ? 'По ссылке' : 'Приватный'}
+      </span>{/if}
+    <div class="mobile-metrics"><CardMetrics {card} compact /></div>
+  </div>
+  <div class="row-side"><CardMetrics {card} table /></div>
+  {#if href}<span
+      class="row-arrow"
+      class:disclosure={Boolean(onopen && !selecting)}
+      class:expanded
+      aria-hidden="true"
+    >
+      <Icon name="chevron" />
+    </span>{/if}
+{/snippet}
 {#if mode === 'grid'}
   {#if href}<a
       class="card-button"
       {href}
+      target={openInNewTab ? '_blank' : undefined}
+      rel={openInNewTab ? 'noopener' : undefined}
       onclick={click}
       aria-expanded={selecting ? undefined : expanded}
       title={onopen && !selecting ? 'Быстрый просмотр' : undefined}
@@ -53,36 +77,18 @@
   {:else}<div class="card-button card-static">{@render grid()}</div>{/if}
 {:else}
   <div class="table-row">
-    <div class="row-image"><CardImage src={card.logo} {hash} /></div>
-    <div class="row-title">
-      {#if href}<a
-          class="row-toggle"
-          {href}
-          onclick={click}
-          aria-expanded={selecting ? undefined : expanded}
-          title={onopen && !selecting ? 'Быстрый просмотр' : undefined}
-        >
-          <strong>{card.name}</strong>
-        </a>
-      {:else}<strong class="row-toggle">{card.name}</strong>{/if}
-      <div class="short">{shortText(card.shortDescription)}</div>
-      {#if card.visibility === 1 || card.visibility === 2}<span class="visibility">
-          {card.visibility === 1 ? 'По ссылке' : 'Приватный'}
-        </span>{/if}
-      <div class="mobile-metrics"><CardMetrics {card} compact /></div>
-    </div>
-    <div class="row-side"><CardMetrics {card} table /></div>
-    {#if href && selecting}<a class="row-arrow" {href} aria-label={'Выбрать ' + card.name}>
-        <Icon name="chevron" />
-      </a>
-    {:else if onopen && href}<a
-        class="row-arrow"
+    {#if href}<a
+        class="row-toggle row-content"
         {href}
-        aria-label={'Открыть страницу ' + card.name}
-        title="Открыть страницу"
+        target={openInNewTab ? '_blank' : undefined}
+        rel={openInNewTab ? 'noopener' : undefined}
+        onclick={click}
+        aria-expanded={selecting ? undefined : expanded}
+        title={onopen && !selecting ? 'Быстрый просмотр' : undefined}
       >
-        <Icon name="chevron" />
-      </a>{/if}
+        {@render tableContent()}
+      </a>
+    {:else}<div class="row-content">{@render tableContent()}</div>{/if}
   </div>
 {/if}
 
@@ -114,12 +120,25 @@
   }
   .table-row {
     display: flex;
-    align-items: center;
-    gap: 12px;
+    align-items: stretch;
     width: 100%;
     min-height: 54px;
-    padding: 6px 7px;
     text-align: left;
+  }
+  .row-content {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    flex: 1;
+    padding: 6px 7px;
+    border-radius: 3px;
+  }
+  a.row-content:hover,
+  a.row-content:focus-visible {
+    color: var(--text);
+    background: var(--control);
+    text-decoration: none;
   }
   .row-image {
     width: 80px;
@@ -145,16 +164,11 @@
     gap: 4px;
   }
   .row-toggle {
-    display: block;
     color: var(--text);
     background: transparent;
-    padding: 0;
     line-height: 1.1;
     font-size: 15px;
     overflow-wrap: anywhere;
-  }
-  a.row-toggle:hover {
-    background: var(--control);
   }
   .short {
     color: var(--muted);
@@ -184,9 +198,23 @@
   .row-arrow {
     border: 0;
     background: transparent;
-    padding: 4px;
-    align-self: center;
+    padding: 4px 9px;
+    display: flex;
+    align-items: center;
+    flex: none;
     color: var(--muted);
+  }
+  .row-arrow.disclosure {
+    transform: rotate(90deg);
+  }
+  .row-arrow.disclosure.expanded {
+    transform: rotate(-90deg);
+  }
+  .row-arrow {
+    transition: transform 160ms ease;
+  }
+  a.row-content:hover .row-arrow {
+    color: var(--text);
   }
   @media (max-width: 912px) {
     .row-side {

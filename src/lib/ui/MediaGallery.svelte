@@ -7,6 +7,7 @@
 
   let {
     resources,
+    compact = false,
     editable,
     busy,
     onCover,
@@ -14,6 +15,7 @@
     onMove,
   }: {
     resources: Resource[];
+    compact?: boolean;
     editable: boolean;
     busy: boolean;
     onCover: (id: number) => void;
@@ -112,7 +114,7 @@
 </script>
 
 {#if ordered.length}
-  <div class="media-gallery" aria-label="Изображения">
+  <div class="media-gallery" class:compact aria-label="Изображения">
     {#each ordered as resource, index (resource.id)}
       {@const cover = resource.type === 'logo'}
       {@const position = screenshots.findIndex((item) => item.id === resource.id)}
@@ -138,7 +140,6 @@
                 e.currentTarget.setAttribute('src', fallbackImage);
             }}
           />
-          <span class="media-zoom"><Icon name="search" size={17} /></span>
         </button>
         {#if cover}<div class="cover-badge"><Icon name="check" size={14} />Обложка</div>{/if}
         {#if editable}
@@ -245,6 +246,53 @@
     max-width: 980px;
     align-items: start;
   }
+  .media-gallery.compact {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .compact .media-tile:not(.cover) {
+    display: grid;
+    grid-template-columns: minmax(80px, 34%) minmax(0, 1fr);
+    grid-template-areas: 'photo actions' 'photo order';
+    align-items: center;
+  }
+  .compact .media-tile:not(.cover) .media-image {
+    grid-area: photo;
+    align-self: stretch;
+    min-height: 66px;
+    aspect-ratio: auto;
+  }
+  .compact .media-tile:not(.cover) .media-actions {
+    grid-area: actions;
+    padding: 5px 6px;
+    min-height: 36px;
+  }
+  .compact .media-tile:not(.cover) .media-order {
+    grid-area: order;
+    padding: 4px 6px;
+  }
+  .compact .cover-button {
+    font-size: 12px;
+    padding: 5px 6px;
+    flex: 1;
+  }
+  .compact .cover-button :global(svg) {
+    display: none;
+  }
+  .compact .media-icon {
+    width: 28px;
+    height: 28px;
+  }
+  .compact .media-order {
+    gap: 4px;
+  }
+  .compact .media-tile:not(.cover) .media-image img {
+    position: absolute;
+    inset: 0;
+  }
+  .media-image:hover img {
+    filter: brightness(1.08);
+  }
   .media-tile {
     position: relative;
     min-width: 0;
@@ -287,18 +335,6 @@
     width: 100%;
     height: 100%;
     object-fit: contain;
-  }
-  .media-zoom {
-    display: grid;
-    place-items: center;
-    position: absolute;
-    top: 7px;
-    right: 7px;
-    width: 28px;
-    height: 28px;
-    border-radius: 4px;
-    background: #111214d9;
-    color: var(--text);
   }
   .cover-badge {
     position: absolute;
@@ -379,7 +415,24 @@
     color: var(--muted);
     max-width: 980px;
   }
+  @media (max-width: 959px) and (min-width: 601px) {
+    .media-gallery.compact {
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    }
+    .compact .media-tile:not(.cover) {
+      display: block;
+    }
+    .compact .media-tile:not(.cover) .media-image {
+      aspect-ratio: 16/10;
+    }
+  }
   @media (max-width: 460px) {
+    .compact .media-tile:not(.cover) {
+      display: block;
+    }
+    .compact .media-tile:not(.cover) .media-image {
+      aspect-ratio: 16/9;
+    }
     .media-gallery.media-gallery {
       grid-template-columns: 1fr;
     }
@@ -416,10 +469,6 @@
     .cover-label {
       flex: 1;
       font-size: 11px;
-    }
-    .media-zoom {
-      width: 24px;
-      height: 24px;
     }
     .cover-badge {
       left: 5px;

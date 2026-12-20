@@ -6,6 +6,7 @@
   import { managerClient, checked } from '#lib/api/browser.ts';
   import { uploadFile } from '#lib/api/upload.ts';
   import { goto, beforeNavigate } from '$app/navigation';
+  import { page } from '$app/state';
   import { onMount, untrack } from 'svelte';
   import CatalogCardView from '#lib/catalog/CatalogCard.svelte';
   import CatalogPreviewOverlay from '#lib/catalog/CatalogPreviewOverlay.svelte';
@@ -19,7 +20,6 @@
   import { fallbackImage, fallbackAvatar } from '#lib/config.ts';
   import { track } from '#lib/analytics.ts';
   let { data }: { data: PageData } = $props();
-  let tab = $state('general');
   let previewMode = $state<'table' | 'grid' | null>(null);
   let mobilePreview = $state(false);
   let previewTrigger: HTMLElement | null = null;
@@ -56,6 +56,7 @@
   let packMods = $state<(Related & { auto_added: boolean })[]>([]);
   let authors = $state<(Related & { owner: boolean })[]>([]);
   let originalKey = $state('');
+  let editorRevision = $state(0);
   let tagsBusy = $state(false);
   let baseline = $state<ReturnType<typeof draft> | null>(null);
   let saveAtTop = $state(true);
@@ -136,6 +137,33 @@
   function allowed(field: string) {
     return edit[field]?.value ?? false;
   }
+  let tabs = $derived([
+    ['general', 'Основное', 'edit'],
+    ['card', 'Карточка', 'grid'],
+    ['parameters', 'Параметры', 'filter'],
+    ...(mod && allowed('new_version') ? [['version', 'Версия', 'archive']] : []),
+    ...(pack && allowed('title') ? [['composition', 'Состав', 'table']] : []),
+    ...(allowed('authors') ? [['access', 'Доступ', 'user']] : []),
+    ...(game && allowed('tags') ? [['tags', 'Теги игры', 'table']] : []),
+  ]);
+  let requestedTab = $derived((page.shallow?.url ?? page.url).searchParams.get('tab'));
+  let tab = $derived(tabs.some(([key]) => key === requestedTab) ? requestedTab! : 'general');
+  async function switchTab(key: string) {
+    if (busy || tagsBusy || key === tab) return;
+    if (!errorMessage) message = '';
+    previewMode = null;
+    const url = new URL((page.shallow?.url ?? page.url).href);
+    if (key === 'general') url.searchParams.delete('tab');
+    else url.searchParams.set('tab', key);
+    await goto(url, { shallow: true, state: page.state });
+  }
+  $effect(() => {
+    tab;
+    previewMode = null;
+    untrack(() => {
+      if (!errorMessage) message = '';
+    });
+  });
   function draft() {
     return {
       name,
@@ -158,6 +186,10 @@
   );
   let pendingMedia = $derived(mediaFile !== null || mediaUrl.trim() !== '');
   beforeNavigate((navigation) => {
+    if (navigation.shallow && navigation.to?.url.pathname === page.url.pathname) {
+      if (busy || tagsBusy || addMediaOpen) navigation.cancel();
+      return;
+    }
     if (allowLeave || (!dirty && !busy && !tagsBusy && !pendingMedia)) return;
     if (
       navigation.type === 'leave' ||
@@ -751,10 +783,17 @@
 {/snippet}
 
 {#snippet previewActions()}
-  <a href={game ? '/?kind=mod&game=' + game.id : link} class="primary">
+  <a
+    href={game ? '/?kind=mod&game=' + game.id : link}
+    class="primary"
+    target="_blank"
+    rel="noopener"
+  >
     {game ? 'К каталогу игры' : 'Подробнее'}
     <Icon name="chevron" />
-  </a>{#if game}<a href={link}>Об игре <Icon name="chevron" /></a>{/if}
+  </a>{#if game}<a href={link} target="_blank" rel="noopener">
+      Об игре <Icon name="chevron" />
+    </a>{/if}
 {/snippet}
 <svelte:window
   onkeydown={(e) => {
@@ -800,9 +839,25 @@
             </option>
           </select>
         </label>{/if}
-      <a class="cancel-button" href={link}>
-        {dirty ? 'Отмена' : 'Готово'}
-      </a>{#if dirty || !['media', 'tags'].includes(tab)}<button
+      {#if dirty}<button
+          type="button"
+          class="cancel-button"
+          title="Отменить несохранённые изменения"
+          disabled={busy || tagsBusy}
+          onclick={() => {
+            if (!confirm('Отменить несохранённые изменения?')) return;
+            archive = null;
+            excludedAuto = new Set();
+            graphChecked = false;
+            graphConflicts = [];
+            graphMessage = '';
+            originalKey = '';
+            editorRevision++;
+            message = '';
+          }}
+        >
+          Отменить
+        </button>{/if}{#if dirty || tab !== 'tags'}<button
           class="primary"
           disabled={busy || !dirty || tagsBusy}
           onclick={save}
@@ -824,460 +879,405 @@
     </div>{/if}
   <div class="editor-layout entity-editor-layout">
     <nav class="menu-group editor-nav" aria-label="Разделы редактора">
-      {#each [['general', 'Основное', 'edit'], ['card', 'Карточка', 'grid'], ['parameters', 'Параметры', 'filter'], ...(mod && allowed('new_version') ? [['version', 'Версия', 'archive']] : []), ...(pack && allowed('title') ? [['composition', 'Состав', 'table']] : []), ...(allowed('authors') ? [['access', 'Доступ', 'user']] : []), ['media', 'Медиа', 'archive'], ...(game && allowed('tags') ? [['tags', 'Теги игры', 'table']] : [])] as [key, label, icon]}
+      {#each tabs as [key, label, icon]}
         <button
           type="button"
           class:active={tab === key}
           aria-current={tab === key ? 'page' : undefined}
           aria-label={key === 'card' ? 'Карточка каталога' : label}
           disabled={busy || tagsBusy}
-          onclick={() => {
-            if (tab !== key && !errorMessage) message = '';
-            tab = key;
-            previewMode = null;
-          }}
+          onclick={() => switchTab(key)}
         >
           <Icon name={icon} />{label}
         </button>
       {/each}
-      <div class="editor-secondary">
-        <a href={link}><Icon name="link" />Открыть страницу</a>
-        {#if data.permissions.delete.value}<button
-            class="danger"
-            onclick={() => (deleteConfirm = true)}
-          >
-            Удалить
-          </button>{/if}
-      </div>
+      {#if data.permissions.delete.value}<div class="editor-secondary">
+          <button class="danger" onclick={() => (deleteConfirm = true)}> Удалить </button>
+        </div>{/if}
     </nav>
-    <fieldset class="editor-main" disabled={busy}>
-      {#if tab === 'general'}<section class="panel stack">
-          <label class="form-field">
-            <span>Название</span><input
-              bind:value={name}
-              maxlength="128"
-              disabled={!allowed('title') || busy}
-            />
-          </label><RichEditor
-            bind:value={description}
-            html={data.description}
-            label="Полное описание"
-            limit={10000}
-            disabled={!allowed('description') || busy}
-          />
-        </section>
-        {#if mod && allowed('dependencies')}<section class="panel stack">
-            <h2>Зависимости</h2>
-            {#each deps as dep (dep.id)}<div class="relation">
-                <a href={'/mod/' + dep.id}>
-                  {@render relatedImage(dep.logo)}<span>{dep.name}</span>
-                </a><label class="check">
-                  <input type="checkbox" bind:checked={dep.optional} />Необязательная
-                </label><button
-                  aria-label="Удалить зависимость"
-                  onclick={() => (deps = deps.filter((d) => d.id !== dep.id))}
+    {#key editorRevision}<fieldset class="editor-main" disabled={busy}>
+        {#if tab === 'general'}<div class="general-editor">
+            <section class="panel stack general-fields">
+              <div class="mobile-media-link">
+                <button
+                  type="button"
+                  onclick={() =>
+                    document
+                      .getElementById('editor-media')
+                      ?.scrollIntoView({ block: 'start', behavior: 'instant' })}
                 >
-                  ×
+                  <Icon name="image" size={16} />Медиа ({resources.length})
                 </button>
-              </div>{/each}<EntityPicker
-              config={data.config}
-              kind="mod"
-              gameId={selectedGame}
-              placeholder="Добавить зависимость"
-              onselect={(v) => {
-                if (v.id !== mod?.id && !deps.some((d) => d.id === v.id))
-                  deps = [...deps, { ...v, optional: false }];
-              }}
-            />
-            <h2>Конфликты</h2>
-            {#each conflicts as conf (conf.id)}<div class="relation">
-                <a href={'/mod/' + conf.id}>
-                  {@render relatedImage(conf.logo)}<span>{conf.name}</span>
-                </a><button onclick={() => (conflicts = conflicts.filter((c) => c.id !== conf.id))}>
-                  ×
-                </button>
-              </div>{/each}<EntityPicker
-              config={data.config}
-              kind="mod"
-              gameId={selectedGame}
-              placeholder="Добавить конфликт"
-              onselect={(v) => {
-                if (v.id !== mod?.id && !conflicts.some((d) => d.id === v.id))
-                  conflicts = [...conflicts, v];
-              }}
-            />
-          </section>{/if}
-      {:else if tab === 'card'}<section class="panel stack catalog-preview-panel">
-          <h2>Карточка в каталоге</h2>
-          <div class="stack">
-            <h3>Таблица</h3>
-            <div class="catalog-row-preview">
-              <CatalogCardView
-                card={previewCard}
-                mode="table"
-                href={link}
-                expanded={previewMode === 'table'}
-                onopen={(trigger) => togglePreview('table', trigger)}
+              </div>
+              <label class="form-field">
+                <span>Название</span><input
+                  bind:value={name}
+                  maxlength="128"
+                  disabled={!allowed('title') || busy}
+                />
+              </label><RichEditor
+                bind:value={description}
+                html={data.description}
+                label="Полное описание"
+                limit={10000}
+                disabled={!allowed('description') || busy}
               />
-              {#if previewMode === 'table' && !mobilePreview}<CatalogPreviewOverlay
-                  card={previewCard}
-                  mode="table"
-                  onClose={closePreview}
-                >
-                  {#snippet actions()}{@render previewActions()}{/snippet}
-                </CatalogPreviewOverlay>{/if}
-            </div>
+            </section>
+            <section class="panel stack media-panel" id="editor-media">
+              <div class="media-heading">
+                <div>
+                  <h2>Медиа</h2>
+                  <p class="muted">
+                    {#if canManageMedia}Изменения применяются сразу.{/if}
+                  </p>
+                </div>
+                {#if canManageMedia}<button
+                    type="button"
+                    class="primary"
+                    disabled={busy}
+                    onclick={() => {
+                      message = '';
+                      addMediaOpen = true;
+                      mediaType = 'screenshot';
+                    }}
+                  >
+                    <Icon name="plus" />Добавить изображение
+                  </button>{/if}
+              </div>
+              <MediaGallery
+                {resources}
+                compact
+                editable={canManageMedia}
+                {busy}
+                onCover={setCover}
+                onRemove={removeMedia}
+                onMove={moveMedia}
+              />
+            </section>
+            {#if mod && allowed('dependencies')}<section class="panel stack general-relations">
+                <h2>Зависимости</h2>
+                <EntityPicker
+                  config={data.config}
+                  kind="mod"
+                  gameId={selectedGame}
+                  placeholder="Добавить зависимость"
+                  onselect={(v) => {
+                    if (v.id !== mod?.id && !deps.some((d) => d.id === v.id))
+                      deps = [...deps, { ...v, optional: false }];
+                  }}
+                />
+                {#each deps as dep (dep.id)}<div class="relation">
+                    <a href={'/mod/' + dep.id}>
+                      {@render relatedImage(dep.logo)}<span>{dep.name}</span>
+                    </a><label class="check">
+                      <input type="checkbox" bind:checked={dep.optional} />Необязательная
+                    </label><button
+                      aria-label="Удалить зависимость"
+                      onclick={() => (deps = deps.filter((d) => d.id !== dep.id))}
+                    >
+                      ×
+                    </button>
+                  </div>{/each}
+                <h2>Конфликты</h2>
+                <EntityPicker
+                  config={data.config}
+                  kind="mod"
+                  gameId={selectedGame}
+                  placeholder="Добавить конфликт"
+                  onselect={(v) => {
+                    if (v.id !== mod?.id && !conflicts.some((d) => d.id === v.id))
+                      conflicts = [...conflicts, v];
+                  }}
+                />
+                {#each conflicts as conf (conf.id)}<div class="relation">
+                    <a href={'/mod/' + conf.id}>
+                      {@render relatedImage(conf.logo)}<span>{conf.name}</span>
+                    </a><button
+                      onclick={() => (conflicts = conflicts.filter((c) => c.id !== conf.id))}
+                    >
+                      ×
+                    </button>
+                  </div>{/each}
+              </section>{/if}
           </div>
-          <div class="catalog-preview-split">
-            <div class="stack card-preview-sample">
-              <h3>Карточка</h3>
-              <div class="catalog-grid-preview">
+        {:else if tab === 'card'}<section class="panel stack catalog-preview-panel">
+            <h2>Карточка в каталоге</h2>
+            <div class="stack">
+              <h3>Таблица</h3>
+              <div class="catalog-row-preview">
                 <CatalogCardView
                   card={previewCard}
+                  mode="table"
                   href={link}
-                  expanded={previewMode === 'grid'}
-                  onopen={(trigger) => togglePreview('grid', trigger)}
-                />{#if previewMode === 'grid' && !mobilePreview}<CatalogPreviewOverlay
+                  openInNewTab
+                  expanded={previewMode === 'table'}
+                  onopen={(trigger) => togglePreview('table', trigger)}
+                />
+                {#if previewMode === 'table' && !mobilePreview}<CatalogPreviewOverlay
                     card={previewCard}
+                    mode="table"
                     onClose={closePreview}
                   >
                     {#snippet actions()}{@render previewActions()}{/snippet}
                   </CatalogPreviewOverlay>{/if}
               </div>
             </div>
-            <div class="short-editor">
-              <RichEditor
-                bind:value={short}
-                html={data.shortHtml}
-                label="Краткое описание"
-                limit={256}
-                disabled={!allowed('short_description') || busy}
+            <div class="catalog-preview-split">
+              <div class="stack card-preview-sample">
+                <h3>Карточка</h3>
+                <div class="catalog-grid-preview">
+                  <CatalogCardView
+                    card={previewCard}
+                    href={link}
+                    openInNewTab
+                    expanded={previewMode === 'grid'}
+                    onopen={(trigger) => togglePreview('grid', trigger)}
+                  />{#if previewMode === 'grid' && !mobilePreview}<CatalogPreviewOverlay
+                      card={previewCard}
+                      onClose={closePreview}
+                    >
+                      {#snippet actions()}{@render previewActions()}{/snippet}
+                    </CatalogPreviewOverlay>{/if}
+                </div>
+              </div>
+              <div class="short-editor">
+                <RichEditor
+                  bind:value={short}
+                  html={data.shortHtml}
+                  label="Краткое описание"
+                  limit={256}
+                  disabled={!allowed('short_description') || busy}
+                />
+              </div>
+            </div>
+          </section>
+        {:else if tab === 'parameters'}
+          <section class="panel stack">
+            {#if entity}<label class="check">
+                <input type="checkbox" bind:checked={adult} disabled={!allowed('title')} />Контент
+                18+
+              </label>{/if}
+            {#if game}<label class="form-field">
+                <span>Тип</span><select bind:value={gameType} disabled={!allowed('title')}>
+                  <option value="game">Игра</option><option value="app">Приложение</option>
+                </select>
+              </label>
+              <h3>Жанры</h3>
+              <div class="chips">
+                {#each genres as genre}<button
+                    class="tag"
+                    onclick={() => (genres = genres.filter((v) => v.id !== genre.id))}
+                    disabled={!allowed('genres')}
+                  >
+                    {genre.name} ×
+                  </button>{/each}
+              </div>
+              {#if allowed('genres')}<EntityPicker
+                  config={data.config}
+                  kind="genre"
+                  placeholder="Добавить жанр"
+                  onselect={(v) => {
+                    if (!genres.some((g) => g.id === v.id)) genres = [...genres, v];
+                  }}
+                />{/if}{/if}
+          </section>
+        {:else if tab === 'version'}
+          {#if mod && allowed('new_version')}<section class="panel stack">
+              <h2>Файлы мода</h2>
+              <p class="muted">
+                Текущий архив: {formatSize(mod.size_direct)} · Обновлён {dateLabel(
+                  mod.file_updated_at ?? mod.updated_at,
+                ).split(' · ')[0]}
+              </p>
+              <h3>Загрузить новую версию</h3>
+              <FilePicker
+                label="Архив ZIP"
+                accept=".zip,application/zip"
+                bind:file={archive}
+                disabled={busy}
               />
-            </div>
-          </div>
-        </section>
-      {:else if tab === 'parameters'}
-        <section class="panel stack">
-          {#if entity}<label class="check">
-              <input type="checkbox" bind:checked={adult} disabled={!allowed('title')} />Контент 18+
-            </label>{/if}
-          {#if game}<label class="form-field">
-              <span>Тип</span><select bind:value={gameType} disabled={!allowed('title')}>
-                <option value="game">Игра</option><option value="app">Приложение</option>
-              </select>
-            </label>
-            <h3>Жанры</h3>
-            <div class="chips">
-              {#each genres as genre}<button
-                  class="tag"
-                  onclick={() => (genres = genres.filter((v) => v.id !== genre.id))}
-                  disabled={!allowed('genres')}
-                >
-                  {genre.name} ×
-                </button>{/each}
-            </div>
-            {#if allowed('genres')}<EntityPicker
+            </section>{/if}
+        {:else if tab === 'composition'}
+          {#if pack && allowed('title')}<section class="panel stack">
+              <h2>Состав модпака <span class="muted">({packMods.length})</span></h2>
+              <EntityPicker
                 config={data.config}
-                kind="genre"
-                placeholder="Добавить жанр"
+                kind="mod"
+                gameId={selectedGame}
+                placeholder="Добавить мод"
                 onselect={(v) => {
-                  if (!genres.some((g) => g.id === v.id)) genres = [...genres, v];
-                }}
-              />{/if}{/if}
-        </section>
-      {:else if tab === 'version'}
-        {#if mod && allowed('new_version')}<section class="panel stack">
-            <h2>Файлы мода</h2>
-            <p class="muted">
-              Текущий архив: {formatSize(mod.size_direct)} · Обновлён {dateLabel(
-                mod.file_updated_at ?? mod.updated_at,
-              ).split(' · ')[0]}
-            </p>
-            <h3>Загрузить новую версию</h3>
-            <FilePicker
-              label="Архив ZIP"
-              accept=".zip,application/zip"
-              bind:file={archive}
-              disabled={busy}
-            />
-          </section>{/if}
-      {:else if tab === 'composition'}
-        {#if pack && allowed('title')}<section class="panel stack">
-            <h2>Состав модпака <span class="muted">({packMods.length})</span></h2>
-            <EntityPicker
-              config={data.config}
-              kind="mod"
-              gameId={selectedGame}
-              placeholder="Добавить мод"
-              onselect={(v) => {
-                if (busy) return;
-                excludedAuto.delete(v.id);
-                if (!packMods.some((d) => d.id === v.id)) {
-                  packMods = [...packMods, { ...v, auto_added: false }];
-                  void checkPack();
-                }
-              }}
-            />
-            <button onclick={checkPack} disabled={busy}>
-              Проверить зависимости и конфликты
-            </button>{#if graphChecked}<p
-                role="status"
-                class:error-text={graphConflicts.length > 0}
-                class="muted"
-              >
-                {graphMessage}
-              </p>{/if}{#each graphConflicts as conflict}<p class="notice error">
-                {conflict}
-              </p>{/each}
-            {#each packMods as item, index (item.id)}<div class="relation">
-                <a href={'/mod/' + item.id}>
-                  {@render relatedImage(item.logo)}
-                  <span>
-                    {item.name}{#if item.auto_added}<small class="muted">Автоматически</small>{/if}
-                  </span>
-                </a><button
-                  onclick={() => movePack(index, -1)}
-                  aria-label="Выше"
-                  disabled={index === 0}
-                >
-                  ↑
-                </button><button
-                  onclick={() => movePack(index, 1)}
-                  aria-label="Ниже"
-                  disabled={index === packMods.length - 1}
-                >
-                  ↓
-                </button><button
-                  onclick={() => {
-                    if (busy) return;
-                    excludedAuto.add(item.id);
-                    packMods = packMods.filter((v) => v.id !== item.id);
+                  if (busy) return;
+                  excludedAuto.delete(v.id);
+                  if (!packMods.some((d) => d.id === v.id)) {
+                    packMods = [...packMods, { ...v, auto_added: false }];
                     void checkPack();
-                  }}
-                  aria-label="Удалить"
+                  }
+                }}
+              />
+              <button onclick={checkPack} disabled={busy}>
+                Проверить зависимости и конфликты
+              </button>{#if graphChecked}<p
+                  role="status"
+                  class:error-text={graphConflicts.length > 0}
+                  class="muted"
                 >
-                  ×
-                </button>
-              </div>{/each}
-          </section>{/if}
-      {:else if tab === 'access'}
-        {#if allowed('authors')}<section class="panel stack">
-            <h2>Авторы</h2>
-            <p class="muted">Изменения списка авторов вступят в силу после сохранения.</p>
-            {#each authors as author (author.id)}<div class="relation">
-                <a href={'/user/' + author.id}>
-                  {@render relatedImage(author.logo, true)}<span>{author.name}</span>
-                </a><label class="check">
-                  <input type="checkbox" bind:checked={author.owner} />Владелец
-                </label><button
-                  onclick={() => (authors = authors.filter((v) => v.id !== author.id))}
-                >
-                  ×
-                </button>
-              </div>{/each}<EntityPicker
-              config={data.config}
-              kind="profile"
-              placeholder="Найти пользователя"
-              onselect={(v) => {
-                if (!authors.some((a) => a.id === v.id))
-                  authors = [...authors, { ...v, owner: false }];
-              }}
-            />
-          </section>{/if}
-        {#if game && allowed('authors')}<section class="panel stack">
-            <h2>Модераторы модов игры</h2>
-            <p class="muted">Права модераторов применяются сразу.</p>
-            {#each data.moderators as moderator (moderator.user_id)}<div class="relation">
-                <a href={'/user/' + moderator.user_id}>
-                  Пользователь #{moderator.user_id} · {data.rightsSets.find(
-                    (set) => set.id === moderator.rights_set_id,
-                  )?.name ?? moderator.rights_set_id}
-                </a><button
-                  onclick={() => {
-                    moderatorUser = { id: moderator.user_id, name: '#' + moderator.user_id };
-                    moderatorSet = moderator.rights_set_id;
-                    moderatorOverride = moderator.permissions_override ?? '';
-                  }}
-                >
-                  Изменить
-                </button><button onclick={() => removeModerator(moderator.user_id)} disabled={busy}>
-                  ×
-                </button>
-              </div>{/each}{#if moderatorUser}<p>
-                {moderatorUser.name} <button onclick={() => (moderatorUser = null)}>×</button>
-              </p>{:else}<EntityPicker
+                  {graphMessage}
+                </p>{/if}{#each graphConflicts as conflict}<p class="notice error">
+                  {conflict}
+                </p>{/each}
+              {#each packMods as item, index (item.id)}<div class="relation">
+                  <a href={'/mod/' + item.id}>
+                    {@render relatedImage(item.logo)}
+                    <span>
+                      {item.name}{#if item.auto_added}<small class="muted">
+                          Автоматически
+                        </small>{/if}
+                    </span>
+                  </a><button
+                    onclick={() => movePack(index, -1)}
+                    aria-label="Выше"
+                    disabled={index === 0}
+                  >
+                    ↑
+                  </button><button
+                    onclick={() => movePack(index, 1)}
+                    aria-label="Ниже"
+                    disabled={index === packMods.length - 1}
+                  >
+                    ↓
+                  </button><button
+                    onclick={() => {
+                      if (busy) return;
+                      excludedAuto.add(item.id);
+                      packMods = packMods.filter((v) => v.id !== item.id);
+                      void checkPack();
+                    }}
+                    aria-label="Удалить"
+                  >
+                    ×
+                  </button>
+                </div>{/each}
+            </section>{/if}
+        {:else if tab === 'access'}
+          {#if allowed('authors')}<section class="panel stack">
+              <h2>Авторы</h2>
+              <p class="muted">Изменения списка авторов вступят в силу после сохранения.</p>
+              <EntityPicker
                 config={data.config}
                 kind="profile"
-                placeholder="Выбрать модератора"
-                onselect={(v) => (moderatorUser = v)}
-              />{/if}<label class="form-field">
-              <span>Набор прав</span><select bind:value={moderatorSet}>
-                <option value={null}>По умолчанию</option>{#each data.rightsSets as set}<option
-                    value={set.id}
-                  >
-                    {set.name}
-                  </option>{/each}
-              </select>
-            </label><label class="form-field">
-              <span>Индивидуальные права</span><textarea rows="3" bind:value={moderatorOverride}
-              ></textarea>
-            </label><button onclick={setModerator} disabled={!moderatorUser || busy}>
-              Сохранить модератора
-            </button>
-          </section>{/if}
-      {:else if tab === 'media'}
-        <section class="panel stack media-panel">
-          <div class="media-heading">
-            <div>
-              <h2>Изображения</h2>
-              <p class="muted">
-                {#if canManageMedia}Изменения применяются сразу.{/if}
-              </p>
-            </div>
-            {#if canManageMedia}<button
-                type="button"
-                class="primary"
-                disabled={busy}
-                onclick={() => {
-                  message = '';
-                  addMediaOpen = true;
-                  mediaType = 'screenshot';
-                }}
-              >
-                <Icon name="plus" />Добавить изображение
-              </button>{/if}
-          </div>
-          {#if canManageMedia && addMediaOpen}<dialog
-              class="media-dialog"
-              aria-labelledby="media-dialog-title"
-              use:openMediaDialog
-              oncancel={(event) => {
-                event.preventDefault();
-                closeMediaDialog();
-              }}
-            >
-              <section class="panel stack media-add">
-                <div class="media-dialog-heading">
-                  <h2 id="media-dialog-title">Добавить изображение</h2>
-                  <button
-                    type="button"
-                    aria-label="Закрыть"
-                    disabled={busy}
-                    onclick={closeMediaDialog}
-                  >
-                    <Icon name="close" />
-                  </button>
-                </div>
-                <label class="form-field">
-                  <span>Куда добавить</span><select
-                    bind:value={mediaType}
-                    disabled={busy}
-                    aria-label="Тип изображения"
-                  >
-                    <option value="screenshot">Галерея</option><option value="logo">Обложка</option>
-                  </select>
-                </label>
-                <FilePicker
-                  label="Файл изображения"
-                  accept="image/*"
-                  bind:file={mediaFile}
-                  disabled={busy || Boolean(mediaUrl.trim())}
-                />
-                <label class="form-field">
-                  <span>Или ссылка</span><input
-                    type="url"
-                    placeholder="https://…"
-                    aria-label="URL изображения"
-                    bind:value={mediaUrl}
-                    disabled={busy || Boolean(mediaFile)}
-                  />
-                </label>
-                {#if stage}<div class="notice" role="status">
-                    {stage}<progress max="100" value={progress}></progress>
-                  </div>{/if}
-                {#if message && errorMessage}<p class="notice error" role="alert">{message}</p>{/if}
-                <div class="media-add-actions">
-                  <button type="button" onclick={closeMediaDialog} disabled={busy}>
-                    Отмена
-                  </button><button
-                    type="button"
-                    class="primary"
-                    disabled={busy ||
-                      (!mediaFile && !mediaUrl.trim()) ||
-                      Boolean(mediaFile && mediaUrl.trim())}
-                    onclick={addMedia}
-                  >
-                    Добавить
-                  </button>
-                </div>
-              </section>
-            </dialog>{/if}
-          <MediaGallery
-            {resources}
-            editable={canManageMedia}
-            {busy}
-            onCover={setCover}
-            onRemove={removeMedia}
-            onMove={moveMedia}
-          />
-        </section>
-      {/if}
-      {#if tab === 'parameters'}
-        {#if !game && selectedGame}<section class="panel stack">
-            <h2>Теги</h2>
-            <div class="chips">
-              {#each tags as tag (tag.id)}<button
-                  class="tag"
-                  disabled={!(allowed('tags') || (pack && allowed('title')))}
-                  onclick={() => (tags = tags.filter((v) => v.id !== tag.id))}
-                >
-                  {tag.name} ×
-                </button>{/each}
-            </div>
-            {#if allowed('tags') || (pack && allowed('title'))}<EntityPicker
-                config={data.config}
-                kind="tag"
-                gameId={selectedGame}
-                placeholder="Выбрать тег"
+                placeholder="Найти пользователя"
                 onselect={(v) => {
-                  if (!tags.some((t) => t.id === v.id))
-                    tags = [...tags, { ...v, game_id: selectedGame! }];
+                  if (!authors.some((a) => a.id === v.id))
+                    authors = [...authors, { ...v, owner: false }];
                 }}
-              />{/if}
-          </section>{/if}
-        {#if mod}<section class="panel stack">
-            <h2>Ссылки</h2>
-            <label class="form-field">
-              <span>Git</span><input
-                type="url"
-                bind:value={gitUrl}
-                disabled={!allowed('title')}
-                placeholder="https://github.com/"
               />
-            </label>
-          </section>{/if}
-      {/if}
-      {#if game && allowed('tags')}<div hidden={tab !== 'tags'}>
-          <GameTagsEditor
-            config={data.config}
-            gameId={game.id}
-            initialTags={game.tags ?? []}
-            initialGroups={data.groups}
-            bind:busy={tagsBusy}
-          />
-        </div>{/if}
-    </fieldset>
-    <div class="editor-secondary-mobile">
-      <a href={link}>
-        <Icon name="link" />Открыть страницу
-      </a>{#if data.permissions.delete.value}<button
-          class="danger"
-          disabled={busy}
-          onclick={() => (deleteConfirm = true)}
-        >
+              {#each authors as author (author.id)}<div class="relation">
+                  <a href={'/user/' + author.id}>
+                    {@render relatedImage(author.logo, true)}<span>{author.name}</span>
+                  </a><label class="check">
+                    <input type="checkbox" bind:checked={author.owner} />Владелец
+                  </label><button
+                    onclick={() => (authors = authors.filter((v) => v.id !== author.id))}
+                  >
+                    ×
+                  </button>
+                </div>{/each}
+            </section>{/if}
+          {#if game && allowed('authors')}<section class="panel stack">
+              <h2>Модераторы модов игры</h2>
+              <p class="muted">Права модераторов применяются сразу.</p>
+              {#each data.moderators as moderator (moderator.user_id)}<div class="relation">
+                  <a href={'/user/' + moderator.user_id}>
+                    Пользователь #{moderator.user_id} · {data.rightsSets.find(
+                      (set) => set.id === moderator.rights_set_id,
+                    )?.name ?? moderator.rights_set_id}
+                  </a><button
+                    onclick={() => {
+                      moderatorUser = { id: moderator.user_id, name: '#' + moderator.user_id };
+                      moderatorSet = moderator.rights_set_id;
+                      moderatorOverride = moderator.permissions_override ?? '';
+                    }}
+                  >
+                    Изменить
+                  </button><button
+                    onclick={() => removeModerator(moderator.user_id)}
+                    disabled={busy}
+                  >
+                    ×
+                  </button>
+                </div>{/each}{#if moderatorUser}<p>
+                  {moderatorUser.name} <button onclick={() => (moderatorUser = null)}>×</button>
+                </p>{:else}<EntityPicker
+                  config={data.config}
+                  kind="profile"
+                  placeholder="Выбрать модератора"
+                  onselect={(v) => (moderatorUser = v)}
+                />{/if}<label class="form-field">
+                <span>Набор прав</span><select bind:value={moderatorSet}>
+                  <option value={null}>По умолчанию</option>{#each data.rightsSets as set}<option
+                      value={set.id}
+                    >
+                      {set.name}
+                    </option>{/each}
+                </select>
+              </label><label class="form-field">
+                <span>Индивидуальные права</span><textarea rows="3" bind:value={moderatorOverride}
+                ></textarea>
+              </label><button onclick={setModerator} disabled={!moderatorUser || busy}>
+                Сохранить модератора
+              </button>
+            </section>{/if}
+        {/if}
+        {#if tab === 'parameters'}
+          {#if !game && selectedGame}<section class="panel stack">
+              <h2>Теги</h2>
+              <div class="chips">
+                {#each tags as tag (tag.id)}<button
+                    class="tag"
+                    disabled={!(allowed('tags') || (pack && allowed('title')))}
+                    onclick={() => (tags = tags.filter((v) => v.id !== tag.id))}
+                  >
+                    {tag.name} ×
+                  </button>{/each}
+              </div>
+              {#if allowed('tags') || (pack && allowed('title'))}<EntityPicker
+                  config={data.config}
+                  kind="tag"
+                  gameId={selectedGame}
+                  placeholder="Выбрать тег"
+                  onselect={(v) => {
+                    if (!tags.some((t) => t.id === v.id))
+                      tags = [...tags, { ...v, game_id: selectedGame! }];
+                  }}
+                />{/if}
+            </section>{/if}
+          {#if mod}<section class="panel stack">
+              <h2>Ссылки</h2>
+              <label class="form-field">
+                <span>Git</span><input
+                  type="url"
+                  bind:value={gitUrl}
+                  disabled={!allowed('title')}
+                  placeholder="https://github.com/"
+                />
+              </label>
+            </section>{/if}
+        {/if}
+        {#if game && allowed('tags')}<div hidden={tab !== 'tags'}>
+            <GameTagsEditor
+              config={data.config}
+              gameId={game.id}
+              initialTags={game.tags ?? []}
+              initialGroups={data.groups}
+              bind:busy={tagsBusy}
+            />
+          </div>{/if}
+      </fieldset>{/key}
+    {#if data.permissions.delete.value}<div class="editor-secondary-mobile">
+        <button class="danger" disabled={busy} onclick={() => (deleteConfirm = true)}>
           Удалить
-        </button>{/if}
-    </div>
+        </button>
+      </div>{/if}
   </div>
   {#if dirty && !saveAtTop}<div class="editor-bottom">
       <span class="muted">Не сохранено</span><button
@@ -1297,6 +1297,66 @@
   >
     {#snippet actions()}{@render previewActions()}{/snippet}
   </CatalogPreviewOverlay>{/if}
+{#if canManageMedia && addMediaOpen}<dialog
+    class="media-dialog"
+    aria-labelledby="media-dialog-title"
+    use:openMediaDialog
+    oncancel={(event) => {
+      event.preventDefault();
+      closeMediaDialog();
+    }}
+  >
+    <section class="panel stack media-add">
+      <div class="media-dialog-heading">
+        <h2 id="media-dialog-title">Добавить изображение</h2>
+        <button type="button" aria-label="Закрыть" disabled={busy} onclick={closeMediaDialog}>
+          <Icon name="close" />
+        </button>
+      </div>
+      <label class="form-field">
+        <span>Куда добавить</span><select
+          bind:value={mediaType}
+          disabled={busy}
+          aria-label="Тип изображения"
+        >
+          <option value="screenshot">Галерея</option><option value="logo"> Обложка </option>
+        </select>
+      </label>
+      <FilePicker
+        label="Файл изображения"
+        accept="image/*"
+        bind:file={mediaFile}
+        disabled={busy || Boolean(mediaUrl.trim())}
+      />
+      <label class="form-field">
+        <span>Или ссылка</span><input
+          type="url"
+          placeholder="https://…"
+          aria-label="URL изображения"
+          bind:value={mediaUrl}
+          disabled={busy || Boolean(mediaFile)}
+        />
+      </label>
+      {#if stage}<div class="notice" role="status">
+          {stage}<progress max="100" value={progress}></progress>
+        </div>{/if}
+      {#if message && errorMessage}<p class="notice error" role="alert">
+          {message}
+        </p>{/if}
+      <div class="media-add-actions">
+        <button type="button" onclick={closeMediaDialog} disabled={busy}> Отмена </button><button
+          type="button"
+          class="primary"
+          disabled={busy ||
+            (!mediaFile && !mediaUrl.trim()) ||
+            Boolean(mediaFile && mediaUrl.trim())}
+          onclick={addMedia}
+        >
+          Добавить
+        </button>
+      </div>
+    </section>
+  </dialog>{/if}
 {#if deleteConfirm}<dialog
     class="modal"
     bind:this={deleteDialog}
@@ -1654,6 +1714,65 @@
     .editor-layout > .editor-nav > button :global(svg) {
       width: 15px;
       flex: none;
+    }
+  }
+  .mobile-media-link {
+    display: none;
+  }
+  .media-panel {
+    scroll-margin-top: 68px;
+  }
+  @media (max-width: 959px) {
+    .mobile-media-link {
+      display: flex;
+      justify-content: flex-end;
+    }
+    .mobile-media-link button {
+      gap: 5px;
+      font-size: 13px;
+      padding: 5px 8px;
+    }
+  }
+  .general-editor {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+  .general-editor > .panel {
+    width: 100%;
+  }
+  .general-fields {
+    grid-area: fields;
+  }
+  .media-panel {
+    grid-area: media;
+  }
+  .general-relations {
+    grid-area: relations;
+  }
+  .general-editor {
+    grid-template-areas: 'fields' 'media' 'relations';
+  }
+  @media (min-width: 960px) {
+    .general-editor {
+      grid-template-columns: minmax(0, 1fr) minmax(260px, min(33%, 360px));
+      grid-template-areas: 'fields media' 'relations media';
+      gap: 20px 24px;
+    }
+    .general-fields,
+    .general-relations {
+      background: transparent;
+      border: 0;
+      padding: 16px 0;
+    }
+    .media-panel {
+      padding: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .media-heading > button {
+      width: 100%;
     }
   }
   .media-heading {
