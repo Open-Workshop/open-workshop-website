@@ -1,6 +1,7 @@
 <script lang="ts">
   let { name, size = 18 }: { name: string; size?: number } = $props();
   const paths: Record<string, string> = {
+    copy: 'M8 8h12v12H8zM16 8V4H4v12h4',
     help: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Zm-3-13a3 3 0 1 1 5 2.2c-1.6 1.1-2 1.6-2 3.3M12 18h.01',
     image: 'M3 4h18v16H3zM3 17l5-5 4 4 3-3 6 6M16 8h.1',
     expand: 'M6 9l6 6 6-6',

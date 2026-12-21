@@ -90,6 +90,15 @@ with sync_playwright() as pw:
     guide.click()
     dialog = page.get_by_role('dialog', name='Гайд по форматированию')
     dialog.wait_for()
+    dialog.get_by_role('button', name='Список', exact=True).click()
+    assert dialog.locator('.guide-result li').all_inner_texts() == ['Первый пункт', 'Второй пункт']
+    assert '[list]' in dialog.locator('.guide-source code').inner_text()
+    dialog.get_by_role('searchbox', name='Найти форматирование').fill('таблица')
+    assert dialog.get_by_role('heading', name='Таблица', exact=True).is_visible()
+    dialog.get_by_role('searchbox', name='Найти форматирование').fill('nonexistentformat')
+    assert dialog.get_by_text('Ничего не найдено', exact=True).is_visible()
+    dialog.get_by_role('button', name='Очистить поиск').last.click()
+    assert dialog.get_by_role('heading', name='Список', exact=True).is_visible()
     dialog.get_by_role('button', name='Закрыть гайд').click()
     dialog.wait_for(state='hidden')
     assert editor.locator('table td').all_inner_texts() == ['A', 'B']
