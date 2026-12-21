@@ -8,10 +8,12 @@ export async function uploadFile(
   body: M['UploadCreate'],
   file: File,
   onState: (value: string, progress: number) => void,
+  options: { transfer?: M['UploadRead']; onCreated?: (transfer: M['UploadRead']) => void } = {},
 ) {
   const client = managerClient(config);
-  const transfer = checked(await client.POST('/uploads', { body }));
+  const transfer = options.transfer ?? checked(await client.POST('/uploads', { body }));
   if (!transfer) throw new Error('Сервис не выдал задание загрузки');
+  if (!options.transfer) options.onCreated?.(transfer);
   const { uploadQueued, waitForUpload } = createTransferClient(config);
   await uploadQueued(transfer, file, {
     onState: (event: {

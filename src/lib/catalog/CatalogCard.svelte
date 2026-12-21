@@ -13,7 +13,7 @@
     expanded,
     onopen,
     selecting = false,
-    openInNewTab = false,
+    previewOnly = false,
   }: {
     card: CatalogCard;
     mode?: 'grid' | 'table';
@@ -22,7 +22,7 @@
     expanded?: boolean;
     onopen?: (target: HTMLElement) => void;
     selecting?: boolean;
-    openInNewTab?: boolean;
+    previewOnly?: boolean;
   } = $props();
   function click(event: MouseEvent) {
     if (!onopen || selecting || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
@@ -63,11 +63,17 @@
     </span>{/if}
 {/snippet}
 {#if mode === 'grid'}
-  {#if href}<a
+  {#if previewOnly && onopen}<button
+      class="card-button preview-button"
+      type="button"
+      aria-expanded={expanded}
+      onclick={(event) => onopen?.(event.currentTarget)}
+      title="Быстрый просмотр"
+    >
+      {@render grid()}
+    </button>{:else if href}<a
       class="card-button"
       {href}
-      target={openInNewTab ? '_blank' : undefined}
-      rel={openInNewTab ? 'noopener' : undefined}
       onclick={click}
       aria-expanded={selecting ? undefined : expanded}
       title={onopen && !selecting ? 'Быстрый просмотр' : undefined}
@@ -77,11 +83,17 @@
   {:else}<div class="card-button card-static">{@render grid()}</div>{/if}
 {:else}
   <div class="table-row">
-    {#if href}<a
+    {#if previewOnly && onopen}<button
+        class="row-toggle row-content preview-button"
+        type="button"
+        aria-expanded={expanded}
+        onclick={(event) => onopen?.(event.currentTarget)}
+        title="Быстрый просмотр"
+      >
+        {@render tableContent()}
+      </button>{:else if href}<a
         class="row-toggle row-content"
         {href}
-        target={openInNewTab ? '_blank' : undefined}
-        rel={openInNewTab ? 'noopener' : undefined}
         onclick={click}
         aria-expanded={selecting ? undefined : expanded}
         title={onopen && !selecting ? 'Быстрый просмотр' : undefined}
@@ -103,7 +115,7 @@
     border-radius: 3px;
     overflow: hidden;
   }
-  a.card-button:hover {
+  :is(a, button).card-button:hover {
     background: var(--control);
     color: var(--text);
   }
@@ -134,8 +146,8 @@
     padding: 6px 7px;
     border-radius: 3px;
   }
-  a.row-content:hover,
-  a.row-content:focus-visible {
+  :is(a, button).row-content:hover,
+  :is(a, button).row-content:focus-visible {
     color: var(--text);
     background: var(--control);
     text-decoration: none;
@@ -204,6 +216,10 @@
     flex: none;
     color: var(--muted);
   }
+  .preview-button {
+    border: 0;
+    text-align: left;
+  }
   .row-arrow.disclosure {
     transform: rotate(90deg);
   }
@@ -213,7 +229,7 @@
   .row-arrow {
     transition: transform 160ms ease;
   }
-  a.row-content:hover .row-arrow {
+  :is(a, button).row-content:hover .row-arrow {
     color: var(--text);
   }
   @media (max-width: 912px) {

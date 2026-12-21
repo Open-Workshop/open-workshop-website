@@ -7,7 +7,7 @@
   import { uploadFile } from '#lib/api/upload.ts';
   import { goto, beforeNavigate } from '$app/navigation';
   import { page } from '$app/state';
-  import { onMount, untrack } from 'svelte';
+  import { onMount, onDestroy, untrack } from 'svelte';
   import CatalogCardView from '#lib/catalog/CatalogCard.svelte';
   import CatalogPreviewOverlay from '#lib/catalog/CatalogPreviewOverlay.svelte';
   import { toHtml } from '#lib/description-codec.js';
@@ -49,7 +49,32 @@
   let gameType = $state<'game' | 'app'>('game');
   let tags = $state<M['TagRead'][]>([]);
   let genres = $state<M['GenreRead'][]>([]);
+  let tagGroups = $derived(
+    Array.from(
+      new Map(tags.map((tag) => [tag.group?.id ?? 0, tag.group?.name ?? 'Основные'])),
+    ).sort((a, b) => (a[0] === 0 ? -1 : b[0] === 0 ? 1 : a[1].localeCompare(b[1]))),
+  );
   let resources = $state<Resource[]>(untrack(() => [...data.resources]));
+  let savedResources = $state<Resource[]>([]);
+  let nextLocalResourceId = -1;
+  let abandonedUploads = $state(0);
+  const localFiles = new Map<number, { file: File; url: string; transfer?: M['UploadRead'] }>();
+  function releaseLocalFile(id: number) {
+    const local = localFiles.get(id);
+    if (local) URL.revokeObjectURL(local.url);
+    localFiles.delete(id);
+    if (local?.transfer && !resources.some((item) => item.id === id))
+      abandonedUploads = Math.max(0, abandonedUploads - 1);
+  }
+  function releaseLocalFiles() {
+    for (const id of localFiles.keys()) releaseLocalFile(id);
+  }
+  onDestroy(releaseLocalFiles);
+  function mediaDraft(items = resources) {
+    return items
+      .map(({ id, type, sort_order }) => ({ id, type, sort_order }))
+      .sort((a, b) => a.id - b.id);
+  }
   type Related = { id: number; name: string; logo?: string };
   let deps = $state<(Related & { optional: boolean })[]>([]);
   let conflicts = $state<Related[]>([]);
@@ -97,6 +122,7 @@
     mediaFile = null;
     mediaUrl = '';
     message = '';
+    errorMessage = false;
   }
   let deleteConfirm = $state(false);
   let deleteDialog = $state<HTMLDialogElement>();
@@ -115,6 +141,7 @@
   let pack = $derived(data.kind === 'modpack' ? (data.entity as Modpack) : null);
   let game = $derived(data.kind === 'game' ? (data.entity as Game) : null);
   let entity = $derived(mod ?? pack);
+  let canEditTags = $derived(allowed('tags') || Boolean(pack && allowed('title')));
   let canManageMedia = $derived(allowed('screenshots') || Boolean(pack && allowed('title')));
   let previewCard = $derived({
     ...data.card,
@@ -181,8 +208,13 @@
       authors: authors.map(({ id, owner }) => ({ id, owner })),
     };
   }
+  let mediaDirty = $derived(
+    JSON.stringify(mediaDraft()) !== JSON.stringify(mediaDraft(savedResources)) ||
+      abandonedUploads > 0,
+  );
   let dirty = $derived(
-    Boolean(baseline) && (JSON.stringify(draft()) !== JSON.stringify(baseline) || archive !== null),
+    Boolean(baseline) &&
+      (JSON.stringify(draft()) !== JSON.stringify(baseline) || archive !== null || mediaDirty),
   );
   let pendingMedia = $derived(mediaFile !== null || mediaUrl.trim() !== '');
   beforeNavigate((navigation) => {
@@ -214,7 +246,10 @@
     gameType = game?.type === 'app' ? 'app' : 'game';
     tags = [...(data.entity.tags ?? [])];
     genres = [...(game?.genres ?? [])];
-    resources = [...data.resources];
+    releaseLocalFiles();
+    abandonedUploads = 0;
+    resources = data.resources.map((resource) => ({ ...resource }));
+    savedResources = data.resources.map((resource) => ({ ...resource }));
     const related = (cards: Related[], id: number): Related => {
       const card = cards.find((candidate) => candidate.id === id);
       return { id, name: card?.name ?? `Мод #${id}`, logo: card?.logo };
@@ -267,6 +302,9 @@
     }
     await run(async () => {
       const id = data.entity.id;
+      if (canManageMedia && mediaDirty) {
+        await saveMedia();
+      }
       const fields = {
         ...(allowed('title') && name !== original.name && name.trim() !== data.entity.name
           ? { name: name.trim() }
@@ -512,131 +550,241 @@
       baseline = draft();
     }, 'Изменения сохранены');
   }
-  async function refreshResources() {
-    const items: Resource[] = [];
-    for (let page = 0; ; page++) {
-      const result = checked(
-        await client.GET('/resources', {
-          params: {
-            query: { owner_type: ownerType, owner_id: data.entity.id, page_size: 50, page },
+  function addMedia() {
+    if (busy || !canManageMedia) return;
+    const url = mediaUrl.trim();
+    if (!mediaFile) {
+      try {
+        if (!['https:', 'http:'].includes(new URL(url).protocol)) throw new Error();
+      } catch {
+        message = 'Введите полный адрес изображения http:// или https://.';
+        errorMessage = true;
+        return;
+      }
+    }
+    const id = nextLocalResourceId--;
+    let previewUrl = url;
+    if (mediaFile) {
+      if (!mediaFile.size) {
+        message = 'Файл пуст.';
+        errorMessage = true;
+        return;
+      }
+      previewUrl = URL.createObjectURL(mediaFile);
+      localFiles.set(id, { file: mediaFile, url: previewUrl });
+    }
+    resources = [
+      ...resources,
+      {
+        id,
+        owner_type: ownerType,
+        owner_id: data.entity.id,
+        type: 'screenshot',
+        sort_order: Math.max(-1, ...resources.map((r) => r.sort_order)) + 1,
+        url: previewUrl,
+      },
+    ];
+    if (mediaType === 'logo') setCover(id);
+    closeMediaDialog();
+  }
+  function setCover(id: number) {
+    if (busy || !canManageMedia) return;
+    const cover = resources.find((resource) => resource.id === id);
+    if (!cover || cover.type === 'logo') return;
+    const screenshots = resources
+      .filter((resource) => resource.id !== id)
+      .map((resource, sort_order) => ({
+        ...resource,
+        type: resource.type === 'logo' ? 'screenshot' : resource.type,
+        sort_order,
+      }));
+    resources = [{ ...cover, type: 'logo', sort_order: 0 }, ...screenshots];
+  }
+  function removeMedia(id: number) {
+    if (busy || !canManageMedia) return;
+    // Once an upload has started during a failed save, keep it until the next
+    // explicit save or discard so its server-side resource can be reconciled.
+    if (localFiles.get(id)?.transfer) abandonedUploads++;
+    else releaseLocalFile(id);
+    resources = resources.filter((resource) => resource.id !== id);
+  }
+  function moveMedia(id: number, targetId: number) {
+    if (busy || !canManageMedia) return;
+    const copy = resources.filter((item) => item.type !== 'logo');
+    const from = copy.findIndex((item) => item.id === id);
+    const to = copy.findIndex((item) => item.id === targetId);
+    if (from < 0 || to < 0 || from === to) return;
+    const [moved] = copy.splice(from, 1);
+    copy.splice(to, 0, moved);
+    resources = [
+      ...resources.filter((item) => item.type === 'logo'),
+      ...copy.map((item, sort_order) => ({ ...item, sort_order })),
+    ];
+  }
+  async function fetchResource(id: number) {
+    const result = await client.GET('/resources/{resource_id}', {
+      params: { path: { resource_id: id } },
+    });
+    return result.response.status === 404 ? undefined : checked(result);
+  }
+  function rememberSavedResource(resource: Resource) {
+    savedResources = [...savedResources.filter((item) => item.id !== resource.id), { ...resource }];
+  }
+  async function createMedia(resource: Resource) {
+    const local = localFiles.get(resource.id);
+    if (!local) {
+      const created = checked(
+        await client.POST('/resources', {
+          body: {
+            owner_type: ownerType,
+            owner_id: data.entity.id,
+            type: 'screenshot',
+            url: resource.url,
+            sort_order: resource.sort_order,
           },
         }),
       );
-      if (!result) break;
-      items.push(...result.items.filter((r): r is Resource => typeof r !== 'string'));
-      if (!result.pagination.has_next) break;
+      if (!created) throw new Error('Не удалось получить добавленное изображение.');
+      return created;
     }
-    resources = items.sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
-  }
-  async function addMedia() {
-    const destination = mediaType;
-    await run(async () => {
-      let id: number | null | undefined;
-      const sortOrder = Math.max(-1, ...resources.map((r) => r.sort_order)) + 1;
-      if (mediaFile) {
-        const upload = await uploadFile(
-          data.config,
-          {
-            kind: 'resource_image',
-            owner_type: 'resource',
-            mode: 'create',
-            resource_owner_type: ownerType,
-            resource_owner_id: data.entity.id,
-            resource_type: 'screenshot',
-            resource_sort_order: sortOrder,
-          },
-          mediaFile,
-          (s, p) => {
-            stage = s;
-            progress = p;
-          },
-        );
-        id = upload.resource_id;
-      } else if (mediaUrl.trim()) {
-        const resource = checked(
-          await client.POST('/resources', {
-            body: {
-              owner_type: ownerType,
-              owner_id: data.entity.id,
-              type: 'screenshot',
-              url: mediaUrl.trim(),
-              sort_order: sortOrder,
-            },
-          }),
-        );
-        id = resource?.id;
-      } else throw new Error('Укажите URL или выберите файл');
-      mediaUrl = '';
-      mediaFile = null;
-      addMediaOpen = false;
-      mediaType = 'screenshot';
-      await refreshResources();
-      if (destination === 'logo') {
-        if (!id) throw new Error('Изображение добавлено. Выберите его обложкой в списке.');
-        await promoteCover(id);
+    let transfer = local.transfer;
+    if (transfer) {
+      const result = await client.GET('/uploads/{upload_id}', {
+        params: { path: { upload_id: transfer.id } },
+      });
+      const status = result.response.status === 404 ? undefined : checked(result)?.status;
+      if (status === 'completed' && transfer.resource_id) {
+        const uploaded = await fetchResource(transfer.resource_id);
+        if (uploaded?.url) return uploaded;
       }
-      await invalidateAll();
-    }, 'Изображение добавлено');
-  }
-  async function promoteCover(id: number) {
-    const old = resources.filter((r) => r.type === 'logo' && r.id !== id);
-    // Promotion first keeps an existing cover on a partially failed operation.
-    checked(
-      await client.PATCH('/resources/{resource_id}', {
-        params: { path: { resource_id: id } },
-        body: { type: 'logo' },
-      }),
-    );
-    try {
-      for (const item of old)
-        checked(
-          await client.PATCH('/resources/{resource_id}', {
-            params: { path: { resource_id: item.id } },
-            body: { type: 'screenshot' },
-          }),
-        );
-    } finally {
-      await refreshResources();
-    }
-  }
-  async function setCover(id: number) {
-    await run(async () => {
-      await promoteCover(id);
-      await invalidateAll();
-    }, 'Обложка обновлена');
-  }
-  async function removeMedia(id: number) {
-    if (!confirm('Удалить изображение?')) return;
-    await run(async () => {
-      checked(
-        await client.DELETE('/resources/{resource_id}', { params: { path: { resource_id: id } } }),
-      );
-      await refreshResources();
-      await invalidateAll();
-    }, 'Изображение удалено');
-  }
-  async function moveMedia(id: number, targetId: number) {
-    await run(async () => {
-      const copy = resources.filter((item) => item.type !== 'logo');
-      const from = copy.findIndex((item) => item.id === id);
-      const to = copy.findIndex((item) => item.id === targetId);
-      if (from < 0 || to < 0 || from === to) return;
-      const [moved] = copy.splice(from, 1);
-      copy.splice(to, 0, moved);
-      try {
-        for (const [sort_order, item] of copy.entries())
-          if (item.sort_order !== sort_order)
+      if (status === 'failed' || !status) {
+        // The previous job cannot be retried. Remove any abandoned empty
+        // resource reserved for it before allocating a new upload.
+        if (transfer.resource_id) {
+          const abandoned = await fetchResource(transfer.resource_id);
+          if (abandoned?.url) return abandoned;
+          if (abandoned)
             checked(
-              await client.PATCH('/resources/{resource_id}', {
-                params: { path: { resource_id: item.id } },
-                body: { sort_order },
+              await client.DELETE('/resources/{resource_id}', {
+                params: { path: { resource_id: abandoned.id } },
               }),
             );
-      } finally {
-        await refreshResources();
+        }
+        local.transfer = transfer = undefined;
+      } else if (status === 'completed') {
+        throw new Error('Загруженное изображение пока недоступно. Повторите сохранение.');
+      } else if (transfer.expires_at && Date.parse(transfer.expires_at) <= Date.now()) {
+        const renewed = checked(
+          await client.POST('/uploads/{upload_id}/credential', {
+            params: { path: { upload_id: transfer.id } },
+          }),
+        );
+        if (renewed) local.transfer = transfer = renewed;
       }
-      await invalidateAll();
-    }, 'Порядок изображений обновлён');
+    }
+    const upload = await uploadFile(
+      data.config,
+      {
+        kind: 'resource_image',
+        owner_type: 'resource',
+        mode: 'create',
+        resource_owner_type: ownerType,
+        resource_owner_id: data.entity.id,
+        resource_type: 'screenshot',
+        resource_sort_order: resource.sort_order,
+      },
+      local.file,
+      (s, p) => {
+        stage = s;
+        progress = p;
+      },
+      {
+        transfer,
+        onCreated: (created) => {
+          local.transfer = created;
+        },
+      },
+    );
+    if (!upload.resource_id) throw new Error('Сервис не вернул номер изображения.');
+    const uploaded = await fetchResource(upload.resource_id);
+    if (!uploaded?.url)
+      throw new Error('Загруженное изображение пока недоступно. Повторите сохранение.');
+    return uploaded;
+  }
+  async function saveMedia() {
+    // Create new images as screenshots first; an existing cover stays available
+    // until a replacement has actually finished uploading.
+    for (const resource of resources.filter((item) => item.id < 0)) {
+      const created = await createMedia(resource);
+      rememberSavedResource(created);
+      resources = resources.map((item) =>
+        item.id === resource.id
+          ? { ...created, type: item.type, sort_order: item.sort_order }
+          : item,
+      );
+      releaseLocalFile(resource.id);
+    }
+    const desired = [...resources].sort(
+      (a, b) => Number(b.type === 'logo') - Number(a.type === 'logo'),
+    );
+    for (const resource of desired) {
+      const current = savedResources.find((item) => item.id === resource.id);
+      if (!current) continue;
+      if (current.type === resource.type && current.sort_order === resource.sort_order) continue;
+      const updated = checked(
+        await client.PATCH('/resources/{resource_id}', {
+          params: { path: { resource_id: resource.id } },
+          body: { type: resource.type, sort_order: resource.sort_order },
+        }),
+      );
+      if (!updated) throw new Error('Не удалось сохранить параметры изображения.');
+      rememberSavedResource(updated);
+    }
+    for (const stored of savedResources.filter(
+      (item) => !resources.some((r) => r.id === item.id),
+    )) {
+      const result = await client.DELETE('/resources/{resource_id}', {
+        params: { path: { resource_id: stored.id } },
+      });
+      if (result.response.status !== 404) checked(result);
+      savedResources = savedResources.filter((item) => item.id !== stored.id);
+    }
+    for (const [id, local] of localFiles) {
+      if (resources.some((item) => item.id === id)) continue;
+      if (local.transfer?.resource_id) {
+        const result = await client.DELETE('/resources/{resource_id}', {
+          params: { path: { resource_id: local.transfer.resource_id } },
+        });
+        if (result.response.status !== 404) checked(result);
+      }
+      releaseLocalFile(id);
+    }
+  }
+  async function discardDraft() {
+    if (!confirm('Отменить несохранённые изменения?')) return;
+    if (errorMessage || [...localFiles.values()].some((local) => local.transfer)) {
+      await run(async () => {
+        for (const [id, local] of localFiles) {
+          if (local.transfer?.resource_id) {
+            const result = await client.DELETE('/resources/{resource_id}', {
+              params: { path: { resource_id: local.transfer.resource_id } },
+            });
+            if (result.response.status !== 404) checked(result);
+          }
+          releaseLocalFile(id);
+        }
+        await invalidateAll();
+      }, '');
+      if (errorMessage) return;
+    }
+    archive = null;
+    excludedAuto = new Set();
+    graphChecked = false;
+    graphConflicts = [];
+    graphMessage = '';
+    originalKey = '';
+    editorRevision++;
+    message = '';
   }
   async function remove() {
     await run(async () => {
@@ -783,17 +931,10 @@
 {/snippet}
 
 {#snippet previewActions()}
-  <a
-    href={game ? '/?kind=mod&game=' + game.id : link}
-    class="primary"
-    target="_blank"
-    rel="noopener"
-  >
+  <button type="button" class="primary" disabled>
     {game ? 'К каталогу игры' : 'Подробнее'}
     <Icon name="chevron" />
-  </a>{#if game}<a href={link} target="_blank" rel="noopener">
-      Об игре <Icon name="chevron" />
-    </a>{/if}
+  </button>{#if game}<button type="button" disabled>Об игре <Icon name="chevron" /></button>{/if}
 {/snippet}
 <svelte:window
   onkeydown={(e) => {
@@ -826,35 +967,12 @@
       </h1>
     </div>
     <div class="editor-buttons" use:observeSave>
-      {#if entity}<label class="editor-visibility">
-          <span>Видимость</span><select
-            aria-label="Видимость"
-            bind:value={visibility}
-            disabled={!allowed('title') || busy}
-          >
-            <option value={0}>Публичный</option><option value={1}>По ссылке</option><option
-              value={2}
-            >
-              Приватный
-            </option>
-          </select>
-        </label>{/if}
       {#if dirty}<button
           type="button"
           class="cancel-button"
           title="Отменить несохранённые изменения"
           disabled={busy || tagsBusy}
-          onclick={() => {
-            if (!confirm('Отменить несохранённые изменения?')) return;
-            archive = null;
-            excludedAuto = new Set();
-            graphChecked = false;
-            graphConflicts = [];
-            graphMessage = '';
-            originalKey = '';
-            editorRevision++;
-            message = '';
-          }}
+          onclick={discardDraft}
         >
           Отменить
         </button>{/if}{#if dirty || tab !== 'tags'}<button
@@ -927,9 +1045,6 @@
               <div class="media-heading">
                 <div>
                   <h2>Медиа</h2>
-                  <p class="muted">
-                    {#if canManageMedia}Изменения применяются сразу.{/if}
-                  </p>
                 </div>
                 {#if canManageMedia}<button
                     type="button"
@@ -1009,7 +1124,7 @@
                   card={previewCard}
                   mode="table"
                   href={link}
-                  openInNewTab
+                  previewOnly
                   expanded={previewMode === 'table'}
                   onopen={(trigger) => togglePreview('table', trigger)}
                 />
@@ -1029,7 +1144,7 @@
                   <CatalogCardView
                     card={previewCard}
                     href={link}
-                    openInNewTab
+                    previewOnly
                     expanded={previewMode === 'grid'}
                     onopen={(trigger) => togglePreview('grid', trigger)}
                   />{#if previewMode === 'grid' && !mobilePreview}<CatalogPreviewOverlay
@@ -1052,35 +1167,109 @@
             </div>
           </section>
         {:else if tab === 'parameters'}
-          <section class="panel stack">
-            {#if entity}<label class="check">
-                <input type="checkbox" bind:checked={adult} disabled={!allowed('title')} />Контент
-                18+
-              </label>{/if}
-            {#if game}<label class="form-field">
-                <span>Тип</span><select bind:value={gameType} disabled={!allowed('title')}>
-                  <option value="game">Игра</option><option value="app">Приложение</option>
-                </select>
-              </label>
-              <h3>Жанры</h3>
-              <div class="chips">
-                {#each genres as genre}<button
-                    class="tag"
-                    onclick={() => (genres = genres.filter((v) => v.id !== genre.id))}
-                    disabled={!allowed('genres')}
+          <div class="parameters-layout">
+            {#if entity}
+              <section class="panel stack parameter-publication">
+                <h2>Публикация</h2>
+                <label class="form-field">
+                  <span>Видимость</span>
+                  <select
+                    bind:value={visibility}
+                    disabled={!allowed('title')}
+                    aria-label="Видимость"
                   >
-                    {genre.name} ×
-                  </button>{/each}
-              </div>
-              {#if allowed('genres')}<EntityPicker
-                  config={data.config}
-                  kind="genre"
-                  placeholder="Добавить жанр"
-                  onselect={(v) => {
-                    if (!genres.some((g) => g.id === v.id)) genres = [...genres, v];
-                  }}
-                />{/if}{/if}
-          </section>
+                    <option value={0}>Публичный</option>
+                    <option value={1}>По ссылке</option>
+                    <option value={2}>Приватный</option>
+                  </select>
+                </label>
+                <label class="adult-option">
+                  <input type="checkbox" bind:checked={adult} disabled={!allowed('title')} />
+                  <span>
+                    <strong>Контент 18+</strong><small>
+                      Скрывать из каталога при выборе «Без 18+».
+                    </small>
+                  </span>
+                </label>
+              </section>
+              {#if selectedGame}
+                <section class="panel stack parameter-tags">
+                  <h2>Теги <span class="muted tag-count">{tags.length}</span></h2>
+                  {#if canEditTags}<EntityPicker
+                      config={data.config}
+                      kind="tag"
+                      gameId={selectedGame}
+                      excludedIds={tags.map((tag) => tag.id)}
+                      placeholder="Найти тег"
+                      onselect={(v) => {
+                        if (!tags.some((t) => t.id === v.id))
+                          tags = [...tags, { ...v, game_id: selectedGame! }];
+                      }}
+                    />{/if}
+                  {#each tagGroups as [groupId, groupName] (groupId)}
+                    <div class="parameter-tag-group">
+                      <h3>{groupName}</h3>
+                      <div class="chips">
+                        {#each tags.filter((tag) => (tag.group?.id ?? 0) === groupId) as tag (tag.id)}
+                          <button
+                            class="tag"
+                            disabled={!canEditTags}
+                            aria-label={'Удалить тег ' + tag.name}
+                            onclick={() => (tags = tags.filter((v) => v.id !== tag.id))}
+                          >
+                            {tag.name}<Icon name="close" size={13} />
+                          </button>
+                        {/each}
+                      </div>
+                    </div>
+                  {:else}<p class="muted">Теги ещё не выбраны</p>{/each}
+                </section>
+              {/if}
+              {#if mod}
+                <section class="panel stack parameter-links">
+                  <h2>Ссылки</h2>
+                  <label class="form-field">
+                    <span>Git-репозиторий</span><input
+                      type="url"
+                      bind:value={gitUrl}
+                      disabled={!allowed('title')}
+                      placeholder="https://github.com/…"
+                    />
+                  </label>
+                </section>
+              {/if}
+            {:else if game}
+              <section class="panel stack">
+                <h2>Тип продукта</h2>
+                <label class="form-field">
+                  <span>Тип</span><select bind:value={gameType} disabled={!allowed('title')}>
+                    <option value="game">Игра</option><option value="app">Приложение</option>
+                  </select>
+                </label>
+              </section>
+              <section class="panel stack">
+                <h2>Жанры</h2>
+                {#if allowed('genres')}<EntityPicker
+                    config={data.config}
+                    kind="genre"
+                    excludedIds={genres.map((genre) => genre.id)}
+                    placeholder="Добавить жанр"
+                    onselect={(v) => {
+                      if (!genres.some((g) => g.id === v.id)) genres = [...genres, v];
+                    }}
+                  />{/if}
+                <div class="chips">
+                  {#each genres as genre}<button
+                      class="tag"
+                      onclick={() => (genres = genres.filter((v) => v.id !== genre.id))}
+                      disabled={!allowed('genres')}
+                    >
+                      {genre.name}<Icon name="close" size={13} />
+                    </button>{/each}
+                </div>
+              </section>
+            {/if}
+          </div>
         {:else if tab === 'version'}
           {#if mod && allowed('new_version')}<section class="panel stack">
               <h2>Файлы мода</h2>
@@ -1226,41 +1415,6 @@
               </label><button onclick={setModerator} disabled={!moderatorUser || busy}>
                 Сохранить модератора
               </button>
-            </section>{/if}
-        {/if}
-        {#if tab === 'parameters'}
-          {#if !game && selectedGame}<section class="panel stack">
-              <h2>Теги</h2>
-              <div class="chips">
-                {#each tags as tag (tag.id)}<button
-                    class="tag"
-                    disabled={!(allowed('tags') || (pack && allowed('title')))}
-                    onclick={() => (tags = tags.filter((v) => v.id !== tag.id))}
-                  >
-                    {tag.name} ×
-                  </button>{/each}
-              </div>
-              {#if allowed('tags') || (pack && allowed('title'))}<EntityPicker
-                  config={data.config}
-                  kind="tag"
-                  gameId={selectedGame}
-                  placeholder="Выбрать тег"
-                  onselect={(v) => {
-                    if (!tags.some((t) => t.id === v.id))
-                      tags = [...tags, { ...v, game_id: selectedGame! }];
-                  }}
-                />{/if}
-            </section>{/if}
-          {#if mod}<section class="panel stack">
-              <h2>Ссылки</h2>
-              <label class="form-field">
-                <span>Git</span><input
-                  type="url"
-                  bind:value={gitUrl}
-                  disabled={!allowed('title')}
-                  placeholder="https://github.com/"
-                />
-              </label>
             </section>{/if}
         {/if}
         {#if game && allowed('tags')}<div hidden={tab !== 'tags'}>
@@ -1425,17 +1579,6 @@
     .editor-heading {
       position: static;
     }
-  }
-  .editor-visibility {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 13px;
-    color: var(--muted);
-  }
-  .editor-visibility select {
-    font-size: 14px;
-    min-width: 110px;
   }
   .editor-buttons {
     display: flex;
@@ -1663,16 +1806,6 @@
     .catalog-preview-panel h2 {
       order: 0;
     }
-    .editor-visibility {
-      flex: none;
-      font-size: 12px;
-      gap: 5px;
-    }
-    .editor-visibility select {
-      font-size: 13px;
-      min-width: 0;
-      padding: 6px 8px;
-    }
     .editor-buttons {
       width: 100%;
       gap: 7px;
@@ -1733,6 +1866,86 @@
       padding: 5px 8px;
     }
   }
+  .parameters-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    gap: 16px;
+    align-items: start;
+    max-width: 980px;
+  }
+  .parameters-layout .panel {
+    padding: 18px;
+    gap: 14px;
+  }
+  .parameters-layout h2 {
+    margin: 0;
+  }
+  .parameter-publication {
+    grid-column: 1;
+  }
+  .parameter-tags {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .parameter-links {
+    grid-column: 1;
+  }
+  .adult-option {
+    border-top: 1px solid var(--border);
+    padding-top: 14px;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    cursor: pointer;
+  }
+  .adult-option input {
+    flex: none;
+    margin-top: 2px;
+  }
+  .adult-option span {
+    display: grid;
+    gap: 4px;
+  }
+  .adult-option small {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .tag-count {
+    font-size: 13px;
+    font-weight: 400;
+    margin-left: 5px;
+  }
+  .parameter-tag-group {
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+    display: grid;
+    gap: 8px;
+  }
+  .parameter-tag-group h3 {
+    margin: 0;
+    font-size: 14px;
+    color: var(--secondary);
+  }
+  .parameter-tag-group .tag {
+    min-height: 30px;
+    padding: 4px 8px;
+  }
+  @media (max-width: 840px) {
+    .parameters-layout {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+    .parameter-publication,
+    .parameter-tags,
+    .parameter-links {
+      grid-column: auto;
+      grid-row: auto;
+    }
+    .parameters-layout .panel {
+      padding: 14px;
+    }
+  }
   .general-editor {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -1786,9 +1999,7 @@
   .media-heading h2 {
     margin-bottom: 4px !important;
   }
-  .media-heading p {
-    font-size: 13px;
-  }
+
   .media-dialog {
     width: min(520px, calc(100% - 24px));
     max-height: calc(100dvh - 24px);

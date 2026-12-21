@@ -66,9 +66,16 @@ with sync_playwright() as pw:
     assert entity["dependencies"]["items"][0]["mod_id"] == 999999
     assert entity["conflicts"]["items"] == [999998]
     assert page.get_by_role("heading", name="Медиа", exact=True).is_visible()
+    media_url = "http://127.0.0.1:6672/mods/3"
+    initial_media = page.request.get(media_url).json()["resources"]
     page.get_by_role("button", name="На обложку").click()
-    page.get_by_text("Обложка обновлена").wait_for()
-    assert page.request.get("http://127.0.0.1:6672/mods/3").json()["resources"][1]["type"] == "logo"
+    assert page.locator('.media-tile.cover').count() == 1
+    assert page.request.get(media_url).json()["resources"] == initial_media
+    assert page.get_by_role('button', name='Сохранить', exact=True).is_enabled()
+    page.on('dialog', lambda dialog: dialog.accept())
+    page.get_by_role('button', name='Отменить', exact=True).click()
+    assert not page.get_by_role('button', name='Сохранить', exact=True).is_enabled()
+    page.get_by_role("button", name="На обложку").click()
     add_image = page.locator(".media-panel").get_by_role("button", name="Добавить изображение", exact=True)
     first_media = page.locator('.media-tile').first
     position = first_media.bounding_box()
@@ -85,20 +92,68 @@ with sync_playwright() as pw:
     image=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aU6kAAAAASUVORK5CYII=")
     media_dialog.locator('input[type="file"]').set_input_files({"name":"cover.png","mimeType":"image/png","buffer":image})
     page.get_by_role("button", name="Добавить", exact=True).click()
-    page.get_by_text("Изображение добавлено", exact=True).wait_for()
-    media=page.request.get("http://127.0.0.1:6672/mods/3").json()["resources"]
-    assert len([r for r in media if r["type"]=="logo"]) == 1
-    assert media[-1]["type"] == "logo"
+    media_dialog.wait_for(state='hidden')
+    assert page.locator('.media-tile.cover img').get_attribute('src').startswith('blob:')
+    assert page.request.get(media_url).json()["resources"] == initial_media
     screenshots = page.locator('[data-sortable-media]')
     before = screenshots.evaluate_all("(tiles)=>tiles.map(t=>t.dataset.sortableMedia)")
     assert len(before) >= 2
-    screenshots.nth(1).get_by_role('button',name='Переместить раньше').click()
-    page.get_by_text('Порядок изображений обновлён').wait_for()
+    screenshots.nth(1).locator('.drag-handle').press('ArrowUp')
     after = screenshots.evaluate_all("(tiles)=>tiles.map(t=>t.dataset.sortableMedia)")
     assert after[:2] == before[:2][::-1]
+    assert page.request.get(media_url).json()["resources"] == initial_media
+    # The local cover also appears in catalog preview; navigation is disabled.
+    page.get_by_role("button", name="Карточка каталога").click()
+    assert page.locator('.catalog-grid-preview img').get_attribute('src').startswith('blob:')
+    page.locator('.catalog-row-preview .row-image').click()
+    assert not page.get_by_role('button',name='Подробнее',exact=True).is_enabled()
+    page.keyboard.press('Escape')
+    # The first cover PATCH fails after the file has been uploaded. A retry
+    # must reuse that resource rather than uploading another copy.
+    def fail_cover_once(route):
+        if route.request.method == 'PATCH':
+            route.fulfill(status=503, content_type='application/json', body='{"detail":"Временная ошибка сохранения"}')
+        else:
+            route.continue_()
+    page.route('**/resources/*', fail_cover_once)
+    page.get_by_role("button", name="Сохранить", exact=True).click()
+    page.get_by_text("Временная ошибка сохранения", exact=True).wait_for()
+    partially_saved = page.request.get(media_url).json()["resources"]
+    assert len(partially_saved) == len(initial_media) + 1
+    page.unroute('**/resources/*', fail_cover_once)
+    page.get_by_role("button", name="Сохранить", exact=True).click()
+    page.get_by_text("Изменения сохранены", exact=True).wait_for()
+    media = page.request.get(media_url).json()["resources"]
+    assert len(media) == len(partially_saved)
+    assert len([r for r in media if r["type"]=="logo"]) == 1
+    assert media[-1]["type"] == "logo"
+    assert [str(r["id"]) for r in sorted(media, key=lambda r:r["sort_order"]) if r["type"]!="logo"] == after
+    page.get_by_role("button", name="Основное").click()
+    screenshots.first.get_by_role("button",name="Удалить изображение").click()
+    assert page.request.get(media_url).json()["resources"] == media
+    page.get_by_role('button',name='Отменить',exact=True).click()
+    assert len(page.request.get(media_url).json()["resources"]) == len(media)
+    add_image.click()
+    page.get_by_label('URL изображения').fill(initial_media[0]['url'])
+    page.get_by_role('button',name='Добавить',exact=True).click()
+    assert page.request.get(media_url).json()["resources"] == media
+    page.get_by_role('button',name='Сохранить',exact=True).click()
+    page.get_by_text('Изменения сохранены',exact=True).wait_for()
+    with_url = page.request.get(media_url).json()["resources"]
+    assert len(with_url) == len(media)+1
+    added_id = next(r['id'] for r in with_url if r['id'] not in [m['id'] for m in media])
+    page.locator(f'[data-sortable-media="{added_id}"]').get_by_role('button',name='Удалить изображение').click()
+    assert page.request.get(media_url).json()["resources"] == with_url
+    page.get_by_role('button',name='Сохранить',exact=True).click()
+    page.get_by_text('Изменения сохранены',exact=True).wait_for()
+    assert len(page.request.get(media_url).json()["resources"]) == len(media)
+    page.get_by_role('button',name='Параметры',exact=True).click()
+    assert page.get_by_role('heading',name='Публикация').is_visible()
+    assert page.locator('.parameter-tag-group').filter(has_text='Версии').count() == 1
+    assert page.get_by_role('checkbox',name='Контент 18+',exact=False).is_visible()
     page.get_by_role('button',name='Версия',exact=True).click()
     page.wait_for_url('**?tab=version')
-    assert page.get_by_text('Порядок изображений обновлён').count() == 0
+    assert page.get_by_text('Изменения сохранены').count() == 0
     page.goto(base + "/mod/3")
     assert page.get_by_role("heading", name="Harmony fixture").is_visible()
     assert page.goto(base + "/game/2/edit").status == 200

@@ -4,7 +4,7 @@
   import type { PublicConfig } from '#lib/config.ts';
   import { managerClient, checked } from '#lib/api/browser.ts';
   import { fallbackImage, fallbackAvatar } from '#lib/config.ts';
-  import type { CatalogKind, Resource } from '#lib/api/types.ts';
+  import type { CatalogKind, Resource, M } from '#lib/api/types.ts';
   let {
     config,
     kind,
@@ -12,16 +12,18 @@
     onselect,
     placeholder = 'Поиск',
     disabled = false,
+    excludedIds = [],
   }: {
     config: PublicConfig;
     kind: CatalogKind | 'profile' | 'tag' | 'genre';
     gameId?: number | null;
-    onselect: (value: { id: number; name: string; logo?: string }) => void;
+    onselect: (value: Picked) => void;
+    excludedIds?: number[];
     placeholder?: string;
     disabled?: boolean;
   } = $props();
   let query = $state('');
-  type Picked = { id: number; name: string; logo?: string };
+  type Picked = { id: number; name: string; logo?: string; group?: M['TagRead']['group'] };
   let results = $state<Picked[]>([]);
   function withLogo(
     items: { id: number; name: string; resources?: Resource[] | null }[],
@@ -135,7 +137,14 @@
           next =
             checked(
               await client.GET('/tags', {
-                params: { query: { ...common, game_id: gameId ?? undefined } },
+                params: {
+                  query: {
+                    ...common,
+                    page_size: 50,
+                    game_id: gameId ?? undefined,
+                    include: ['group'],
+                  },
+                },
                 signal,
               }),
             )?.items ?? [];
@@ -157,7 +166,7 @@
               logo: config.manager + '/profiles/' + item.id + '/avatar',
             })) ?? [];
         }
-        if (generation === current) results = next;
+        if (generation === current) results = next.filter((item) => !excludedIds.includes(item.id));
       } catch (cause) {
         if (generation === current)
           message = cause instanceof Error ? cause.message : 'Ошибка поиска';
@@ -225,7 +234,9 @@
                   if (e.currentTarget.getAttribute('src') !== fallback)
                     e.currentTarget.setAttribute('src', fallback);
                 }}
-              />{/if}<span>{result.name}</span><small>#{result.id}</small>
+              />{/if}<span>{result.name}</span><small>
+              {kind === 'tag' ? result.group?.name || 'Основные' : '#' + result.id}
+            </small>
           </button>{/each}{/if}
     </div>{/if}
 </div>

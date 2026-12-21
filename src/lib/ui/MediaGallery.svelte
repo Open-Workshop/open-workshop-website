@@ -50,6 +50,7 @@
 
   function start(event: PointerEvent, resource: Resource) {
     if (!editable || busy || !event.isPrimary || event.button !== 0) return;
+    event.preventDefault();
     pointer = event.pointerId;
     updateGhost(event);
     dragged = resource.id;
@@ -99,6 +100,13 @@
     target = null;
     if (commit && from !== null && to !== null) onMove(from, to);
   }
+  function keyboardMove(event: KeyboardEvent, resource: Resource) {
+    if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
+    if (busy || !editable || dragged !== null) return;
+    const direction = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1;
+    nudge(resource, direction);
+  }
   function nudge(resource: Resource, direction: number) {
     const index = screenshots.findIndex((item) => item.id === resource.id);
     const destination = screenshots[index + direction];
@@ -144,8 +152,25 @@
         {#if cover}<div class="cover-badge"><Icon name="check" size={14} />Обложка</div>{/if}
         {#if editable}
           <div class="media-actions">
-            {#if cover}<span class="cover-label">Первое изображение</span>
-            {:else}<button
+            {#if !cover}
+              <button
+                type="button"
+                class="media-icon drag-handle"
+                aria-label={'Перетащить изображение ' + (position + 1)}
+                title="Перетащите или используйте клавиши со стрелками"
+                aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+                onkeydown={(event) => keyboardMove(event, resource)}
+                disabled={busy || screenshots.length < 2}
+                onpointerdown={(e) => start(e, resource)}
+                onpointermove={move}
+                onpointerup={(e) => finish(e, true)}
+                onpointercancel={(e) => finish(e, false)}
+                onlostpointercapture={(e) => finish(e, false)}
+              >
+                <Icon name="grip" size={18} />
+              </button>
+            {/if}
+            {#if !cover}<button
                 type="button"
                 class="cover-button"
                 onclick={() => onCover(resource.id)}
@@ -164,45 +189,6 @@
               <Icon name="trash" size={17} />
             </button>
           </div>
-          {#if !cover}<div class="media-order">
-              <button
-                type="button"
-                class="media-icon drag-handle"
-                aria-label={'Перетащить изображение ' + (position + 1)}
-                title="Перетащите для изменения порядка"
-                disabled={busy || screenshots.length < 2}
-                onpointerdown={(e) => start(e, resource)}
-                onpointermove={move}
-                onpointerup={(e) => finish(e, true)}
-                onpointercancel={(e) => finish(e, false)}
-                onlostpointercapture={(e) => finish(e, false)}
-              >
-                <Icon name="grip" size={18} />
-              </button>
-              <span class="muted">{position + 1} / {screenshots.length}</span>
-              <div class="move-buttons">
-                <button
-                  type="button"
-                  class="media-icon previous"
-                  aria-label="Переместить раньше"
-                  title="Переместить раньше"
-                  disabled={busy || position === 0}
-                  onclick={() => nudge(resource, -1)}
-                >
-                  <Icon name="chevron" size={18} />
-                </button>
-                <button
-                  type="button"
-                  class="media-icon"
-                  aria-label="Переместить позже"
-                  title="Переместить позже"
-                  disabled={busy || position === screenshots.length - 1}
-                  onclick={() => nudge(resource, 1)}
-                >
-                  <Icon name="chevron" size={18} />
-                </button>
-              </div>
-            </div>{/if}
         {/if}
       </article>
     {/each}
@@ -253,13 +239,13 @@
   .compact .media-tile:not(.cover) {
     display: grid;
     grid-template-columns: minmax(80px, 34%) minmax(0, 1fr);
-    grid-template-areas: 'photo actions' 'photo order';
+    grid-template-areas: 'photo actions';
     align-items: center;
   }
   .compact .media-tile:not(.cover) .media-image {
     grid-area: photo;
     align-self: stretch;
-    min-height: 66px;
+    min-height: 52px;
     aspect-ratio: auto;
   }
   .compact .media-tile:not(.cover) .media-actions {
@@ -267,10 +253,7 @@
     padding: 5px 6px;
     min-height: 36px;
   }
-  .compact .media-tile:not(.cover) .media-order {
-    grid-area: order;
-    padding: 4px 6px;
-  }
+
   .compact .cover-button {
     font-size: 12px;
     padding: 5px 6px;
@@ -283,9 +266,7 @@
     width: 28px;
     height: 28px;
   }
-  .compact .media-order {
-    gap: 4px;
-  }
+
   .compact .media-tile:not(.cover) .media-image img {
     position: absolute;
     inset: 0;
@@ -350,8 +331,7 @@
     font-size: 12px;
     pointer-events: none;
   }
-  .media-actions,
-  .media-order {
+  .media-actions {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -361,11 +341,7 @@
   .media-actions {
     min-height: 44px;
   }
-  .media-order {
-    border-top: 1px solid var(--border);
-    font-size: 12px;
-    padding-block: 4px;
-  }
+
   .media-icon {
     width: 32px;
     height: 32px;
@@ -386,16 +362,18 @@
     min-height: 32px;
     white-space: nowrap;
   }
-  .cover-label {
-    font-size: 12px;
-    color: var(--success);
+  .cover .media-actions {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    min-height: 0;
+    padding: 0;
   }
-  .move-buttons {
-    display: flex;
-    gap: 4px;
+  .cover .media-actions .danger {
+    background: #111214eb;
   }
-  .previous :global(svg) {
-    transform: rotate(180deg);
+  .cover .media-actions .danger:hover:enabled {
+    background: #6e303a;
   }
   .drag-handle {
     cursor: grab;
@@ -458,18 +436,12 @@
     .cover-button :global(svg) {
       display: none;
     }
-    .media-order {
-      padding: 4px;
-      gap: 3px;
-    }
+
     .media-icon {
       width: 27px;
       height: 32px;
     }
-    .cover-label {
-      flex: 1;
-      font-size: 11px;
-    }
+
     .cover-badge {
       left: 5px;
       top: 5px;
