@@ -18,6 +18,9 @@
     "generate:api": "npm --prefix tools/openapi run generate"
   },
   "dependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.3",
     "@fontsource/pt-sans": "5.3.1",
     "@nats-io/jetstream": "3.5.0",
     "@nats-io/transport-node": "3.5.0",
@@ -25,10 +28,10 @@
     "@opentelemetry/sdk-node": "0.303.0",
     "@sveltejs/adapter-node": "6.0.7",
     "@sveltejs/kit": "3.5.3",
+    "dompurify": "3.5.2",
     "mysql2": "3.27.0",
     "openapi-fetch": "0.17.0",
     "photoswipe": "5.4.4",
-    "quill": "2.0.3",
     "sanitize-html": "2.19.0",
     "svelte": "5.61.1"
   },

@@ -1,6 +1,7 @@
 <script lang="ts">
   let { name, size = 18 }: { name: string; size?: number } = $props();
   const paths: Record<string, string> = {
+    help: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Zm-3-13a3 3 0 1 1 5 2.2c-1.6 1.1-2 1.6-2 3.3M12 18h.01',
     image: 'M3 4h18v16H3zM3 17l5-5 4 4 3-3 6 6M16 8h.1',
     expand: 'M6 9l6 6 6-6',
     grip: 'M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1',
@@ -9,6 +10,11 @@
     menu: 'M3 6h18M3 12h18M3 18h18',
     user: 'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM3 22v-3a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v3',
     grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+    'table-grid': 'M3 4h18v16H3zM3 10h18M3 15h18M9 4v16M15 4v16',
+    'eye-off':
+      'M3 3l18 18M10 5c5-1 9 2 12 7a16 16 0 0 1-4 4M6 6a17 17 0 0 0-4 6c4 6 8 8 14 6M10 10a3 3 0 0 0 4 4',
+    undo: 'M9 4l-6 6 6 6M3 10h11a6 6 0 0 1 0 12',
+    redo: 'M15 4l6 6-6 6M21 10H10a6 6 0 0 0 0 12',
     table: 'M8 5h14M8 12h14M8 19h14M3 5h1M3 12h1M3 19h1',
     download: 'M12 3v12m-5-5 5 5 5-5M3 15v6h18v-6',
     package: 'M12 2 22 7v10l-10 5L2 17V7l10-5Zm0 10v10M2 7l10 5 10-5M7 4.5l10 5',

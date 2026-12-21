@@ -25,12 +25,6 @@ function normalizeUrl(value) {
   return `https://${raw.replace(/^\/+/, '')}`;
 }
 
-function normalizeInlineText(text) {
-  return String(text || '')
-    .replace(/\u00a0/g, ' ')
-    .replace(/\ufeff/g, '');
-}
-
 function normalizeCodeBlockText(text) {
   return normalizeText(text).replace(/^\n/, '').replace(/\n$/, '');
 }
@@ -59,15 +53,16 @@ function findNextInlineMatch(text) {
     { type: 'raw-url', regex: /https?:\/\/[^\s<\]]+/i },
   ];
 
+  /** @type {{ type: string, match: RegExpExecArray } | null} */
   let best = null;
 
-  patterns.forEach(function (pattern) {
+  for (const pattern of patterns) {
     const match = pattern.regex.exec(text);
-    if (!match) return;
+    if (!match) continue;
     if (!best || match.index < best.match.index) {
       best = { type: pattern.type, match };
     }
-  });
+  }
 
   return best;
 }
@@ -316,246 +311,80 @@ function collectQuote(lines, startIndex) {
   };
 }
 
-function renderBlocks(text, short) {
+function descriptionBlocks(text) {
   const lines = normalizeText(text).split('\n');
+  const offsets = [];
+  let position = 0;
+  for (const line of lines) {
+    offsets.push(position);
+    position += line.length + 1;
+  }
   const blocks = [];
-  let paragraphLines = [];
   let index = 0;
+  let paragraphStart = -1;
 
-  function flushParagraph() {
-    if (!paragraphLines.length) return;
-    const paragraph = renderParagraph(paragraphLines);
-    if (paragraph) blocks.push(paragraph);
-    paragraphLines = [];
+  function add(start, end, html, kind) {
+    if (!html) return;
+    blocks.push({
+      from: offsets[start],
+      to: offsets[end - 1] + lines[end - 1].length,
+      html,
+      kind,
+    });
+  }
+  function flushParagraph(end) {
+    if (paragraphStart < 0) return;
+    add(paragraphStart, end, renderParagraph(lines.slice(paragraphStart, end)), 'paragraph');
+    paragraphStart = -1;
   }
 
   while (index < lines.length) {
     const line = lines[index];
     const trimmed = line.trim();
-
-    if (trimmed === '') {
-      flushParagraph();
-      index += 1;
+    if (!trimmed) {
+      flushParagraph(index);
+      index++;
       continue;
     }
 
+    let rendered;
+    let kind = 'block';
     if (/^\[h[1-6]].*\[\/h[1-6]]$/i.test(trimmed)) {
-      flushParagraph();
-      blocks.push(renderHeading(line));
-      index += 1;
-      continue;
+      rendered = { nextIndex: index + 1, html: renderHeading(line) };
+    } else if (/^\[img(?:=.*?)?].*\[\/img]$/i.test(trimmed)) {
+      rendered = { nextIndex: index + 1, html: renderImage(line) };
+    } else if (/^\[code]/i.test(trimmed)) {
+      rendered = collectCodeBlock(lines, index);
+    } else if (/^\[quote(?:=.*?)?]/i.test(trimmed)) {
+      rendered = collectQuote(lines, index);
+    } else if (/^\[list]$/i.test(trimmed)) {
+      rendered = collectTaggedList(lines, index);
+    } else if (/^\*\s+/.test(trimmed)) {
+      rendered = collectSimpleList(lines, index, /^\*\s+/);
+    } else if (/^\[table]/i.test(trimmed)) {
+      rendered = collectTable(lines, index);
+    } else if (/^\[hr(?:\s*\/)?]$/i.test(trimmed) || /^\[hr].*\[\/hr]$/i.test(trimmed)) {
+      rendered = { nextIndex: index + 1, html: '<hr>' };
     }
 
-    if (/^\[img(?:=.*?)?].*\[\/img]$/i.test(trimmed)) {
-      flushParagraph();
-      blocks.push(renderImage(line));
-      index += 1;
-      continue;
+    if (rendered) {
+      flushParagraph(index);
+      add(index, rendered.nextIndex, rendered.html, kind);
+      index = rendered.nextIndex;
+    } else {
+      if (paragraphStart < 0) paragraphStart = index;
+      index++;
     }
-
-    if (/^\[code]/i.test(trimmed)) {
-      flushParagraph();
-      const renderedCodeBlock = collectCodeBlock(lines, index);
-      if (renderedCodeBlock.html) blocks.push(renderedCodeBlock.html);
-      index = renderedCodeBlock.nextIndex;
-      continue;
-    }
-
-    if (/^\[quote(?:=.*?)?]/i.test(trimmed)) {
-      flushParagraph();
-      const renderedQuote = collectQuote(lines, index);
-      if (renderedQuote.html) blocks.push(renderedQuote.html);
-      index = renderedQuote.nextIndex;
-      continue;
-    }
-
-    if (/^\[list]$/i.test(trimmed)) {
-      flushParagraph();
-      const renderedList = collectTaggedList(lines, index);
-      if (renderedList.html) blocks.push(renderedList.html);
-      index = renderedList.nextIndex;
-      continue;
-    }
-
-    if (/^\*\s+/.test(trimmed)) {
-      flushParagraph();
-      const renderedList = collectSimpleList(lines, index, /^\*\s+/);
-      if (renderedList.html) blocks.push(renderedList.html);
-      index = renderedList.nextIndex;
-      continue;
-    }
-
-    if (/^\[table]/i.test(trimmed)) {
-      flushParagraph();
-      const renderedTable = collectTable(lines, index);
-      if (renderedTable.html) blocks.push(renderedTable.html);
-      index = renderedTable.nextIndex;
-      continue;
-    }
-
-    if (/^\[hr(?:\s*\/)?]$/i.test(trimmed) || /^\[hr].*\[\/hr]$/i.test(trimmed)) {
-      flushParagraph();
-      blocks.push('<hr>');
-      index += 1;
-      continue;
-    }
-
-    paragraphLines.push(line);
-    index += 1;
   }
-
-  flushParagraph();
-
-  const html = blocks.join('');
-  if (!short) return html;
-  return html.replace(/(?:<p><br><\/p>\s*)+/g, '');
+  flushParagraph(index);
+  return blocks;
 }
 
-function serializeInlineNode(node) {
-  if (node.nodeType === Node.TEXT_NODE) {
-    return normalizeInlineText(node.textContent);
-  }
-
-  if (node.nodeType !== Node.ELEMENT_NODE) {
-    return '';
-  }
-
-  const tag = node.tagName.toUpperCase();
-
-  if (tag === 'BR') return '\n';
-  if (tag === 'STRONG' || tag === 'B') return `[b]${serializeInlineChildren(node)}[/b]`;
-  if (tag === 'EM' || tag === 'I') return `[i]${serializeInlineChildren(node)}[/i]`;
-  if (tag === 'U') return `[u]${serializeInlineChildren(node)}[/u]`;
-  if (tag === 'S' || tag === 'STRIKE') return `[strike]${serializeInlineChildren(node)}[/strike]`;
-  if (tag === 'CODE') return `\`${normalizeInlineText(node.textContent)}\``;
-
-  if (tag === 'A') {
-    const href = String(node.getAttribute('href') || '').trim();
-    const label = serializeInlineChildren(node).trim();
-    if (href === '') return label;
-    return label === href ? href : `[url=${href}]${label}[/url]`;
-  }
-
-  if (tag === 'IMG') {
-    const src = String(node.getAttribute('src') || '').trim();
-    return src ? `[img]${src}[/img]` : '';
-  }
-
-  return serializeInlineChildren(node);
-}
-
-function serializeInlineChildren(node) {
-  return Array.from(node.childNodes)
-    .map(function (child) {
-      return serializeInlineNode(child);
-    })
+function renderBlocks(text, short) {
+  const html = descriptionBlocks(text)
+    .map((block) => block.html)
     .join('');
-}
-
-function serializeList(node) {
-  const items = Array.from(node.children)
-    .filter(function (child) {
-      return child.tagName && child.tagName.toUpperCase() === 'LI';
-    })
-    .map(function (item) {
-      const text = serializeInlineChildren(item).trim();
-      return text ? `[*] ${text}` : '';
-    })
-    .filter(Boolean);
-
-  if (!items.length) return '';
-  return `[list]\n${items.join('\n')}\n[/list]`;
-}
-
-function serializeCodeBlock(node) {
-  const tag = node.tagName.toUpperCase();
-
-  if (tag === 'PRE') {
-    const text = normalizeCodeBlockText(node.textContent || '');
-    return `[code]\n${text}\n[/code]`;
-  }
-
-  if (!node.classList.contains('ql-code-block-container')) {
-    return '';
-  }
-
-  const lines = Array.from(node.children)
-    .filter(function (child) {
-      return child instanceof Element && child.classList.contains('ql-code-block');
-    })
-    .map(function (child) {
-      return normalizeText(child.textContent || '').replace(/\n/g, '');
-    });
-
-  return `[code]\n${lines.join('\n')}\n[/code]`;
-}
-
-function serializeBlockNode(node) {
-  if (node.nodeType === Node.TEXT_NODE) {
-    return normalizeInlineText(node.textContent).trim();
-  }
-
-  if (node.nodeType !== Node.ELEMENT_NODE) {
-    return '';
-  }
-
-  const tag = node.tagName.toUpperCase();
-
-  if (tag === 'PRE' || node.classList.contains('ql-code-block-container')) {
-    return serializeCodeBlock(node);
-  }
-
-  if (tag === 'P' || tag === 'DIV') {
-    return serializeInlineChildren(node).trim();
-  }
-
-  if (/^H[1-6]$/.test(tag)) {
-    const level = tag.slice(1);
-    return `[h${level}]${serializeInlineChildren(node).trim()}[/h${level}]`;
-  }
-
-  if (tag === 'BLOCKQUOTE') {
-    const value = serializeNodes(Array.from(node.childNodes)).trim();
-    return value ? `[quote]${value}[/quote]` : '';
-  }
-
-  if (tag === 'UL' || tag === 'OL') {
-    return serializeList(node);
-  }
-
-  if (tag === 'IMG') {
-    const src = String(node.getAttribute('src') || '').trim();
-    return src ? `[img]${src}[/img]` : '';
-  }
-
-  if (tag === 'HR') {
-    return '[hr]';
-  }
-
-  return serializeInlineChildren(node).trim();
-}
-
-function serializeNodes(nodes) {
-  const blocks = [];
-
-  nodes.forEach(function (node) {
-    const serialized = serializeBlockNode(node);
-    if (serialized === '') return;
-    blocks.push(serialized);
-  });
-
-  return blocks.join('\n\n');
-}
-
-function normalizeSerializedBbcode(text) {
-  return normalizeText(text)
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
-
-function serializeRoot(root) {
-  return normalizeSerializedBbcode(serializeNodes(Array.from(root.childNodes)));
+  return short ? html.replace(/(?:<p><br><\/p>\s*)+/g, '') : html;
 }
 
 function shortText(value) {
@@ -575,4 +404,12 @@ function shortText(value) {
   );
 }
 
-export { normalizeText, normalizeUrl, renderBlocks as toHtml, serializeRoot, shortText };
+export {
+  normalizeText,
+  normalizeUrl,
+  renderBlocks as toHtml,
+  descriptionBlocks,
+  findNextInlineMatch,
+  inlineSyntaxToHtml,
+  shortText,
+};

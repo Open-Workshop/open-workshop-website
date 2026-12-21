@@ -1,8 +1,20 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
-  import type Quill from 'quill';
-  import 'quill/dist/quill.snow.css';
-  import { toHtml, serializeRoot } from '#lib/description-codec.js';
+  import { onMount, tick, untrack } from 'svelte';
+  import { Compartment, EditorState, Transaction } from '@codemirror/state';
+  import { EditorView, keymap, placeholder } from '@codemirror/view';
+  import {
+    defaultKeymap,
+    history,
+    historyKeymap,
+    undo,
+    redo,
+    undoDepth,
+    redoDepth,
+  } from '@codemirror/commands';
+  import { liveDescription } from './live-description';
+  import { normalizeText } from '#lib/description-codec.js';
+  import Icon from './Icon.svelte';
+
   let {
     value = $bindable(''),
     html = '',
@@ -19,190 +31,455 @@
     required?: boolean;
   } = $props();
   let container: HTMLDivElement;
-  let toolbar: HTMLDivElement;
-  let originalSelection: { index: number; length: number } | null = null;
-  let insertion = $state<'link' | 'image' | null>(null);
+  let view: EditorView | undefined;
+  let ready = $state(false);
+  let canUndo = $state(false);
+  let canRedo = $state(false);
+  let guideOpen = $state(false);
+  const editing = new Compartment();
+  let insertion = $state<'link' | 'image' | 'quote' | 'table' | null>(null);
   let insertionUrl = $state('');
   let insertionError = $state('');
-  let unsupported = $derived(/\[(?:quote=|(?:table|spoiler|hr|h[4-6])(?:[=\]\s]|$))/i.test(value));
-  function insertUrl(kind: 'link' | 'image') {
-    if (!quill || disabled) return;
-    originalSelection = quill.getSelection(true);
+  let columns = $state(2);
+  let rows = $state(2);
+  let selection: { from: number; to: number } | undefined;
+
+  function editingState(readOnly: boolean) {
+    return [
+      EditorState.readOnly.of(readOnly),
+      EditorView.editable.of(!readOnly),
+      EditorView.contentAttributes.of({
+        'aria-disabled': String(readOnly),
+        'aria-readonly': String(readOnly),
+      }),
+    ];
+  }
+  function replace(from: number, to: number, text: string, anchor: number, head = anchor) {
+    if (!view || disabled) return;
+    view.dispatch({
+      changes: { from, to, insert: text },
+      selection: { anchor, head },
+      scrollIntoView: true,
+      userEvent: 'input.format',
+    });
+    view.focus();
+  }
+  function format(open: string, close: string, block = false) {
+    if (!view || disabled) return;
+    const doc = view.state.doc;
+    let { from, to } = view.state.selection.main;
+    if (block) {
+      from = doc.lineAt(from).from;
+      to = doc.lineAt(to).to;
+    }
+    const selected = doc.sliceString(from, to);
+    const wrapped = selected.startsWith(open) && selected.endsWith(close);
+    if (wrapped) {
+      const inner = selected.slice(open.length, selected.length - close.length);
+      replace(from, to, inner, from, from + inner.length);
+    } else if (
+      from >= open.length &&
+      doc.sliceString(from - open.length, from) === open &&
+      doc.sliceString(to, to + close.length) === close
+    ) {
+      replace(
+        from - open.length,
+        to + close.length,
+        selected,
+        from - open.length,
+        to - open.length,
+      );
+    } else {
+      replace(from, to, open + selected + close, from + open.length, to + open.length);
+    }
+  }
+  function insertBlock(text: string, offset = text.length) {
+    if (!view || disabled) return;
+    const { from, to } = view.state.selection.main;
+    const doc = view.state.doc;
+    const prefix = from > 0 && doc.sliceString(from - 1, from) !== '\n' ? '\n' : '';
+    const suffix = to < doc.length && doc.sliceString(to, to + 1) !== '\n' ? '\n' : '';
+    replace(from, to, prefix + text + suffix, from + prefix.length + offset);
+  }
+  function showInsertion(kind: NonNullable<typeof insertion>) {
+    if (!view || disabled) return;
+    selection = view.state.selection.main;
     insertion = kind;
     insertionUrl = '';
     insertionError = '';
+    rows = columns = 2;
   }
-  function applyUrl() {
-    if (!quill || !originalSelection || !insertion) return;
-    const url = insertionUrl.trim();
-    try {
-      if (!['https:', 'http:'].includes(new URL(url).protocol)) throw new Error();
-    } catch {
-      insertionError = 'Введите полный адрес http:// или https://.';
-      return;
-    }
-    const { index, length } = originalSelection;
-    if (insertion === 'image') {
-      quill.insertEmbed(index, 'image', url, 'user');
-      quill.setSelection(index + 1, 0, 'silent');
-    } else if (length) {
-      quill.formatText(index, length, 'link', url, 'user');
-    } else {
-      quill.insertText(index, url, 'link', url, 'user');
-    }
+  function showDialog(node: HTMLDialogElement) {
+    node.showModal();
+    return { destroy: () => node.close() };
+  }
+  async function closeInsertion() {
     insertion = null;
+    await tick();
+    view?.focus();
   }
-  let quill: Quill | undefined;
-  let source = $state(untrack(() => unsupported));
-  let ready = $state(false);
-  onMount(() => {
-    let active = true;
-    import('quill').then(({ default: Quill }) => {
-      if (!active) return;
-      if (unsupported) source = true;
-      quill = new Quill(container, {
-        theme: 'snow',
-        placeholder: label,
-        readOnly: disabled,
-        modules: {
-          toolbar: {
-            container: toolbar,
-            handlers: { link: () => insertUrl('link'), image: () => insertUrl('image') },
-          },
-        },
-      });
-      quill.setContents(
-        quill.clipboard.convert({ html: value ? toHtml(value, false) : html }),
-        'silent',
+  function applyInsertion() {
+    if (!view || disabled || !selection || !insertion) return;
+    const { from, to } = selection;
+    const selected = view.state.sliceDoc(from, to);
+    view.dispatch({ selection: { anchor: from, head: to } });
+    if (insertion === 'table') {
+      if (
+        !Number.isInteger(columns) ||
+        !Number.isInteger(rows) ||
+        columns < 1 ||
+        columns > 12 ||
+        rows < 1 ||
+        rows > 30
+      )
+        return;
+      const row = '[tr]' + '[td] [/td]'.repeat(columns) + '[/tr]';
+      insertBlock(
+        '[table]\n' + Array.from({ length: rows }, () => row).join('\n') + '\n[/table]',
+        '[table]\n[tr][td]'.length,
       );
-      quill.on('text-change', () => {
-        if (!source) value = serializeRoot(quill!.root);
-      });
-      quill.root.setAttribute('aria-label', label);
-      quill.root.setAttribute('role', 'textbox');
-      quill.root.setAttribute('aria-multiline', 'true');
-      ready = true;
+    } else if (insertion === 'quote') {
+      const author = insertionUrl.trim().replace(/[\[\]\r\n]/g, '');
+      const opening = author ? '[quote=' + author + ']' : '[quote]';
+      insertBlock(opening + selected + '[/quote]', opening.length);
+    } else {
+      const url = insertionUrl.trim();
+      try {
+        if (!['https:', 'http:'].includes(new URL(url).protocol) || /[\s\[\]]/.test(url))
+          throw new Error();
+      } catch {
+        insertionError = 'Введите полный адрес http:// или https://.';
+        return;
+      }
+      const text =
+        insertion === 'image'
+          ? '[img]' + url + '[/img]'
+          : '[url=' + url + ']' + (selected || url) + '[/url]';
+      replace(from, to, text, from + text.length);
+    }
+    closeInsertion();
+  }
+  function list() {
+    if (!view || disabled) return;
+    const { from, to } = view.state.selection.main;
+    const start = view.state.doc.lineAt(from).from;
+    const end = view.state.doc.lineAt(to).to;
+    const text =
+      '[list]\n' +
+      view.state
+        .sliceDoc(start, end)
+        .split('\n')
+        .map((line) => '[*] ' + line)
+        .join('\n') +
+      '\n[/list]';
+    replace(start, end, text, start + '[list]\n[*] '.length);
+  }
+  function runHistory(action: typeof undo) {
+    if (view && !disabled) {
+      action(view);
+      view.focus();
+    }
+  }
+
+  onMount(() => {
+    view = new EditorView({
+      parent: container,
+      state: EditorState.create({
+        doc: normalizeText(value),
+        extensions: [
+          history(),
+          EditorView.lineWrapping,
+          editing.of(editingState(disabled)),
+          EditorView.contentAttributes.of({
+            'aria-label': label,
+            'aria-multiline': 'true',
+            'aria-required': String(required),
+            spellcheck: 'true',
+          }),
+          placeholder(label),
+          liveDescription(),
+          keymap.of([
+            {
+              key: 'Mod-b',
+              run: () => {
+                format('[b]', '[/b]');
+                return true;
+              },
+            },
+            {
+              key: 'Mod-i',
+              run: () => {
+                format('[i]', '[/i]');
+                return true;
+              },
+            },
+            {
+              key: 'Mod-u',
+              run: () => {
+                format('[u]', '[/u]');
+                return true;
+              },
+            },
+            {
+              key: 'Mod-k',
+              run: () => {
+                showInsertion('link');
+                return true;
+              },
+            },
+            ...defaultKeymap,
+            ...historyKeymap,
+          ]),
+          EditorView.updateListener.of((update) => {
+            if (update.docChanged) value = update.state.doc.toString();
+            canUndo = undoDepth(update.state) > 0;
+            canRedo = redoDepth(update.state) > 0;
+          }),
+          EditorView.theme(
+            {
+              '&': { backgroundColor: 'transparent', color: 'var(--text)' },
+              '&.cm-focused': { outline: 'none' },
+              '.cm-scroller': { fontFamily: 'inherit', fontSize: '15px', lineHeight: '1.55' },
+              '.cm-content': {
+                caretColor: 'var(--text)',
+                padding: '12px 10px',
+                minHeight: 'inherit',
+              },
+              '.cm-line': { padding: '0', overflowWrap: 'anywhere' },
+              '.cm-cursor': { borderLeftColor: 'var(--text)' },
+              '.cm-placeholder': { color: 'var(--muted)' },
+            },
+            { dark: true },
+          ),
+        ],
+      }),
     });
+    ready = true;
     return () => {
-      active = false;
+      view?.destroy();
+      view = undefined;
     };
   });
+
   $effect(() => {
-    if (unsupported) source = true;
+    if (ready && view) view.dispatch({ effects: editing.reconfigure(editingState(disabled)) });
   });
   $effect(() => {
-    if (ready) quill?.enable(!disabled);
-  });
-  function toggle() {
-    if (source && unsupported) return;
-    if (source && quill) {
-      quill.setContents(quill.clipboard.convert({ html: toHtml(value, false) }), 'silent');
+    const next = normalizeText(value);
+    if (ready && view && untrack(() => view!.state.doc.toString()) !== next) {
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: next },
+        annotations: Transaction.addToHistory.of(false),
+      });
     }
-    source = !source;
-  }
+  });
+  const tools: {
+    label: string;
+    text?: string;
+    icon?: string;
+    style?: string;
+    action: () => void;
+  }[][] = [
+    [
+      { label: 'Полужирный', text: 'B', style: 'bold', action: () => format('[b]', '[/b]') },
+      { label: 'Курсив', text: 'I', style: 'italic', action: () => format('[i]', '[/i]') },
+      { label: 'Подчёркнутый', text: 'U', style: 'underline', action: () => format('[u]', '[/u]') },
+      {
+        label: 'Зачёркнутый',
+        text: 'S',
+        style: 'strike',
+        action: () => format('[strike]', '[/strike]'),
+      },
+    ],
+    [
+      { label: 'Заголовок', text: 'H₂', action: () => format('[h2]', '[/h2]', true) },
+      { label: 'Список', icon: 'table', action: list },
+      { label: 'Цитата', text: '❝', action: () => showInsertion('quote') },
+      { label: 'Блок кода', text: '</>', action: () => format('[code]\n', '\n[/code]', true) },
+      { label: 'Таблица', icon: 'table-grid', action: () => showInsertion('table') },
+    ],
+    [
+      { label: 'Добавить ссылку', icon: 'link', action: () => showInsertion('link') },
+      { label: 'Добавить изображение', icon: 'image', action: () => showInsertion('image') },
+      { label: 'Спойлер', icon: 'eye-off', action: () => format('[spoiler]', '[/spoiler]') },
+      { label: 'Разделитель', icon: 'minus', action: () => insertBlock('[hr]') },
+    ],
+  ];
+  let dialogTitle = $derived(
+    insertion === 'table'
+      ? 'Вставить таблицу'
+      : insertion === 'quote'
+        ? 'Вставить цитату'
+        : insertion === 'image'
+          ? 'Вставить изображение'
+          : 'Вставить ссылку',
+  );
 </script>
 
 <div class="rich">
   <div class="rich-head">
     <span class="field-label">{label}{required ? ' *' : ''}</span>
-    <div>
-      <button
-        type="button"
-        class:active={!source}
-        disabled={unsupported}
-        aria-pressed={!source}
-        onclick={() => {
-          if (source) toggle();
-        }}
-      >
-        Визуально
-      </button><button
-        type="button"
-        class:active={source}
-        aria-pressed={source}
-        onclick={() => {
-          if (!source) toggle();
-        }}
-      >
-        BBCode
-      </button><small class:error-text={value.length > limit}>{value.length}/{limit}</small>
-    </div>
   </div>
-  {#if unsupported}<small>
-      В описании есть форматирование, которое сохраняется в режиме BBCode.
-    </small>{/if}
-  {#if source}<textarea
-      aria-label={label}
-      bind:value
-      {disabled}
-      maxlength={limit}
-      rows={limit > 256 ? 10 : 4}></textarea>{/if}
-  <div
-    class:hide={source || disabled || !ready}
-    class="format-toolbar"
-    bind:this={toolbar}
-    aria-label="Форматирование"
-  >
-    <span class="ql-formats">
-      <button type="button" class="ql-bold" title="Полужирный" aria-label="Полужирный"
-      ></button><button type="button" class="ql-italic" title="Курсив" aria-label="Курсив"
-      ></button><button
-        type="button"
-        class="ql-underline"
-        title="Подчёркнутый"
-        aria-label="Подчёркнутый"
-      ></button><button type="button" class="ql-strike" title="Зачёркнутый" aria-label="Зачёркнутый"
-      ></button>
-    </span>
-    <span class="ql-formats">
-      <button type="button" class="ql-header" value="1" title="Заголовок" aria-label="Заголовок"
-      ></button><button
-        type="button"
-        class="ql-list"
-        value="bullet"
-        title="Список"
-        aria-label="Список"
-      ></button><button type="button" class="ql-blockquote" title="Цитата" aria-label="Цитата"
-      ></button><button type="button" class="ql-code-block" title="Код" aria-label="Код"></button>
-    </span>
-    <span class="ql-formats">
-      <button type="button" class="ql-link" title="Добавить ссылку" aria-label="Добавить ссылку"
-      ></button><button
-        type="button"
-        class="ql-image"
-        title="Добавить изображение"
-        aria-label="Добавить изображение"
-      ></button><button
-        type="button"
-        class="ql-clean"
-        title="Очистить форматирование"
-        aria-label="Очистить форматирование"
-      ></button>
-    </span>
-  </div>
-  {#if insertion && !source}<div class="url-insert stack">
-      <label class="form-field">
-        <span>{insertion === 'link' ? 'Адрес ссылки' : 'Адрес изображения'}</span><input
-          type="url"
-          bind:value={insertionUrl}
-          placeholder="https://"
-        />
-      </label>{#if insertionError}<small class="error-text" role="alert">
-          {insertionError}
-        </small>{/if}
-      <div class="form-row">
-        <button type="button" class="primary" onclick={applyUrl}>Вставить</button><button
+  <div class="editor-surface">
+    <div
+      class="format-toolbar"
+      role="toolbar"
+      tabindex="-1"
+      aria-label="Форматирование"
+      onpointerdown={(event) => {
+        if (
+          event.pointerType === 'mouse' &&
+          event.target instanceof Element &&
+          event.target.closest('button')
+        )
+          event.preventDefault();
+      }}
+    >
+      {#each tools as group}
+        <div class="format-group">
+          {#each group as tool (tool.label)}
+            <button
+              type="button"
+              title={tool.label}
+              aria-label={tool.label}
+              disabled={disabled || !ready}
+              onclick={tool.action}
+            >
+              {#if tool.icon}<Icon name={tool.icon} />
+              {:else}<span class={tool.style || 'symbol'}>{tool.text}</span>{/if}
+            </button>
+          {/each}
+        </div>
+      {/each}
+      <div class="format-group history-controls">
+        <button
           type="button"
-          onclick={() => (insertion = null)}
+          title="Отменить (Ctrl+Z)"
+          aria-label="Отменить форматирование"
+          disabled={disabled || !canUndo}
+          onclick={() => runHistory(undo)}
         >
-          Отмена
+          <Icon name="undo" />
+        </button>
+        <button
+          type="button"
+          title="Повторить (Ctrl+Shift+Z)"
+          aria-label="Повторить форматирование"
+          disabled={disabled || !canRedo}
+          onclick={() => runHistory(redo)}
+        >
+          <Icon name="redo" />
         </button>
       </div>
-    </div>{/if}
-  <div class:hide={source} class="editor-box" class:short={limit <= 256} bind:this={container}>
-    {#if !ready}<p class="muted">Загрузка редактора…</p>{/if}
+    </div>
+    <div class="editor-box" class:short={limit <= 256} bind:this={container}></div>
+    {#if !ready}<div class="initial-text description" class:short={limit <= 256}>
+        {#if html}{@html html}{:else}{label}{/if}
+      </div>{/if}
+    <div class="editor-status">
+      <div class="status-bubble">
+        <button
+          type="button"
+          class="guide-toggle"
+          title="Гайд по форматированию"
+          aria-label="Гайд по форматированию"
+          onclick={() => (guideOpen = true)}
+        >
+          <Icon name="help" size={19} />
+        </button>
+        <small
+          class:error-text={value.length > limit}
+          class:over-limit={value.length > limit}
+          title="Символов с учётом разметки"
+        >
+          {value.length}/{limit}
+        </small>
+      </div>
+    </div>
   </div>
 </div>
+
+{#if insertion}<dialog
+    class="format-dialog"
+    use:showDialog
+    aria-label={dialogTitle}
+    oncancel={(event) => {
+      event.preventDefault();
+      closeInsertion();
+    }}
+    onkeydown={(event) => {
+      if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+        event.preventDefault();
+        applyInsertion();
+      }
+    }}
+  >
+    <section class="panel stack">
+      <h2>{dialogTitle}</h2>
+      {#if insertion === 'table'}
+        <div class="table-size">
+          <label class="form-field">
+            <span>Столбцы</span><input
+              type="number"
+              min="1"
+              max="12"
+              required
+              bind:value={columns}
+            />
+          </label>
+          <label class="form-field">
+            <span>Строки</span><input type="number" min="1" max="30" required bind:value={rows} />
+          </label>
+        </div>
+      {:else}
+        <label class="form-field">
+          <span>{insertion === 'quote' ? 'Автор (необязательно)' : 'Адрес'}</span>
+          <input
+            type={insertion === 'quote' ? 'text' : 'url'}
+            bind:value={insertionUrl}
+            placeholder={insertion === 'quote' ? '' : 'https://…'}
+            required={insertion !== 'quote'}
+          />
+        </label>
+      {/if}
+      {#if insertionError}<small class="error-text" role="alert">{insertionError}</small>{/if}
+      <div class="format-actions">
+        <button type="button" onclick={closeInsertion}>Отмена</button>
+        <button type="button" class="primary" onclick={applyInsertion}>Вставить</button>
+      </div>
+    </section>
+  </dialog>{/if}
+
+{#if guideOpen}<dialog
+    class="format-dialog guide-dialog"
+    use:showDialog
+    aria-label="Гайд по форматированию"
+    oncancel={(event) => {
+      event.preventDefault();
+      guideOpen = false;
+    }}
+  >
+    <section class="panel stack">
+      <div class="guide-heading">
+        <h2>Форматирование</h2>
+        <button type="button" aria-label="Закрыть гайд" onclick={() => (guideOpen = false)}>
+          <Icon name="close" />
+        </button>
+      </div>
+      <p>
+        Выделите текст и нажмите кнопку форматирования. Разметка видна только возле курсора. Нажмите
+        на любой оформленный фрагмент, чтобы изменить его исходный BBCode.
+      </p>
+      <div class="guide-examples">
+        {#each [['Жирный', '[b]Текст[/b]'], ['Курсив', '[i]Текст[/i]'], ['Подчёркнутый', '[u]Текст[/u]'], ['Зачёркнутый', '[strike]Текст[/strike]'], ['Заголовок', '[h2]Заголовок[/h2]'], ['Ссылка', '[url=https://example.com]Сайт[/url]'], ['Картинка', '[img]https://example.com/image.png[/img]'], ['Список', '[list]\n[*] Первый пункт\n[*] Второй пункт\n[/list]'], ['Цитата', '[quote=Автор]Текст[/quote]'], ['Код', '[code]\nprint("Hello")\n[/code]'], ['Спойлер', '[spoiler]Текст[/spoiler]'], ['Таблица', '[table]\n[tr][td]A[/td][td]B[/td][/tr]\n[/table]'], ['Разделитель', '[hr]']] as [name, example]}
+          <div><strong>{name}</strong><code>{example}</code></div>
+        {/each}
+      </div>
+      <p class="muted">
+        Ctrl+B — жирный, Ctrl+I — курсив, Ctrl+U — подчёркивание, Ctrl+K — ссылка, Ctrl+Z — отмена.
+      </p>
+    </section>
+  </dialog>{/if}
 
 <style>
   .rich {
@@ -214,97 +491,261 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-  .rich-head div {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-  }
-  .rich-head button {
-    padding: 3px 8px;
-    font-size: 12px;
-  }
-  .rich-head button.active {
-    background: var(--control);
-    border-color: var(--muted);
+    gap: 8px;
   }
   small {
     font-size: 12px;
     color: var(--muted);
   }
+  .editor-surface {
+    position: relative;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    min-width: 0;
+    background: var(--background);
+  }
+  .editor-status {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0 8px 7px;
+    position: sticky;
+    bottom: 7px;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .status-bubble {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 7px 3px 3px;
+    pointer-events: auto;
+    box-shadow: 0 5px 12px #0004;
+  }
+  .guide-toggle {
+    display: grid;
+    place-items: center;
+    width: 27px;
+    height: 27px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: var(--secondary);
+    background: transparent;
+  }
+  .guide-toggle:hover {
+    background: var(--control);
+    color: var(--text);
+  }
+  .status-bubble small {
+    font-variant-numeric: tabular-nums;
+    padding: 2px 6px;
+  }
+  .status-bubble .over-limit {
+    background: #6e303a;
+    color: #ffb7b7;
+    border-radius: 999px;
+  }
+  .editor-surface:focus-within {
+    border-color: #7c91aa;
+  }
   .format-toolbar {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: 4px 7px;
     padding: 6px;
-    border: 1px solid var(--line);
-    border-radius: 4px;
     background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    border-radius: 5px 5px 0 0;
   }
-  .format-toolbar :global(.ql-formats) {
+  .format-group {
     display: flex;
+    align-items: center;
     gap: 2px;
-    margin: 0 6px 0 0 !important;
   }
-  .format-toolbar :global(button) {
-    width: 32px !important;
-    height: 32px !important;
-    border-radius: 4px;
+  .format-group + .format-group {
+    border-left: 1px solid var(--line);
+    padding-left: 6px;
   }
-  .format-toolbar :global(.ql-stroke) {
-    stroke: var(--secondary);
+  .format-toolbar button {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 31px;
+    height: 32px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--secondary);
+    font:
+      700 18px 'PT Sans',
+      sans-serif;
   }
-  .format-toolbar :global(.ql-fill) {
-    fill: var(--secondary);
+  .format-toolbar button:hover:enabled {
+    color: var(--text);
+    background: var(--control);
   }
-  .format-toolbar :global(button:hover),
-  .format-toolbar :global(.ql-active) {
-    background: var(--control) !important;
+  .italic {
+    font-family: Georgia, serif;
+    font-style: italic;
   }
-  .format-toolbar :global(.ql-active .ql-stroke) {
-    stroke: var(--link) !important;
+  .underline {
+    text-decoration: underline;
   }
-  .format-toolbar :global(.ql-active .ql-fill) {
-    fill: var(--link) !important;
+  .strike {
+    text-decoration: line-through;
   }
-  .editor-box :global(.ql-editor img) {
-    max-width: 100%;
-    height: auto;
+  .bold {
+    font-weight: 700;
   }
-  .url-insert {
-    padding: 10px;
-    border: 1px solid var(--line);
-    border-radius: 4px;
+  .symbol {
+    font-weight: 700;
+    font-size: 16px;
   }
-  .editor-box {
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    background: var(--background);
-    min-height: 240px;
+  .history-controls {
+    margin-left: auto;
   }
-  .editor-box.short {
-    min-height: 105px;
-  }
-  .format-toolbar.hide,
-  .editor-box.hide {
+  .editor-box:empty {
     display: none;
   }
-  .editor-box :global(.ql-editor) {
+  .editor-box,
+  .initial-text {
+    min-height: 240px;
+    min-width: 0;
+  }
+  .editor-box.short,
+  .initial-text.short {
+    min-height: 105px;
+  }
+  .editor-box :global(.cm-editor) {
     min-height: inherit;
+  }
+  .editor-box :global(.cm-scroller) {
+    max-height: 540px;
+    min-height: inherit;
+    overflow: auto;
+  }
+  .editor-box.short :global(.cm-scroller) {
+    max-height: 320px;
+  }
+  .editor-box :global(.live-bbcode-preview) {
+    cursor: text;
+    color: inherit;
+  }
+  .editor-box :global(.live-bbcode-preview.inline) {
+    display: inline;
+  }
+  .editor-box :global(.live-bbcode-preview.block) {
+    display: block;
+    padding: 0;
+  }
+  .editor-box :global(.live-bbcode-preview.block > :first-child) {
+    margin-top: 0;
+  }
+  .editor-box :global(.live-bbcode-preview.block:has(> hr)) {
+    padding-block: 8px;
+  }
+  .editor-box :global(.live-bbcode-preview.block > :last-child) {
+    margin-bottom: 0;
+  }
+  .editor-box :global(.live-bbcode-preview img) {
+    max-width: 100%;
     max-height: 420px;
-    overflow-y: auto;
-    font-family: 'PT Sans', sans-serif;
-    font-size: 15px;
-    line-height: 1.55;
+    object-fit: contain;
+    vertical-align: middle;
   }
-  .editor-box :global(.ql-editor.ql-blank::before) {
+  .editor-box :global(.live-bbcode-preview table) {
+    white-space: normal;
+  }
+  .editor-box :global(.live-bbcode-preview a) {
+    cursor: text;
+  }
+  .editor-box :global(.live-bbcode-source) {
+    color: #b2c6e4;
+  }
+  .initial-text {
+    white-space: pre-wrap;
     color: var(--muted);
+    padding: 12px;
+    max-height: 540px;
+    overflow: auto;
   }
-  textarea {
-    width: 100%;
-    resize: vertical;
-    min-height: 100px;
+  .format-dialog {
+    width: min(440px, calc(100% - 24px));
+    padding: 0;
+    color: var(--text);
+    background: transparent;
+    border: 0;
+  }
+  .format-dialog::backdrop {
+    background: #000a;
+  }
+  .guide-dialog {
+    width: min(650px, calc(100% - 24px));
+    max-height: calc(100dvh / 1.2 - 24px);
+    overflow: auto;
+  }
+  .guide-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .guide-heading button {
+    padding: 7px;
+  }
+  .guide-examples {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .guide-examples > div {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+    padding: 9px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  .guide-examples code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+    color: var(--secondary);
+  }
+  .format-dialog .panel h2 {
+    margin: 0;
+  }
+  .table-size {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .format-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  @media (max-width: 430px) {
+    .guide-examples {
+      grid-template-columns: 1fr;
+    }
+    .format-toolbar {
+      gap: 3px;
+    }
+    .format-toolbar button {
+      width: 27px;
+      height: 30px;
+    }
+    .format-group + .format-group {
+      padding-left: 4px;
+    }
+    .history-controls {
+      margin-left: 0;
+    }
   }
 </style>

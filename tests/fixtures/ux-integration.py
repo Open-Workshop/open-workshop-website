@@ -127,15 +127,13 @@ with sync_playwright() as pw:
 
         page.goto(base + '/mod/add')
         page.get_by_role('textbox', name='Название').fill('Unfinished mod')
-        page.get_by_role('button', name='BBCode', exact=True).click()
         page.get_by_role('textbox', name='Краткое описание').fill('Draft description')
         page.locator('.account-toggle').click()
         page.on('dialog', lambda dialog: dialog.accept())
         page.get_by_role('link', name='Создать модпак').click()
         page.wait_for_url('**/modpack/add')
         assert page.get_by_role('textbox', name='Название').input_value() == ''
-        page.get_by_role('button', name='BBCode', exact=True).click()
-        assert page.get_by_role('textbox', name='Краткое описание').input_value() == ''
+        assert page.get_by_role('textbox', name='Краткое описание').locator('.cm-placeholder').is_visible()
 
         page.goto(base + '/modpack/1')
         checks = page.locator('.pack-row input')
