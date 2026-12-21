@@ -509,7 +509,7 @@
     justify-content: flex-end;
     padding: 0 8px 7px;
     position: sticky;
-    bottom: 7px;
+    bottom: var(--editor-status-bottom, 7px);
     z-index: 2;
     pointer-events: none;
   }

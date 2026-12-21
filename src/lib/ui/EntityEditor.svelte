@@ -19,6 +19,7 @@
   import { formatSize, dateLabel, plural } from '#lib/format.ts';
   import { fallbackImage, fallbackAvatar } from '#lib/config.ts';
   import { track } from '#lib/analytics.ts';
+  import { groupTags } from '#lib/tag-groups.ts';
   let { data }: { data: PageData } = $props();
   let previewMode = $state<'table' | 'grid' | null>(null);
   let mobilePreview = $state(false);
@@ -49,11 +50,7 @@
   let gameType = $state<'game' | 'app'>('game');
   let tags = $state<M['TagRead'][]>([]);
   let genres = $state<M['GenreRead'][]>([]);
-  let tagGroups = $derived(
-    Array.from(
-      new Map(tags.map((tag) => [tag.group?.id ?? 0, tag.group?.name ?? 'Основные'])),
-    ).sort((a, b) => (a[0] === 0 ? -1 : b[0] === 0 ? 1 : a[1].localeCompare(b[1]))),
-  );
+  let tagGroups = $derived(groupTags(tags));
   let resources = $state<Resource[]>(untrack(() => [...data.resources]));
   let savedResources = $state<Resource[]>([]);
   let nextLocalResourceId = -1;
@@ -1206,11 +1203,11 @@
                           tags = [...tags, { ...v, game_id: selectedGame! }];
                       }}
                     />{/if}
-                  {#each tagGroups as [groupId, groupName] (groupId)}
+                  {#each tagGroups as group (group.id)}
                     <div class="parameter-tag-group">
-                      <h3>{groupName}</h3>
+                      <h3>{group.name}</h3>
                       <div class="chips">
-                        {#each tags.filter((tag) => (tag.group?.id ?? 0) === groupId) as tag (tag.id)}
+                        {#each group.tags as tag (tag.id)}
                           <button
                             class="tag"
                             disabled={!canEditTags}
@@ -1696,6 +1693,7 @@
   }
   @media (max-width: 744px) {
     main:has(.editor-bottom) {
+      --editor-status-bottom: 76px;
       padding-bottom: 90px;
     }
     .editor-layout > .menu-group {

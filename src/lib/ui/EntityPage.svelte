@@ -6,6 +6,7 @@
   import { formatNumber, formatSize, dateLabel, plural } from '#lib/format.ts';
   import Icon from './Icon.svelte';
   import { track } from '#lib/analytics.ts';
+  import { groupTags } from '#lib/tag-groups.ts';
   import { snapshot } from '$app/navigation';
   import { onDestroy } from 'svelte';
   import { createImageViewer } from './image-viewer';
@@ -105,7 +106,7 @@
       .filter((resource) => ['logo', 'screenshot', 'image'].includes(resource.type))
       .sort((a, b) => Number(b.type === 'logo') - Number(a.type === 'logo')),
   );
-  let tags = $derived(data.entity.tags ?? []);
+  let tagGroups = $derived(groupTags(data.entity.tags ?? []));
   let downloadAllowed = $derived(data.canDownload);
   let mandatoryDependencies = $derived(
     mod?.dependencies?.items.filter((dep) => !dep.optional).length ?? 0,
@@ -218,19 +219,26 @@
     </div>{:else}<p class="muted">Авторы не указаны</p>{/if}
 {/snippet}
 {#snippet tagList()}
-  <div class="chips">
-    {#each tags as tag (tag.id)}<a
-        class="tag"
-        href={'/?kind=' +
-          (data.kind === 'game' ? 'mod' : data.kind) +
-          '&game=' +
-          tag.game_id +
-          '&tags=' +
-          tag.id}
-      >
-        {tag.name}
-      </a>{:else}<span class="muted">Тегов нет</span>{/each}
-  </div>
+  {#each tagGroups as group (group.id)}
+    <details class="tag-group" open={data.kind !== 'game' || group.id === null}>
+      <summary>{group.name}<span>{group.tags.length}</span></summary>
+      <div class="chips">
+        {#each group.tags as tag (tag.id)}
+          <a
+            class="tag"
+            href={'/?kind=' +
+              (data.kind === 'game' ? 'mod' : data.kind) +
+              '&game=' +
+              tag.game_id +
+              '&tags=' +
+              tag.id}
+          >
+            {tag.name}
+          </a>
+        {/each}
+      </div>
+    </details>
+  {:else}<span class="muted">Тегов нет</span>{/each}
 {/snippet}
 <main class="content-width entity-page">
   <div class="breadcrumbs">
@@ -379,7 +387,7 @@
         </div>
         <div class:active={activeTab === 'tags'} class="info-section">
           <h3>Теги</h3>
-          {@render tagList()}
+          {#key data.kind + ':' + data.entity.id}{@render tagList()}{/key}
         </div>
         <div class:active={activeTab === 'authors'} class="info-section">
           <h3>Авторы</h3>
@@ -859,6 +867,27 @@
   .info-section h3 span {
     color: var(--muted);
     font-weight: 400;
+  }
+  .tag-group {
+    min-width: 0;
+  }
+  .tag-group summary {
+    cursor: pointer;
+    color: var(--secondary);
+    padding: 6px 8px;
+    border-radius: 4px;
+  }
+  .tag-group summary:hover {
+    background: var(--control);
+    color: var(--text);
+  }
+  .tag-group summary span {
+    float: right;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .tag-group .chips {
+    margin: 6px 0 8px;
   }
   .authors,
   .relations {

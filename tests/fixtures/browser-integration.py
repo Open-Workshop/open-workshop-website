@@ -174,6 +174,16 @@ with sync_playwright() as pw:
     assert page.get_by_text('Изменения сохранены').count() == 0
     page.goto(base + "/mod/3")
     assert page.get_by_role("heading", name="Harmony fixture").is_visible()
+    assert page.goto(base + '/game/2').status == 200
+    main_tags = page.locator('.tag-group').filter(has_text='Основные')
+    versions = page.locator('.tag-group').filter(has_text='Версии')
+    assert main_tags.get_by_role('link', name='Gameplay', exact=True).is_visible()
+    assert not versions.get_by_role('link', name='1.6', exact=True).is_visible()
+    versions.locator('summary').click()
+    version = versions.get_by_role('link', name='1.6', exact=True)
+    assert version.is_visible()
+    assert 'game=2&tags=3' in version.get_attribute('href')
+    assert main_tags.get_by_role('link', name='1.6', exact=True).count() == 0
     assert page.goto(base + "/game/2/edit").status == 200
     page.locator(".cm-content").wait_for(state="attached")
     page.get_by_role("button", name="Теги игры").click()

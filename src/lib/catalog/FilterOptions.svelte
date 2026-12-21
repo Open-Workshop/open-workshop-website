@@ -5,6 +5,7 @@
   import { fallbackImage } from '#lib/config.ts';
   import { placePopup } from '#lib/ui/anchored-popup.ts';
   import Icon from '#lib/ui/Icon.svelte';
+  import { groupTags } from '#lib/tag-groups.ts';
   type Entry = { id: number; name: string; group?: M['TagRead']['group']; logo?: string };
   type Action = {
     label: string;
@@ -42,9 +43,7 @@
   let timer: ReturnType<typeof setTimeout>;
   let request: AbortController | undefined;
   let rows = $derived(query.trim() ? entries : initial);
-  let groups = $derived(
-    Array.from(new Map(rows.map((row) => [row.group?.id ?? 0, row.group?.name ?? 'Основные']))),
-  );
+  let groups = $derived(groupTags(rows));
   function cancel() {
     clearTimeout(timer);
     request?.abort();
@@ -210,14 +209,10 @@
       {@render status()}
     </div>
   {:else if kind === 'tag'}
-    {#each groups as [groupId, groupName] (`${gameId}:${groupId}`)}<details
-        open={Boolean(query.trim())}
-      >
+    {#each groups as group (`${gameId}:${group.id}`)}<details open={Boolean(query.trim())}>
         <summary>
-          {groupName}
-        </summary>{#each rows.filter((row) => (row.group?.id ?? 0) === groupId) as entry (entry.id)}{@render row(
-            entry,
-          )}{/each}
+          {group.name}
+        </summary>{#each group.tags as entry (entry.id)}{@render row(entry)}{/each}
       </details>{/each}
     {@render status()}
   {/if}
