@@ -32,6 +32,20 @@ function parseFragments(text: string): Fragment[] {
     }
     let offset = block.from;
     for (const line of text.slice(block.from, block.to).split('\n')) {
+      if (/\[img(?:=[^\]]+)?]/i.test(line)) {
+        const html = inlineSyntaxToHtml(line);
+        if (html.includes('<img ')) {
+          fragments.push({
+            from: offset,
+            to: offset + line.length,
+            html: `<p>${html}</p>`,
+            block: true,
+            source: line,
+          });
+          offset += line.length + 1;
+          continue;
+        }
+      }
       let cursor = 0;
       while (cursor < line.length) {
         const next = findNextInlineMatch(line.slice(cursor));
@@ -55,8 +69,16 @@ function parseFragments(text: string): Fragment[] {
 
 // Inline formatting is often short enough to keep in the editor's original
 // text flow. Richer elements are rendered by the same codec as the public page.
+type PreviewSize = { width: number; height: number };
+
 class PreviewWidget extends WidgetType {
-  constructor(readonly fragment: Fragment) {
+  private observer?: ResizeObserver;
+
+  constructor(
+    readonly fragment: Fragment,
+    private readonly sizes: Map<string, PreviewSize>,
+    private readonly editing = false,
+  ) {
     super();
   }
 
@@ -66,14 +88,17 @@ class PreviewWidget extends WidgetType {
       this.fragment.source === other.fragment.source &&
       this.fragment.from === other.fragment.from &&
       this.fragment.to === other.fragment.to &&
-      this.fragment.block === other.fragment.block
+      this.fragment.block === other.fragment.block &&
+      this.editing === other.editing
     );
   }
 
   toDOM(view: EditorView) {
     const wrapper: HTMLElement = document.createElement(this.fragment.block ? 'div' : 'span');
     wrapper.className =
-      'live-bbcode-preview description' + (this.fragment.block ? ' block' : ' inline');
+      'live-bbcode-preview description' +
+      (this.fragment.block ? ' block' : ' inline') +
+      (this.editing ? ' block-editing' : '');
     wrapper.innerHTML = DOMPurify.sanitize(this.fragment.html, {
       ALLOWED_TAGS: [
         'p',
@@ -118,6 +143,78 @@ class PreviewWidget extends WidgetType {
       image.addEventListener('load', () => view.requestMeasure());
       image.addEventListener('error', () => view.requestMeasure());
     }
+    if (this.fragment.block) {
+      const updateSize = () => {
+        if (!wrapper.isConnected || this.editing) return;
+        const width = wrapper.clientWidth;
+        const height = wrapper.offsetHeight;
+        if (width && height) this.sizes.set(this.fragment.source, { width, height });
+      };
+      if (this.editing) {
+        // The raw lines take up part of the preview's original space. Keep the
+        // remaining preview below them, so adjacent blocks stay where they are.
+        const size = this.sizes.get(this.fragment.source);
+        const first = this.fragment.from;
+        const last = view.state.doc.lineAt(this.fragment.to).from;
+        const measure = () => {
+          const lines = Array.from(
+            view.contentDOM.querySelectorAll<HTMLElement>('.live-bbcode-block-source'),
+          );
+          const source = lines.filter((line) => {
+            const pos = Number(line.dataset.sourceBlock);
+            return pos >= first && pos <= last;
+          });
+          const sourceHeight = source.reduce(
+            (sum, line) => sum + line.getBoundingClientRect().height / view.scaleY,
+            0,
+          );
+          const width = wrapper.clientWidth;
+          const reserved = size && width > 0 ? size.height * Math.min(1, width / size.width) : 0;
+          return Math.max(0, reserved - sourceHeight);
+        };
+        const setHeight = (height: number) => {
+          const next = `${height}px`;
+          if (wrapper.style.height !== next) {
+            wrapper.style.height = next;
+            view.requestMeasure();
+          }
+        };
+        wrapper.style.height = `${Math.max(0, (size?.height ?? 0) - 24 * this.fragment.source.split('\n').length)}px`;
+        view.requestMeasure({ key: wrapper, read: measure, write: setHeight });
+        this.observer = new ResizeObserver(() =>
+          view.requestMeasure({ key: wrapper, read: measure, write: setHeight }),
+        );
+        // Observe the source lines and scroller after the new decoration is mounted.
+        queueMicrotask(() => {
+          if (!wrapper.isConnected) return;
+          for (const line of view.contentDOM.querySelectorAll<HTMLElement>(
+            '.live-bbcode-block-source',
+          )) {
+            const pos = Number(line.dataset.sourceBlock);
+            if (pos >= first && pos <= last) this.observer?.observe(line);
+          }
+          this.observer?.observe(view.scrollDOM);
+        });
+        return wrapper;
+      }
+      const previous = this.sizes.get(this.fragment.source);
+      const images = Array.from(wrapper.querySelectorAll('img'));
+      if (previous && images.length && images.some((img) => !img.complete)) {
+        wrapper.style.minHeight = `${previous.height}px`;
+        const release = () => {
+          if (images.every((img) => img.complete)) {
+            wrapper.style.minHeight = '';
+            view.requestMeasure();
+          }
+        };
+        for (const image of images) {
+          image.addEventListener('load', release);
+          image.addEventListener('error', release);
+        }
+      }
+      this.observer = new ResizeObserver(updateSize);
+      this.observer.observe(wrapper);
+    }
     // Clicking a rendered element reveals precisely that source range.
     let touchStart: { x: number; y: number } | undefined;
     const reveal = (event: PointerEvent) => {
@@ -135,6 +232,11 @@ class PreviewWidget extends WidgetType {
           range.setEnd(node, offset);
           anchor += this.fragment.source.indexOf(visible) + range.toString().length;
         }
+      }
+      if (this.fragment.block) {
+        const width = wrapper.clientWidth;
+        const height = wrapper.offsetHeight;
+        if (width && height) this.sizes.set(this.fragment.source, { width, height });
       }
       event.preventDefault();
       // Focus first so the selection reveals the range within a single frame.
@@ -162,11 +264,20 @@ class PreviewWidget extends WidgetType {
     });
     return wrapper;
   }
+
+  destroy() {
+    this.observer?.disconnect();
+  }
 }
 
 const focusChanged = StateEffect.define<boolean>();
 
-function decorations(state: EditorState, fragments: Fragment[], focused: boolean): DecorationSet {
+function decorations(
+  state: EditorState,
+  fragments: Fragment[],
+  focused: boolean,
+  sizes: Map<string, PreviewSize>,
+): DecorationSet {
   const ranges: Range<Decoration>[] = [];
   for (const fragment of fragments) {
     const active =
@@ -178,10 +289,34 @@ function decorations(state: EditorState, fragments: Fragment[], focused: boolean
       ranges.push(
         Decoration.mark({ class: 'live-bbcode-source' }).range(fragment.from, fragment.to),
       );
+      if (
+        fragment.block &&
+        (sizes.get(fragment.source)?.height ?? 0) > 24 * fragment.source.split('\n').length
+      ) {
+        for (let position = fragment.from; position <= fragment.to;) {
+          const line = state.doc.lineAt(position);
+          ranges.push(
+            Decoration.line({
+              attributes: {
+                class: 'live-bbcode-block-source',
+                'data-source-block': String(line.from),
+              },
+            }).range(line.from),
+          );
+          position = line.to + 1;
+        }
+        ranges.push(
+          Decoration.widget({
+            widget: new PreviewWidget(fragment, sizes, true),
+            block: true,
+            side: 1,
+          }).range(fragment.to),
+        );
+      }
     } else {
       ranges.push(
         Decoration.replace({
-          widget: new PreviewWidget(fragment),
+          widget: new PreviewWidget(fragment, sizes),
           block: fragment.block,
           inclusive: fragment.block,
         }).range(fragment.from, fragment.to),
@@ -192,6 +327,7 @@ function decorations(state: EditorState, fragments: Fragment[], focused: boolean
 }
 
 export function liveDescription(): Extension {
+  const sizes = new Map<string, PreviewSize>();
   const field = StateField.define<{
     fragments: Fragment[];
     focused: boolean;
@@ -199,7 +335,11 @@ export function liveDescription(): Extension {
   }>({
     create(state) {
       const fragments = parseFragments(state.doc.toString());
-      return { fragments, focused: false, decorations: decorations(state, fragments, false) };
+      return {
+        fragments,
+        focused: false,
+        decorations: decorations(state, fragments, false, sizes),
+      };
     },
     update(previous, transaction) {
       const focus = transaction.effects.find((effect) => effect.is(focusChanged));
@@ -208,10 +348,24 @@ export function liveDescription(): Extension {
       const fragments = transaction.docChanged
         ? parseFragments(transaction.state.doc.toString())
         : previous.fragments;
+      if (transaction.docChanged) {
+        for (const fragment of previous.fragments) {
+          if (!fragment.block || !sizes.has(fragment.source)) continue;
+          const from = transaction.changes.mapPos(fragment.from, -1);
+          const replacement = fragments.find(
+            (candidate) => candidate.block && candidate.from === from,
+          );
+          if (replacement && !sizes.has(replacement.source)) {
+            sizes.set(replacement.source, sizes.get(fragment.source)!);
+          }
+        }
+        const sources = new Set(fragments.map((fragment) => fragment.source));
+        for (const source of sizes.keys()) if (!sources.has(source)) sizes.delete(source);
+      }
       return {
         fragments,
         focused,
-        decorations: decorations(transaction.state, fragments, focused),
+        decorations: decorations(transaction.state, fragments, focused, sizes),
       };
     },
     provide: (field) => EditorView.decorations.from(field, (value) => value.decorations),

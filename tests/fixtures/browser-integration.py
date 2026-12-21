@@ -60,6 +60,25 @@ with sync_playwright() as pw:
     # Opening the formatting guide or revealing BBCode must preserve the draft.
     editor = page.get_by_role('textbox', name='Полное описание')
     image_url = page.locator('.media-tile.cover img').get_attribute('src')
+    # Changing the source selection between tall image blocks must not shift the next block under the pointer.
+    images = [f'{image_url}?preview={index}' for index in range(3)]
+    editor.fill('Start\n' + '\n'.join(f'[img]{url}[/img]' for url in images) + '\nEnd')
+    page.get_by_role('textbox', name='Название').focus()
+    page.wait_for_function("[...document.querySelectorAll('.live-bbcode-preview img')].length === 3 && [...document.querySelectorAll('.live-bbcode-preview img')].every(i => i.complete && i.naturalWidth > 0)")
+    scroll = page.locator('.cm-scroller')
+    scroll.evaluate('(element) => element.scrollTop = element.scrollHeight')
+    page.wait_for_timeout(150)
+    last_image = editor.locator(f'img[src="{images[-1]}"]')
+    last_image.scroll_into_view_if_needed()
+    bounds = last_image.bounding_box()
+    scroll_top = scroll.evaluate('(element) => element.scrollTop')
+    point = {'x': bounds['x'] + bounds['width'] / 2, 'y': bounds['y'] + bounds['height'] / 2}
+    for _ in range(2):
+        page.mouse.click(point['x'], point['y'])
+        editor.locator('.live-bbcode-block-source', has_text=images[-1]).wait_for()
+        page.wait_for_timeout(100)
+        assert abs(scroll.evaluate('(element) => element.scrollTop') - scroll_top) < 4
+        assert editor.locator('.live-bbcode-block-source').count() == 1
     source = f'Intro [b]bold[/b] and [i]italic[/i]\n\n[quote=Author]Quote[/quote]\n\n[img]{image_url}[/img]\n\n[table]\n[tr][td]A[/td][td]B[/td][/tr]\n[/table]'
     editor.fill(source)
     page.get_by_role('textbox', name='Название').focus()

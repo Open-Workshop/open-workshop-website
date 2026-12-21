@@ -12,7 +12,7 @@
     redoDepth,
   } from '@codemirror/commands';
   import { liveDescription } from './live-description';
-  import { normalizeText } from '#lib/description-codec.js';
+  import { normalizeText, toHtml } from '#lib/description-codec.js';
   import Icon from './Icon.svelte';
 
   let {
@@ -305,6 +305,43 @@
       { label: 'Разделитель', icon: 'minus', action: () => insertBlock('[hr]') },
     ],
   ];
+  const guideSections: {
+    title: string;
+    examples: { source: string; shortcut?: string; image?: boolean }[];
+  }[] = [
+    {
+      title: 'Текст',
+      examples: [
+        { source: '[b]Жирный[/b]', shortcut: 'Ctrl+B' },
+        { source: '[i]Курсив[/i]', shortcut: 'Ctrl+I' },
+        { source: '[u]Подчёркнутый[/u]', shortcut: 'Ctrl+U' },
+        { source: '[strike]Зачёркнутый[/strike]' },
+        { source: '[spoiler]Спойлер[/spoiler]' },
+      ],
+    },
+    {
+      title: 'Структура',
+      examples: [
+        { source: '[h2]Заголовок[/h2]' },
+        { source: '[list]\n[*] Первый пункт\n[*] Второй пункт\n[/list]' },
+        { source: '[quote=Автор]Цитата[/quote]' },
+        { source: '[code]\nprint("Hello")\n[/code]' },
+        { source: '[table]\n[tr][td]A[/td][td]B[/td][/tr]\n[/table]' },
+        { source: '[hr]' },
+      ],
+    },
+    {
+      title: 'Ссылки и изображения',
+      examples: [
+        { source: '[url=https://openworkshop.miskler.ru]Open Workshop[/url]', shortcut: 'Ctrl+K' },
+        {
+          source: '[img]https://openworkshop.miskler.ru/assets/images/favicon.png[/img]',
+          image: true,
+        },
+      ],
+    },
+  ];
+
   let dialogTitle = $derived(
     insertion === 'table'
       ? 'Вставить таблицу'
@@ -459,25 +496,47 @@
       guideOpen = false;
     }}
   >
-    <section class="panel stack">
-      <div class="guide-heading">
+    <section class="panel guide-panel">
+      <header class="guide-heading">
         <h2>Форматирование</h2>
         <button type="button" aria-label="Закрыть гайд" onclick={() => (guideOpen = false)}>
           <Icon name="close" />
         </button>
-      </div>
-      <p>
-        Выделите текст и нажмите кнопку форматирования. Разметка видна только возле курсора. Нажмите
-        на любой оформленный фрагмент, чтобы изменить его исходный BBCode.
-      </p>
-      <div class="guide-examples">
-        {#each [['Жирный', '[b]Текст[/b]'], ['Курсив', '[i]Текст[/i]'], ['Подчёркнутый', '[u]Текст[/u]'], ['Зачёркнутый', '[strike]Текст[/strike]'], ['Заголовок', '[h2]Заголовок[/h2]'], ['Ссылка', '[url=https://example.com]Сайт[/url]'], ['Картинка', '[img]https://example.com/image.png[/img]'], ['Список', '[list]\n[*] Первый пункт\n[*] Второй пункт\n[/list]'], ['Цитата', '[quote=Автор]Текст[/quote]'], ['Код', '[code]\nprint("Hello")\n[/code]'], ['Спойлер', '[spoiler]Текст[/spoiler]'], ['Таблица', '[table]\n[tr][td]A[/td][td]B[/td][/tr]\n[/table]'], ['Разделитель', '[hr]']] as [name, example]}
-          <div><strong>{name}</strong><code>{example}</code></div>
+      </header>
+      <div class="guide-scroll">
+        <p class="guide-intro">
+          Выделите текст и выберите инструмент на панели. Нажмите на оформленный фрагмент, чтобы
+          изменить его BBCode.
+        </p>
+        <div class="guide-columns" aria-hidden="true">
+          <span>Результат</span><span>BBCode</span>
+        </div>
+        {#each guideSections as section}
+          <section class="guide-section">
+            <h3>{section.title}</h3>
+            {#each section.examples as example}
+              <div class="guide-example">
+                <div class="guide-result description">
+                  {#if example.image}
+                    <img src="/assets/images/favicon.png" alt="Open Workshop" />
+                  {:else if example.shortcut === 'Ctrl+K'}
+                    <span class="guide-link">Open Workshop</span>
+                  {:else}
+                    <div>{@html toHtml(example.source, false)}</div>
+                  {/if}
+                </div>
+                <div class="guide-source">
+                  <code>{example.source}</code>
+                  {#if example.shortcut}<kbd>{example.shortcut}</kbd>{/if}
+                </div>
+              </div>
+            {/each}
+          </section>
         {/each}
       </div>
-      <p class="muted">
-        Ctrl+B — жирный, Ctrl+I — курсив, Ctrl+U — подчёркивание, Ctrl+K — ссылка, Ctrl+Z — отмена.
-      </p>
+      <footer class="guide-footer">
+        <span>Отменить <kbd>Ctrl+Z</kbd></span><span>Повторить <kbd>Ctrl+Shift+Z</kbd></span>
+      </footer>
     </section>
   </dialog>{/if}
 
@@ -643,6 +702,19 @@
     display: block;
     padding: 0;
   }
+  .editor-box :global(.live-bbcode-preview.block-editing) {
+    overflow: hidden;
+    cursor: default;
+    opacity: 0.8;
+  }
+  .editor-box :global(.live-bbcode-preview.block-editing > p:has(> img:only-child)) {
+    height: 100%;
+    display: flex;
+    align-items: flex-start;
+  }
+  .editor-box :global(.live-bbcode-preview.block-editing img) {
+    max-height: 100%;
+  }
   .editor-box :global(.live-bbcode-preview.block > :first-child) {
     margin-top: 0;
   }
@@ -685,37 +757,122 @@
     background: #000a;
   }
   .guide-dialog {
-    width: min(650px, calc(100% - 24px));
+    width: min(720px, calc(100% - 24px));
     max-height: calc(100dvh / 1.2 - 24px);
-    overflow: auto;
+    overflow: hidden;
+  }
+  .guide-panel {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh / 1.2 - 24px);
+    padding: 0;
+    overflow: hidden;
   }
   .guide-heading {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 12px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--line);
   }
   .guide-heading button {
     padding: 7px;
   }
-  .guide-examples {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
+  .guide-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 14px 18px 18px;
   }
-  .guide-examples > div {
+  .guide-intro {
+    margin: 0 0 16px;
+    color: var(--secondary);
+  }
+  .guide-columns,
+  .guide-example {
     display: grid;
-    gap: 5px;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 16px;
+    align-items: center;
+  }
+  .guide-columns {
+    color: var(--muted);
+    font-size: 12px;
+    padding: 0 0 5px;
+  }
+  .guide-section h3 {
+    font-size: 13px;
+    color: var(--secondary);
+    margin: 0;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .guide-section + .guide-section {
+    margin-top: 12px;
+  }
+  .guide-example {
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .guide-result {
     min-width: 0;
-    padding: 9px;
-    border: 1px solid var(--line);
-    border-radius: 4px;
+    color: var(--text);
   }
-  .guide-examples code {
+  .guide-result :global(p),
+  .guide-result :global(h2),
+  .guide-result :global(ul),
+  .guide-result :global(blockquote),
+  .guide-result :global(pre) {
+    margin: 0;
+  }
+  .guide-link {
+    color: var(--link);
+  }
+  .guide-result :global(h2) {
+    font-size: 19px;
+  }
+  .guide-result :global(ul) {
+    padding-left: 18px;
+  }
+  .guide-result img {
+    width: 46px;
+    height: 46px;
+    object-fit: contain;
+  }
+  .guide-source {
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .guide-source code {
+    color: var(--secondary);
+    background: var(--background);
+    border-radius: 4px;
+    padding: 6px 8px;
+    font-size: 12px;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    font-size: 12px;
+    max-width: 100%;
+  }
+  kbd {
+    padding: 2px 5px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .guide-footer {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 10px 18px;
+    border-top: 1px solid var(--line);
     color: var(--secondary);
+    font-size: 12px;
   }
   .format-dialog .panel h2 {
     margin: 0;
@@ -731,8 +888,17 @@
     gap: 8px;
   }
   @media (max-width: 430px) {
-    .guide-examples {
+    .guide-columns {
+      display: none;
+    }
+    .guide-example {
       grid-template-columns: 1fr;
+      gap: 7px;
+    }
+    .guide-heading,
+    .guide-scroll,
+    .guide-footer {
+      padding-inline: 12px;
     }
     .format-toolbar {
       gap: 3px;
