@@ -947,6 +947,49 @@
       previewMode = null;
   }}
 />
+{#snippet mediaJump()}
+  <div class="mobile-media-link">
+    <button
+      type="button"
+      onclick={() =>
+        document
+          .getElementById('editor-media')
+          ?.scrollIntoView({ block: 'start', behavior: 'instant' })}
+    >
+      <Icon name="image" size={16} />Медиа ({resources.length})
+    </button>
+  </div>
+{/snippet}
+{#snippet mediaPanel()}
+  <section class="panel stack media-panel" id="editor-media">
+    <div class="media-heading">
+      <div>
+        <h2>Медиа</h2>
+      </div>
+      {#if canManageMedia}<button
+          type="button"
+          class="primary"
+          disabled={busy}
+          onclick={() => {
+            message = '';
+            addMediaOpen = true;
+            mediaType = 'screenshot';
+          }}
+        >
+          <Icon name="plus" />Добавить изображение
+        </button>{/if}
+    </div>
+    <MediaGallery
+      {resources}
+      compact
+      editable={canManageMedia}
+      {busy}
+      onCover={setCover}
+      onRemove={removeMedia}
+      onMove={moveMedia}
+    />
+  </section>
+{/snippet}
 <main class="content-width">
   <div class="breadcrumbs editor-breadcrumbs">
     <a href="/">Каталог</a><span>›</span><a href={link}>{data.entity.name}</a><span>
@@ -1013,17 +1056,7 @@
     {#key editorRevision}<fieldset class="editor-main" disabled={busy}>
         {#if tab === 'general'}<div class="general-editor">
             <section class="panel stack general-fields">
-              <div class="mobile-media-link">
-                <button
-                  type="button"
-                  onclick={() =>
-                    document
-                      .getElementById('editor-media')
-                      ?.scrollIntoView({ block: 'start', behavior: 'instant' })}
-                >
-                  <Icon name="image" size={16} />Медиа ({resources.length})
-                </button>
-              </div>
+              {@render mediaJump()}
               <label class="form-field">
                 <span>Название</span><input
                   bind:value={name}
@@ -1038,34 +1071,7 @@
                 disabled={!allowed('description') || busy}
               />
             </section>
-            <section class="panel stack media-panel" id="editor-media">
-              <div class="media-heading">
-                <div>
-                  <h2>Медиа</h2>
-                </div>
-                {#if canManageMedia}<button
-                    type="button"
-                    class="primary"
-                    disabled={busy}
-                    onclick={() => {
-                      message = '';
-                      addMediaOpen = true;
-                      mediaType = 'screenshot';
-                    }}
-                  >
-                    <Icon name="plus" />Добавить изображение
-                  </button>{/if}
-              </div>
-              <MediaGallery
-                {resources}
-                compact
-                editable={canManageMedia}
-                {busy}
-                onCover={setCover}
-                onRemove={removeMedia}
-                onMove={moveMedia}
-              />
-            </section>
+            {@render mediaPanel()}
             {#if mod && allowed('dependencies')}<section class="panel stack general-relations">
                 <h2>Зависимости</h2>
                 <EntityPicker
@@ -1112,57 +1118,61 @@
                   </div>{/each}
               </section>{/if}
           </div>
-        {:else if tab === 'card'}<section class="panel stack catalog-preview-panel">
-            <h2>Карточка в каталоге</h2>
-            <div class="stack">
-              <h3>Таблица</h3>
-              <div class="catalog-row-preview">
-                <CatalogCardView
-                  card={previewCard}
-                  mode="table"
-                  href={link}
-                  previewOnly
-                  expanded={previewMode === 'table'}
-                  onopen={(trigger) => togglePreview('table', trigger)}
-                />
-                {#if previewMode === 'table' && !mobilePreview}<CatalogPreviewOverlay
-                    card={previewCard}
-                    mode="table"
-                    onClose={closePreview}
-                  >
-                    {#snippet actions()}{@render previewActions()}{/snippet}
-                  </CatalogPreviewOverlay>{/if}
-              </div>
-            </div>
-            <div class="catalog-preview-split">
-              <div class="stack card-preview-sample">
-                <h3>Карточка</h3>
-                <div class="catalog-grid-preview">
+        {:else if tab === 'card'}<div class="general-editor card-editor">
+            <section class="panel stack catalog-preview-panel general-fields">
+              {@render mediaJump()}
+              <h2>Карточка в каталоге</h2>
+              <div class="stack">
+                <h3>Таблица</h3>
+                <div class="catalog-row-preview">
                   <CatalogCardView
                     card={previewCard}
+                    mode="table"
                     href={link}
                     previewOnly
-                    expanded={previewMode === 'grid'}
-                    onopen={(trigger) => togglePreview('grid', trigger)}
-                  />{#if previewMode === 'grid' && !mobilePreview}<CatalogPreviewOverlay
+                    expanded={previewMode === 'table'}
+                    onopen={(trigger) => togglePreview('table', trigger)}
+                  />
+                  {#if previewMode === 'table' && !mobilePreview}<CatalogPreviewOverlay
                       card={previewCard}
+                      mode="table"
                       onClose={closePreview}
                     >
                       {#snippet actions()}{@render previewActions()}{/snippet}
                     </CatalogPreviewOverlay>{/if}
                 </div>
               </div>
-              <div class="short-editor">
-                <RichEditor
-                  bind:value={short}
-                  html={data.shortHtml}
-                  label="Краткое описание"
-                  limit={256}
-                  disabled={!allowed('short_description') || busy}
-                />
+              <div class="catalog-preview-split">
+                <div class="stack card-preview-sample">
+                  <h3>Карточка</h3>
+                  <div class="catalog-grid-preview">
+                    <CatalogCardView
+                      card={previewCard}
+                      href={link}
+                      previewOnly
+                      expanded={previewMode === 'grid'}
+                      onopen={(trigger) => togglePreview('grid', trigger)}
+                    />{#if previewMode === 'grid' && !mobilePreview}<CatalogPreviewOverlay
+                        card={previewCard}
+                        onClose={closePreview}
+                      >
+                        {#snippet actions()}{@render previewActions()}{/snippet}
+                      </CatalogPreviewOverlay>{/if}
+                  </div>
+                </div>
+                <div class="short-editor">
+                  <RichEditor
+                    bind:value={short}
+                    html={data.shortHtml}
+                    label="Краткое описание"
+                    limit={256}
+                    disabled={!allowed('short_description') || busy}
+                  />
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
+            {@render mediaPanel()}
+          </div>
         {:else if tab === 'parameters'}
           <div class="parameters-layout">
             {#if entity}
@@ -1801,7 +1811,8 @@
     .card-preview-sample {
       order: 3;
     }
-    .catalog-preview-panel h2 {
+    .catalog-preview-panel h2,
+    .catalog-preview-panel .mobile-media-link {
       order: 0;
     }
     .editor-buttons {
@@ -1965,11 +1976,17 @@
   .general-editor {
     grid-template-areas: 'fields' 'media' 'relations';
   }
+  .general-editor.card-editor {
+    grid-template-areas: 'fields' 'media';
+  }
   @media (min-width: 960px) {
     .general-editor {
       grid-template-columns: minmax(0, 1fr) minmax(260px, min(33%, 360px));
       grid-template-areas: 'fields media' 'relations media';
       gap: 20px 24px;
+    }
+    .general-editor.card-editor {
+      grid-template-areas: 'fields media';
     }
     .general-fields,
     .general-relations {

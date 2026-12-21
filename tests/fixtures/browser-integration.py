@@ -142,6 +142,9 @@ with sync_playwright() as pw:
     # The local cover also appears in catalog preview; navigation is disabled.
     page.get_by_role("button", name="Карточка каталога").click()
     assert page.locator('.catalog-grid-preview img').get_attribute('src').startswith('blob:')
+    assert page.locator('.media-panel').is_visible()
+    assert page.locator('.media-tile.cover img').get_attribute('src').startswith('blob:')
+
     page.locator('.catalog-row-preview .row-image').click()
     assert not page.get_by_role('button',name='Подробнее',exact=True).is_enabled()
     page.keyboard.press('Escape')
@@ -165,6 +168,12 @@ with sync_playwright() as pw:
     assert len([r for r in media if r["type"]=="logo"]) == 1
     assert media[-1]["type"] == "logo"
     assert [str(r["id"]) for r in sorted(media, key=lambda r:r["sort_order"]) if r["type"]!="logo"] == after
+    saved_cover = page.locator('.media-tile.cover img').get_attribute('src')
+    page.locator('.media-panel').get_by_role('button', name='На обложку').first.click()
+    assert page.locator('.catalog-grid-preview img').get_attribute('src') == page.locator('.media-tile.cover img').get_attribute('src')
+    assert page.locator('.catalog-grid-preview img').get_attribute('src') != saved_cover
+    page.get_by_role('button', name='Отменить', exact=True).click()
+    assert page.locator('.catalog-grid-preview img').get_attribute('src') == saved_cover
     page.get_by_role("button", name="Основное").click()
     screenshots.first.get_by_role("button",name="Удалить изображение").click()
     assert page.request.get(media_url).json()["resources"] == media
