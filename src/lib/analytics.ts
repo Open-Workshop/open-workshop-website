@@ -1,5 +1,6 @@
 import type { PublicConfig } from './config';
 import type { Session } from './api/types';
+import type { Language, LanguagePicker } from './i18n/locale';
 
 type Props = Record<string, string | number | boolean | null>;
 let tracker:
@@ -12,13 +13,29 @@ let tracker:
 let pending: [string, Props][] = [];
 let started = false;
 const experimentKey = 'ow_website_ui_202612';
-function experimentVariant() {
-  return typeof document !== 'undefined' && document.cookie.split('; ').find((part) => part.startsWith('ow_ui='))?.slice(6) === 'new'
-    ? 'new'
-    : null;
+function uiAssignment() {
+  if (typeof document === 'undefined') return;
+  return document.cookie
+    .split('; ')
+    .find((part) => part.startsWith('ow_ui='))
+    ?.slice(6);
 }
-export function trackExperimentPage() {
-  if (experimentVariant()) track('ow_ui_pageview', { variant: 'new' });
+export function trackInterfacePage(language: Language, confirmed: boolean) {
+  const assignment = uiAssignment();
+  const props = { ui_language: language, language_source: confirmed ? 'saved' : 'auto' };
+  // Keep the experiment's existing page count and exclude manual comparison links.
+  if (assignment === 'new') track('ow_ui_pageview', { variant: 'new', ...props });
+  else if (!assignment) track('ow_language_view', props);
+}
+export function trackLanguageChoice(from: Language, to: Language, picker: LanguagePicker) {
+  const assignment = uiAssignment();
+  if (assignment && assignment !== 'new') return;
+  track('ow_language_choice', {
+    previous_language: from,
+    ui_language: to,
+    picker,
+    action: from === to ? 'confirm' : 'switch',
+  });
 }
 function send(name: string, properties: Props) {
   if (tracker) {
@@ -30,7 +47,7 @@ function send(name: string, properties: Props) {
   if (pending.length < 30) pending.push([name, properties]);
 }
 export function track(name: string, properties: Props = {}) {
-  if (name === 'mod_download_click' && experimentVariant())
+  if (name === 'mod_download_click' && uiAssignment() === 'new')
     send('ow_ui_download', { ...properties, variant: 'new' });
   send(name, properties);
 }
@@ -84,7 +101,7 @@ export function initAnalytics(config: PublicConfig, session: Session) {
   script.onload = () => {
     tracker = (window as Window & { rybbit?: typeof tracker }).rybbit;
     if (!tracker) return;
-    if (experimentVariant()) {
+    if (uiAssignment() === 'new') {
       track('feature_flag_exposure', { key: experimentKey, value: 'new', reason: 'variant' });
     }
     if (currentSession) applyIdentity(currentSession);

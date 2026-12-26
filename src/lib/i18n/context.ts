@@ -1,11 +1,13 @@
 import { createContext } from 'svelte';
 import { createFormatters } from '#lib/format.ts';
-import { languages, type Language } from './locale.ts';
+import { languages, type Language, type LanguagePicker } from './locale.ts';
 import { translate, type Translator } from './messages.ts';
 
 const formats = new Map(languages.map((code) => [code, createFormatters(code)]));
 
-function languageContext(current: () => Language, choose: (next: Language) => void) {
+type ChooseLanguage = (next: Language, picker: LanguagePicker) => void;
+
+function languageContext(current: () => Language, choose: ChooseLanguage) {
   const t: Translator = (key, ...values) => translate(current(), key, ...values);
   const local = () => formats.get(current())!;
   return {
@@ -22,6 +24,6 @@ function languageContext(current: () => Language, choose: (next: Language) => vo
 const [useLanguage, setLanguage] = createContext<ReturnType<typeof languageContext>>();
 export { useLanguage };
 
-export function provideLanguage(current: () => Language, choose: (next: Language) => void) {
+export function provideLanguage(current: () => Language, choose: ChooseLanguage) {
   return setLanguage(languageContext(current, choose));
 }

@@ -10,14 +10,16 @@
   import { openAuthWindow } from '#lib/api/oauth.ts';
   import { afterNavigate, invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
-  import { initAnalytics, trackExperimentPage } from '#lib/analytics.ts';
+  import { initAnalytics, trackInterfacePage, trackLanguageChoice } from '#lib/analytics.ts';
   import { onMount } from 'svelte';
   import { maintainSession } from '#lib/api/session-refresh.ts';
   let { data, children } = $props();
   let choice = $state<Language>();
   const { t } = provideLanguage(
     () => choice ?? data.language,
-    (next) => {
+    (next, picker) => {
+      const previous = choice ?? data.language;
+      const confirmed = !!choice || data.languageConfirmed;
       document.cookie =
         languageCookie +
         '=' +
@@ -26,6 +28,9 @@
         (location.protocol === 'https:' ? '; Secure' : '');
       document.documentElement.lang = languageTag[next];
       choice = next;
+      if (data.config.analyticsSiteId !== 'disabled' && (next !== previous || !confirmed)) {
+        trackLanguageChoice(previous, next, picker);
+      }
     },
   );
   let cookies = $state(false);
@@ -60,7 +65,9 @@
     if (!popupMode) initAnalytics(data.config, data.session);
   });
   afterNavigate(() => {
-    if (!popupMode) trackExperimentPage();
+    if (!popupMode && data.config.analyticsSiteId !== 'disabled') {
+      trackInterfacePage(choice ?? data.language, !!choice || data.languageConfirmed);
+    }
   });
   onMount(() => {
     cookies = !document.cookie.split('; ').some((part) => part.startsWith('cooks='));

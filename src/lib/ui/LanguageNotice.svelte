@@ -9,12 +9,12 @@
 <aside aria-label={t('Язык интерфейса')} class="language-notice">
   <strong><LanguageFlag code={current()} width={24} />{t('Продолжить на русском?')}</strong>
   <div class="choices">
-    <button class="primary" type="button" onclick={() => choose(current())}>
+    <button class="primary" type="button" onclick={() => choose(current(), 'notice')}>
       <Icon name="check" size={15} />{t('Да')}
     </button>
     {#each languages as code}
       {#if code !== current()}
-        <button type="button" lang={languageTag[code]} onclick={() => choose(code)}>
+        <button type="button" lang={languageTag[code]} onclick={() => choose(code, 'notice')}>
           <LanguageFlag {code} width={18} />{languageName[code]}
         </button>
       {/if}

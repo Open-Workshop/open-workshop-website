@@ -20,7 +20,7 @@
     if (open && !root.contains(event.target as Node)) close();
   }
   function select(code: Language) {
-    choose(code);
+    choose(code, 'footer');
     close();
     trigger?.focus({ preventScroll: true });
   }

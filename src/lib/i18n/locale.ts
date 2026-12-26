@@ -1,5 +1,6 @@
 export const languages = ['ru', 'en', 'zh'] as const;
 export type Language = (typeof languages)[number];
+export type LanguagePicker = 'notice' | 'footer';
 export const languageName = { ru: 'Русский', en: 'English', zh: '简体中文' };
 export const languageTag = { ru: 'ru', en: 'en', zh: 'zh-Hans' };
 export const languageCookie = 'ow_language';
