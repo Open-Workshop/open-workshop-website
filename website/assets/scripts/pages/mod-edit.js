@@ -87,6 +87,7 @@
       modId,
       entityKind,
       apiPaths,
+      gameId: root.querySelector('#modpack-mods-editor')?.dataset.pickerContextGameId,
       resourceOwnerType: entityKind === 'modpack' ? 'modpacks' : 'mods',
     });
 

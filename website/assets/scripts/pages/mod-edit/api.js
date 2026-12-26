@@ -24,6 +24,7 @@
     const config = options || {};
     const modId = Number(config.modId || 0);
     const entityId = Number(config.entityId || modId || 0);
+    const gameId = Number(config.gameId || 0);
     const entityKind = String(config.entityKind || 'mod').toLowerCase();
     const resourceOwnerType = String(config.resourceOwnerType || (entityKind === 'modpack' ? 'modpacks' : 'mods'));
     const apiPaths = config.apiPaths || window.OWCore.getApiPaths();
@@ -243,6 +244,7 @@
       const result = await requestEndpoint(endpoint, {
         query: {
           mods_ids: Array.isArray(modIds) ? modIds : [],
+          ...(gameId > 0 ? { game_id: gameId } : {}),
         },
         parseAs: 'json',
         fallbackError: 'Не удалось построить зависимости',
