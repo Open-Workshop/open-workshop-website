@@ -1,21 +1,23 @@
 <script lang="ts">
-  import ModalDialog from './ModalDialog.svelte';
-  import { tick } from 'svelte';
+  import LocalizedNameDialog from './LocalizedNameDialog.svelte';
+  import {
+    changeNameSource,
+    localizedNameDraft,
+    type LocalizedNameBody,
+  } from './localized-name-draft.ts';
   import { invalidateAll } from '$app/navigation';
   import { useLanguage } from '#lib/i18n/context.ts';
-  import { languageName, languages, type Language } from '#lib/i18n/locale.ts';
+  import { languages, type Language } from '#lib/i18n/locale.ts';
   import { explicitName, originalName, localizedName } from '#lib/tag-groups.ts';
   import { managerClient, checked } from '#lib/api/browser.ts';
   import type { M } from '#lib/api/types.ts';
   import type { PublicConfig } from '#lib/config.ts';
   import Icon from './Icon.svelte';
-  import LanguageFlag from './LanguageFlag.svelte';
   import LocalizedNamesTable from './LocalizedNamesTable.svelte';
 
   type Tag = M['TagRead'];
   type Group = M['TagGroupRead'];
   type Kind = 'tag' | 'group';
-  type Source = Language | 'all';
   const { t, current } = useLanguage();
   let {
     config,
@@ -64,19 +66,18 @@
       .sort((a, b) => (!a.id ? -1 : !b.id ? 1 : a.title.localeCompare(b.title)));
   });
 
-  let dialog = $state<HTMLDialogElement>(null!);
+  let dialogOpen = $state(false);
+  let focusLanguage = $state<Language>();
   let editing = $state<Group>();
   let kind = $state<Kind>('tag');
   let merging = $state(false);
-  let source = $state<Source>('all');
-  let values = $state({ ru: '', en: '', zh: '', all: '' });
+  let draft = $state(localizedNameDraft(undefined, 'all'));
   let groupId = $state<number | null>(null);
   let message = $state('');
   let conflict = $state<Tag>();
   let title = $derived(
     merging ? t('Объединение тегов') : kind === 'tag' ? t('Название тега') : t('Название группы'),
   );
-  let name = $derived(values[source].trim());
   let alternatives = $derived.by(() => {
     const options = { ru: new Set<string>(), en: new Set<string>(), zh: new Set<string>() };
     if (merging)
@@ -87,42 +88,26 @@
           if (value) options[code].add(value);
         }
       }
-    return options;
+    return { ru: [...options.ru], en: [...options.en], zh: [...options.zh] };
   });
-  let clears = $derived(
-    source === 'all' &&
-      (merging ? selectedTags : [editing]).some(
-        (item) => item && Object.keys(item.translations ?? {}).length > 0,
-      ),
+  let hasTranslations = $derived(
+    (merging ? selectedTags : [editing]).some(
+      (item) => item && Object.keys(item.translations ?? {}).length > 0,
+    ),
   );
-  async function open(type: Kind, item?: Tag, focus?: Language, merge = false) {
+  function open(type: Kind, item?: Tag, focus?: Language, merge = false) {
     kind = type;
     editing = item;
     merging = merge;
     message = '';
     conflict = undefined;
     groupId = item?.group?.id ?? null;
-    source = item?.language ?? current();
+    let source = item?.language ?? current();
     if (merge && source === 'all')
       source = selectedTags.find((v) => v.language !== 'all')?.language ?? 'all';
-    values = { ru: '', en: '', zh: '', all: '' };
-    if (item) {
-      values.all = originalName(item);
-      for (const code of languages) {
-        values[code] =
-          (item.language === 'all' ? undefined : explicitName(item, code)) ??
-          [...alternatives[code]][0] ??
-          '';
-      }
-      if (!values[source]) values[source] = originalName(item);
-    }
-    await tick();
-    if (!dialog.open) dialog.showModal();
-    dialog
-      .querySelector<HTMLInputElement>(
-        '[data-lang="' + (source === 'all' ? source : (focus ?? source)) + '"]',
-      )
-      ?.focus();
+    draft = localizedNameDraft(item, source, alternatives);
+    focusLanguage = focus;
+    dialogOpen = true;
   }
   function mergeConflict() {
     if (!editing || !conflict) return;
@@ -130,19 +115,12 @@
     merging = true;
     message = '';
     conflict = undefined;
-    if (source === 'all') {
+    if (draft.source === 'all') {
       const language = selectedTags.find((v) => v.language !== 'all')?.language;
-      if (language && language !== 'all') changeSource(language);
+      if (language && language !== 'all') changeNameSource(draft, language);
     }
-    for (const code of languages) {
-      if (!values[code]) values[code] = [...alternatives[code]][0] ?? '';
-    }
-  }
-  function changeSource(next: Source) {
-    if (!values[next] && (next === 'all' || source === 'all')) values[next] = values[source];
-    source = next;
-    message = '';
-    conflict = undefined;
+    for (const code of languages)
+      if (!draft.values[code]) draft.values[code] = alternatives[code][0] ?? '';
   }
   function showError(error: unknown) {
     const problem =
@@ -168,7 +146,7 @@
     conflict = undefined;
     try {
       await action();
-      dialog.close();
+      dialogOpen = false;
       await invalidateAll();
       selected = selected.filter((id) => tags.some((v) => v.id === id));
     } catch (error) {
@@ -177,19 +155,8 @@
       busy = false;
     }
   }
-  function save() {
-    if (!name || busy) return;
-    const translations: Record<string, string | null> = {};
-    if (source !== 'all')
-      for (const code of languages) {
-        if (code === source) continue;
-        const value = values[code].trim() || null;
-        const previous = editing && editing.language !== 'all' ? explicitName(editing, code) : null;
-        if (merging || (editing && editing.language !== source) || value !== (previous || null))
-          translations[code] = value;
-      }
-    const names = { language: source, translations };
-    const body = { name, ...names };
+  function save(body: LocalizedNameBody) {
+    const { name, ...names } = body;
     const id = editing?.id;
     return run(async () => {
       if (merging) {
@@ -302,114 +269,59 @@
   </fieldset>
 </section>
 
-<ModalDialog class="tag-dialog" bind:element={dialog} autoOpen={false} aria-label={title} {busy}>
-  <form
-    class="stack"
-    onsubmit={(e) => {
-      e.preventDefault();
-      void save();
+{#if dialogOpen}
+  <LocalizedNameDialog
+    bind:draft
+    {title}
+    item={editing}
+    id={merging ? undefined : editing?.id}
+    {focusLanguage}
+    {busy}
+    merge={merging}
+    {hasTranslations}
+    {alternatives}
+    {message}
+    submitLabel={merging ? t('Объединить теги') : editing ? t('Сохранить') : t('Создать')}
+    sharedNameLabel={merging ? t('Новое название') : title}
+    onSourceChange={() => {
+      message = '';
+      conflict = undefined;
     }}
+    onClose={() => (dialogOpen = false)}
+    onSave={save}
+    onDelete={editing && !merging ? remove : undefined}
   >
-    <header>
-      <h2>
-        {title}{#if editing && !merging}
-          <small>#{editing.id}</small>{/if}
-      </h2>
-      <button
-        type="button"
-        aria-label={t('Закрыть')}
-        disabled={busy}
-        onclick={() => dialog.close()}
-      >
-        <Icon name="close" />
-      </button>
-    </header>
-    {#if merging}
-      <div class="selection">
-        {#each selectedTags as item}<span class="tag">{originalName(item)}</span>{/each}
-      </div>
-      <small>
-        {t('Выбранные теги будут заменены одним.')}
-        {t('Проверьте переводы перед объединением.')}
-      </small>
-    {/if}
-    <fieldset class="stack" disabled={busy}>
-      <div class="selectors">
+    {#snippet introduction()}
+      {#if merging}
+        <div class="selection">
+          {#each selectedTags as item}<span class="tag">{originalName(item)}</span>{/each}
+        </div>
+        <small>
+          {t('Выбранные теги будут заменены одним.')}
+          {t('Проверьте переводы перед объединением.')}
+        </small>
+      {/if}
+    {/snippet}
+    {#snippet fields()}
+      {#if kind === 'tag'}
         <label class="form-field">
-          {t('Язык оригинала')}
-          <select
-            value={source}
-            onchange={(event) => changeSource(event.currentTarget.value as Source)}
-          >
-            {#each languages as code}<option value={code}>{languageName[code]}</option>{/each}
-            <option value="all">{t('Общее для всех языков')}</option>
+          {merging ? t('Группа результата') : t('Группа тега')}
+          <select bind:value={groupId}>
+            <option value={null}>{t('Без группы')}</option>
+            {#each groups as group}<option value={group.id}>
+                {localizedName(group, current())}
+              </option>{/each}
           </select>
         </label>
-        {#if kind === 'tag'}<label class="form-field">
-            {merging ? t('Группа результата') : t('Группа тега')}
-            <select bind:value={groupId}>
-              <option value={null}>{t('Без группы')}</option>
-              {#each groups as group}<option value={group.id}>
-                  {localizedName(group, current())}
-                </option>{/each}
-            </select>
-          </label>{/if}
-      </div>
-      {#if source === 'all'}
-        <label class="form-field">
-          {merging ? t('Новое название') : title}
-          <input required data-lang="all" maxlength="128" bind:value={values.all} />
-        </label>
-        {#if clears}<p class="notice error">{t('При сохранении переводы будут удалены.')}</p>{/if}
-      {:else}
-        {#each languages as code}
-          <label class="lang-field">
-            <span><LanguageFlag {code} />{languageName[code]}{source === code ? ' *' : ''}</span>
-            <input
-              data-lang={code}
-              required={code === source}
-              aria-label={source === code
-                ? merging
-                  ? t('Новое название')
-                  : title
-                : languageName[code]}
-              bind:value={values[code]}
-              maxlength="128"
-              placeholder={source === code ? '' : t('Добавить перевод')}
-            />
-          </label>
-          {#if merging && alternatives[code].size > 1}
-            <div class="selection">
-              {#each [...alternatives[code]] as value}<button
-                  type="button"
-                  onclick={() => (values[code] = value)}
-                >
-                  {value}
-                </button>{/each}
-            </div>
-          {/if}
-        {/each}
       {/if}
-      {#if message}
-        <div class="notice error" role="alert">
-          {message}
-          {#if conflict && editing}<button type="button" onclick={mergeConflict}>
-              {t('Объединить теги')}
-            </button>{/if}
-        </div>
-      {/if}
-      <footer>
-        {#if editing && !merging}<button type="button" class="danger" onclick={remove}>
-            <Icon name="trash" size={16} />{t('Удалить')}
-          </button>{/if}
-        <button type="button" onclick={() => dialog.close()}>{t('Отмена')}</button>
-        <button class="primary" type="submit" disabled={!name || busy}>
-          {merging ? t('Объединить теги') : editing ? t('Сохранить') : t('Создать')}
-        </button>
-      </footer>
-    </fieldset>
-  </form>
-</ModalDialog>
+    {/snippet}
+    {#snippet errorAction()}
+      {#if conflict && editing}<button type="button" onclick={mergeConflict}>
+          {t('Объединить теги')}
+        </button>{/if}
+    {/snippet}
+  </LocalizedNameDialog>
+{/if}
 
 <style>
   .tag-editor {
@@ -427,17 +339,13 @@
   }
   .tools,
   .selection,
-  header,
-  footer,
-  .lang-field span,
   .tools label {
     display: flex;
     align-items: center;
     gap: 8px;
   }
   .tools,
-  .selection,
-  footer {
+  .selection {
     flex-wrap: wrap;
   }
   .tools input[type='search'] {
@@ -463,48 +371,6 @@
   summary small {
     margin-inline-start: 5px;
   }
-  :global(.tag-dialog) {
-    background: var(--surface);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    width: min(535px, 95vw);
-    max-height: 92dvh;
-    padding: 20px;
-    overscroll-behavior: contain;
-  }
-  header {
-    justify-content: space-between;
-  }
-  header small {
-    margin-inline-start: 8px;
-  }
-  header button {
-    padding: 7px;
-  }
-  .selectors {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
-    gap: 10px;
-  }
-  .form-field,
-  select,
-  input {
-    min-width: 0;
-  }
-  .lang-field {
-    display: grid;
-    grid-template-columns: 120px minmax(0, 1fr);
-    align-items: center;
-    gap: 6px;
-  }
-  footer {
-    justify-content: flex-end;
-    padding-top: 6px;
-  }
-  footer .danger {
-    margin-right: auto;
-  }
   @container (max-width:620px) {
     .tools input[type='search'] {
       flex-basis: 100%;
@@ -515,17 +381,6 @@
     }
     .tools button {
       padding: 8px;
-    }
-  }
-  @media (max-width: 490px) {
-    :global(.tag-dialog) {
-      padding: 14px;
-    }
-    .lang-field {
-      grid-template-columns: 1fr;
-    }
-    footer button {
-      padding-inline: 7px;
     }
   }
 </style>

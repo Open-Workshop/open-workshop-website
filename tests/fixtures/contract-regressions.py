@@ -1,6 +1,7 @@
 """Browser regression checks with mock-api.mjs and OW_ISSUE_FIXTURE=1."""
 
 import os
+from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -55,27 +56,36 @@ with sync_playwright() as pw:
     page.locator(".account-toggle").click()
     page.get_by_role("link", name="Manage genres").click()
     expect(page.get_by_role("heading", name="Manage genres")).to_be_visible()
+    suffix = uuid4().hex[:6]
+    name = "Test genre " + suffix
+    russian = "Тестовый жанр " + suffix
+    updated = "Renamed genre " + suffix
     page.get_by_role("button", name="Add genre").click()
-    form = page.locator("form")
-    form.get_by_role("textbox", name="English", exact=True).fill("Test genre")
-    form.get_by_role("textbox", name="Русский", exact=True).fill("Тестовый жанр")
+    form = page.get_by_role("dialog").locator("form")
+    form.get_by_role("textbox", name="English", exact=True).fill(name)
+    form.get_by_role("textbox", name="Русский", exact=True).fill(russian)
     form.get_by_role("button", name="Save", exact=True).click()
     table = page.get_by_role("table", name="Genre", exact=True)
     expect(table.get_by_role("columnheader", name="English")).to_be_visible()
-    item = table.get_by_role("row").filter(has_text="Test genre")
+    item = table.get_by_role("row").filter(has_text=name)
     expect(item).to_be_visible()
-    original = item.get_by_role("button", name="English · Test genre ·", exact=False)
-    translation = item.get_by_role("button", name="Русский · Тестовый жанр", exact=False)
+    original = item.get_by_role("button", name=f"English · {name} ·", exact=False)
+    translation = item.get_by_role("button", name=f"Русский · {russian}", exact=False)
     expect(original.get_by_text("Original", exact=True)).to_be_visible()
     expect(translation.get_by_text("Original", exact=True)).to_have_count(0)
-    item.get_by_role("button", name="Русский · Тестовый жанр", exact=False).click()
+    item.get_by_role("button", name=f"Русский · {russian}", exact=False).click()
     expect(form.get_by_role("textbox", name="Русский", exact=True)).to_be_focused()
-    form.get_by_role("textbox", name="English", exact=True).fill("Renamed genre")
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    expect(translation).to_be_focused()
+    translation.click()
+    form.get_by_role("textbox", name="English", exact=True).fill(updated)
     form.get_by_role("button", name="Save", exact=True).click()
-    renamed = table.get_by_role("row").filter(has_text="Renamed genre")
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    renamed = table.get_by_role("row").filter(has_text=updated)
     expect(renamed).to_be_visible()
     page.once("dialog", lambda dialog: dialog.accept())
-    renamed.get_by_role("button", name="Delete genre · Renamed genre", exact=True).click()
+    renamed.get_by_role("button", name=f"Delete genre · {updated}", exact=True).click()
     expect(renamed).to_have_count(0)
     assert page.goto(base + "/game/2/edit?tab=tags", wait_until="networkidle").status == 200
     groups = page.get_by_role("table", name="Group", exact=True)

@@ -1,24 +1,22 @@
 <script lang="ts">
-  import { tick } from 'svelte';
   import { invalidateAll } from '$app/navigation';
   import { checked, managerClient } from '#lib/api/browser.ts';
   import type { M } from '#lib/api/types.ts';
   import { useLanguage } from '#lib/i18n/context.ts';
-  import { languageName, languages, type Language } from '#lib/i18n/locale.ts';
-  import { explicitName, localizedName, originalName } from '#lib/tag-groups.ts';
+  import type { Language } from '#lib/i18n/locale.ts';
+  import { localizedName } from '#lib/tag-groups.ts';
   import Icon from '#lib/ui/Icon.svelte';
-  import LanguageFlag from '#lib/ui/LanguageFlag.svelte';
+  import LocalizedNameDialog from '#lib/ui/LocalizedNameDialog.svelte';
+  import { localizedNameDraft, type LocalizedNameBody } from '#lib/ui/localized-name-draft.ts';
   import LocalizedNamesTable from '#lib/ui/LocalizedNamesTable.svelte';
 
   type Genre = M['GenreRead'];
-  type Source = Language | 'all';
   const { t, current } = useLanguage();
   let { data } = $props();
   let client = $derived(managerClient(data.config));
   let editing = $state<Genre | null | undefined>();
-  let source = $state<Source>('all');
-  let names = $state<Record<Source, string>>({ all: '', ru: '', en: '', zh: '' });
-  let formElement = $state<HTMLFormElement>();
+  let draft = $state(localizedNameDraft(undefined, 'all'));
+  let focusLanguage = $state<Language>();
   let busy = $state(false);
   let failure = $state('');
   let listFailure = $state('');
@@ -28,37 +26,18 @@
     ),
   );
 
-  async function edit(genre: Genre | null, language?: Language) {
-    editing = genre;
-    source = genre?.language ?? current();
-    names = {
-      all: genre?.language === 'all' ? originalName(genre) : '',
-      ru: genre && genre.language !== 'all' ? (explicitName(genre, 'ru') ?? '') : '',
-      en: genre && genre.language !== 'all' ? (explicitName(genre, 'en') ?? '') : '',
-      zh: genre && genre.language !== 'all' ? (explicitName(genre, 'zh') ?? '') : '',
-    };
+  function edit(genre: Genre | null, language?: Language) {
+    draft = localizedNameDraft(genre ?? undefined, genre?.language ?? current());
+    focusLanguage = language;
     failure = '';
     listFailure = '';
-    await tick();
-    const focus = source === 'all' ? source : (language ?? source);
-    formElement?.querySelector<HTMLInputElement>('[data-lang="' + focus + '"]')?.focus();
+    editing = genre;
   }
 
-  function changeSource(next: Source) {
-    if (!names[next] && (next === 'all' || source === 'all')) names[next] = names[source];
-    source = next;
-  }
-
-  async function save(event: SubmitEvent) {
-    event.preventDefault();
-    if (busy || !names[source].trim() || editing === undefined) return;
+  async function save(body: LocalizedNameBody) {
+    if (busy || editing === undefined) return;
     busy = true;
     failure = '';
-    const translations: Record<string, string | null> = {};
-    if (source !== 'all')
-      for (const code of languages)
-        if (code !== source) translations[code] = names[code].trim() || null;
-    const body = { name: names[source].trim(), language: source, translations };
     try {
       if (editing)
         checked(
@@ -96,7 +75,9 @@
       if (editing?.id === genre.id) editing = undefined;
       await invalidateAll();
     } catch (cause) {
-      listFailure = cause instanceof Error ? cause.message : t('Ошибка');
+      const message = cause instanceof Error ? cause.message : t('Ошибка');
+      if (editing?.id === genre.id) failure = message;
+      else listFailure = message;
     } finally {
       busy = false;
     }
@@ -111,60 +92,16 @@
 <main class="genre-admin stack">
   <header>
     <h1>{t('Управление жанрами')}</h1>
-    {#if data.genreRights.add && editing === undefined}
+    {#if data.genreRights.add}
       <button type="button" class="primary" onclick={() => edit(null)} disabled={busy}>
         <Icon name="plus" />{t('Добавить жанр')}
       </button>
     {/if}
   </header>
 
-  {#if editing !== undefined}
-    <form class="panel stack" bind:this={formElement} onsubmit={save}>
-      <h2>{editing ? t('Редактировать жанр') : t('Добавить жанр')}</h2>
-      <label class="form-field">
-        {t('Язык оригинала')}
-        <select
-          value={source}
-          disabled={busy}
-          onchange={(e) => changeSource(e.currentTarget.value as Source)}
-        >
-          {#each languages as code}<option value={code}>{languageName[code]}</option>{/each}
-          <option value="all">{t('Общее для всех языков')}</option>
-        </select>
-      </label>
-      {#each source === 'all' ? ['all' as const] : languages as code}
-        <label class="form-field">
-          {#if code === 'all'}{t('Название')}{:else}
-            <span class="language"><LanguageFlag {code} />{languageName[code]}</span>
-          {/if}
-          <input
-            data-lang={code}
-            required={code === source}
-            maxlength="128"
-            bind:value={names[code]}
-            disabled={busy}
-            placeholder={code === source ? '' : t('Добавить перевод')}
-          />
-        </label>
-      {/each}
-      {#if source === 'all' && editing?.language !== 'all' && Object.values(editing?.translations ?? {}).length}
-        <small>{t('При сохранении переводы будут удалены.')}</small>
-      {/if}
-      {#if failure}<p class="error-text" role="alert">{failure}</p>{/if}
-      <div class="actions">
-        <button type="button" onclick={() => (editing = undefined)} disabled={busy}>
-          {t('Отмена')}
-        </button>
-        <button type="submit" class="primary" disabled={busy || !names[source].trim()}>
-          {t('Сохранить')}
-        </button>
-      </div>
-    </form>
-  {/if}
-
   {#if listFailure}<p class="error-text" role="alert">{listFailure}</p>{/if}
   {#if genres.length}
-    <fieldset class="genres-table" disabled={busy || editing !== undefined}>
+    <fieldset class="genres-table" disabled={busy}>
       <LocalizedNamesTable
         label={t('Жанр')}
         items={genres}
@@ -176,6 +113,27 @@
     <p class="muted">{t('Пока ничего нет')}</p>
   {/if}
 </main>
+
+{#if editing !== undefined}
+  <LocalizedNameDialog
+    bind:draft
+    title={editing ? t('Редактировать жанр') : t('Добавить жанр')}
+    item={editing ?? undefined}
+    id={editing?.id}
+    {focusLanguage}
+    {busy}
+    message={failure}
+    submitLabel={t('Сохранить')}
+    sharedNameLabel={t('Название')}
+    onClose={() => (editing = undefined)}
+    onSave={save}
+    onDelete={editing && data.genreRights.delete
+      ? () => {
+          if (editing) return remove(editing);
+        }
+      : undefined}
+  />
+{/if}
 
 {#snippet deleteAction(genre: Genre)}
   <button
@@ -199,26 +157,14 @@
     padding: 0;
     min-width: 0;
   }
-  header,
-  .actions,
-  .language {
+  header {
     display: flex;
     align-items: center;
     gap: 10px;
-  }
-  header {
     justify-content: space-between;
     flex-wrap: wrap;
   }
-  h1,
-  h2 {
+  h1 {
     margin: 0;
-  }
-  .language {
-    gap: 6px;
-  }
-  .actions {
-    justify-content: end;
-    flex-wrap: wrap;
   }
 </style>

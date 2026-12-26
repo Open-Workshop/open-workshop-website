@@ -52,7 +52,10 @@ with sync_playwright() as pw:
     page.on("pageerror", lambda error: errors.append(str(error)))
     assert page.goto(base + "/game/2/edit?tab=tags", wait_until="networkidle").ok
     editor = page.get_by_role("table", name="Группа", exact=True)
-    check_modal(page, editor.get_by_role("button", name="Изменить Версии"), ".tag-dialog", "h2")
+    check_modal(page, editor.get_by_role("button", name="Изменить Версии"), ".localized-name-dialog", "h2")
+
+    assert page.goto(base + "/admin/genres", wait_until="networkidle").ok
+    check_modal(page, page.get_by_role("button", name="Добавить жанр", exact=True), ".localized-name-dialog", "h2")
 
     assert page.goto(base + "/mod/3/edit", wait_until="networkidle").ok
     check_modal(page, page.get_by_role("button", name="Гайд по форматированию"), ".guide-dialog", "h2")
