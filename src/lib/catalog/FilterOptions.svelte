@@ -22,12 +22,14 @@
     kind,
     gameId,
     initial = [],
+    initialHasNext = false,
     actions,
   }: {
     config: PublicConfig;
     kind: 'tag' | 'mod';
     gameId?: number;
     initial?: Entry[];
+    initialHasNext?: boolean;
     actions: Action[];
   } = $props();
   let query = $state('');
@@ -36,6 +38,10 @@
   let failed = $state('');
   let hasNext = $state(false);
   let resultPage = $state(0);
+  let browsing = $derived(kind === 'tag' && !query.trim());
+  let browse = $state<{ entries: Entry[]; page: number; hasNext: boolean } | null>(null);
+  let canLoadMore = $derived(browsing ? (browse?.hasNext ?? initialHasNext) : hasNext);
+  let nextPage = $derived(browsing ? (browse?.page ?? 0) + 1 : entries.length ? resultPage + 1 : 0);
   let open = $state(false);
   let root: HTMLDivElement;
   let input = $state<HTMLInputElement>(null!);
@@ -44,7 +50,15 @@
   let generation = 0;
   let timer: ReturnType<typeof setTimeout>;
   let request: AbortController | undefined;
-  let rows = $derived(query.trim() ? entries : initial);
+  let rows = $derived(
+    browsing
+      ? [
+          ...new Map(
+            [...initial, ...(browse?.entries ?? [])].map((entry) => [entry.id, entry]),
+          ).values(),
+        ]
+      : entries,
+  );
   let groups = $derived(groupTags(rows, t('Основные'), language()));
   function cancel() {
     clearTimeout(timer);
@@ -58,6 +72,7 @@
     if (scope === next) return;
     scope = next;
     cancel();
+    browse = null;
     query = '';
     entries = [];
     loading = false;
@@ -94,6 +109,7 @@
     const controller = new AbortController();
     request = controller;
     const current = ++generation;
+    const browseMode = browsing;
     loading = true;
     failed = '';
     const params = new URLSearchParams({ kind, name: query.trim(), page: String(page) });
@@ -105,6 +121,14 @@
       if (!response.ok) throw new Error(t('Не удалось выполнить поиск'));
       const data = (await response.json()) as { items: Entry[]; hasNext: boolean };
       if (current !== generation) return;
+      if (browseMode) {
+        browse = {
+          entries: [...(browse?.entries ?? []), ...data.items],
+          page,
+          hasNext: data.hasNext,
+        };
+        return;
+      }
       entries = page
         ? [
             ...entries,
@@ -162,13 +186,13 @@
       role="alert"
     >
       {failed}
-    </small><button onclick={() => load(entries.length ? resultPage + 1 : 0)}>
+    </small><button onclick={() => load(nextPage)}>
       {t('Повторить')}
     </button>{:else if query.trim() && !rows.length}<small>
       {t('Ничего не найдено')}
-    </small>{:else if kind === 'tag' && query.trim() && hasNext}<button
+    </small>{:else if kind === 'tag' && canLoadMore}<button
       class="more"
-      onclick={() => load(resultPage + 1)}
+      onclick={() => load(nextPage)}
     >
       {t('Показать ещё')}
     </button>{/if}

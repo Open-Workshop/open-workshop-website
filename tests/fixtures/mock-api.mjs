@@ -6,6 +6,8 @@ import { createHash } from 'node:crypto';
 const directory = process.env.OW_FIXTURE_DIR;
 if (!directory) throw new Error('OW_FIXTURE_DIR required');
 const source = JSON.parse(readFileSync(join(directory, 'source.json'), 'utf8'));
+const port = Number(process.env.OW_FIXTURE_PORT || 6672);
+const site = process.env.OW_SITE_ORIGIN || 'http://127.0.0.1:6671';
 const logo = (id) =>
   existsSync(join(directory, 'logos', id + '.webp')) &&
   statSync(join(directory, 'logos', id + '.webp')).size > 32
@@ -19,7 +21,7 @@ const resource = (id, owner_type = 'mods') => ({
   sort_order: 0,
   url: logo(id),
 });
-const genres = [
+let genres = [
   { id: 1, name: 'strategy', language: 'en', translations: { ru: 'Стратегия', zh: '策略' } },
   { id: 2, name: 'simulation', language: 'en', translations: { ru: 'Симулятор', zh: '模拟' } },
 ];
@@ -106,7 +108,20 @@ function updateTagNames(item, body) {
   });
 }
 
+if (process.env.OW_ISSUE_FIXTURE === '1') {
+  tagList.push(
+    ...Array.from({ length: 49 }, (_, i) => ({
+      id: i + 4,
+      name: 'Test tag ' + (i + 4),
+      language: 'all',
+      game_id: 2,
+      group: groups[0],
+    })),
+  );
+}
+
 let nextId = 9000000;
+let profileVote = -1;
 const uploads = new Map();
 const uploadedFiles = new Map();
 const games = [game];
@@ -201,7 +216,7 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1:6672'),
     path = url.pathname,
     auth = (req.headers.cookie ?? '').includes('userID=17');
-  res.setHeader('Access-Control-Allow-Origin', 'http://127.0.0.1:6671');
+  res.setHeader('Access-Control-Allow-Origin', site);
   res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Requested-With');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
@@ -337,7 +352,8 @@ const server = createServer(async (req, res) => {
       mods.push(m);
       return send(m, 201);
     }
-    return send(list(mods, url));
+    const independent = url.searchParams.get('independent') === 'true';
+    return send(list(independent ? mods.filter((item) => !item.dependencies?.count) : mods, url));
   }
   if (/^\/mods\/\d+$/.test(path)) {
     const id = Number(path.split('/').pop()),
@@ -525,6 +541,29 @@ const server = createServer(async (req, res) => {
   }
   if (path === '/transfer/prepare') return send({ retry_interval_ms: 100 });
   if (path === '/profiles/99') return send({ detail: 'Profile unavailable' }, 404);
+  if (path === '/genres' && req.method === 'PATCH')
+    return send({ authenticated: auth, add: right(auth), edit: right(auth), delete: right(auth) });
+  if (path === '/genres' && req.method === 'POST') {
+    if (!auth) return send({ detail: 'Forbidden' }, 403);
+    const genre = { id: nextId++, ...body };
+    updateTagNames(genre, body);
+    genres.push(genre);
+    return send(genre, 201);
+  }
+  if (/^\/genres\/\d+$/.test(path)) {
+    if (!auth) return send({ detail: 'Forbidden' }, 403);
+    const genre = genres.find(({ id }) => id === Number(path.split('/')[2]));
+    if (!genre) return send({}, 404);
+    if (req.method === 'PATCH') {
+      updateTagNames(genre, body);
+      return send(genre);
+    }
+    if (req.method === 'DELETE') {
+      genres = genres.filter(({ id }) => id !== genre.id);
+      res.writeHead(204).end();
+      return;
+    }
+  }
   if (path === '/genres') {
     const term = url.searchParams.get('name')?.toLowerCase() ?? '';
     return send(
@@ -546,6 +585,14 @@ const server = createServer(async (req, res) => {
     if (req.method === 'PATCH') Object.assign(user, body);
     return send({
       general: user,
+      rating: url.searchParams.getAll('include').includes('rating')
+        ? {
+            profile_id: user.id,
+            rating: profileVote === 1 ? 100 : 0,
+            votes_count: Number(Boolean(profileVote)),
+            current_vote: auth ? profileVote : undefined,
+          }
+        : undefined,
       rights: auth
         ? {
             admin: true,
@@ -577,6 +624,15 @@ const server = createServer(async (req, res) => {
         url,
       ),
     );
+  if (/^\/profiles\/\d+\/rating$/.test(path) && req.method === 'PUT') {
+    if (!auth) return send({ detail: 'Forbidden' }, 403);
+    profileVote = body.value;
+    return send({
+      profile_id: user.id,
+      rating: profileVote === 1 ? 100 : 0,
+      votes_count: Number(Boolean(profileVote)),
+    });
+  }
   if (/^\/(mods|modpacks|profiles)\/\d+\/rating$/.test(path))
     return send({ rating: 95, votes_count: 24, mod_id: 3, modpack_id: 1, profile_id: 17 });
   if (/^\/mods\/\d+\/download-url$/.test(path))
@@ -628,4 +684,4 @@ server.on('upgrade', (request, socket) => {
   socket.on('error', () => socket.destroy());
   socket.on('data', () => {});
 });
-server.listen(6672, '127.0.0.1', () => console.log('Mock API up'));
+server.listen(port, '127.0.0.1', () => console.log('Mock API up'));

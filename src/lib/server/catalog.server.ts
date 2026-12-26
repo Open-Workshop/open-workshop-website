@@ -1,3 +1,4 @@
+import { listGenres } from './genres.server.ts';
 import type { RequestEvent } from '@sveltejs/kit';
 import type {
   CatalogCard,
@@ -93,6 +94,7 @@ export async function fetchCatalog(
             show_not_public: params.showNotPublic,
             tags: params.tags,
             excluded_tags: params.excludedTags,
+            independent: params.independent || undefined,
             dependencies: params.independent ? undefined : params.dependencies.map(String),
             excluded_dependencies: params.independent
               ? undefined
@@ -104,11 +106,7 @@ export async function fetchCatalog(
             size_torrent_max: params.torrentMax,
             size_unpacked_min: params.unpackedMin,
             size_unpacked_max: params.unpackedMax,
-            include: [
-              'short_description',
-              'resources',
-              ...(params.independent ? ['dependencies' as const] : []),
-            ],
+            include: ['short_description', 'resources'],
           },
         },
       }),
@@ -133,12 +131,8 @@ export async function fetchCatalog(
         },
       }),
     ).items.filter((r): r is Resource => typeof r !== 'string');
-  const items =
-    params.kind === 'mod' && params.independent
-      ? result.items.filter((entity) => !(entity as M['ModRead']).dependencies?.count)
-      : result.items;
   return {
-    items: items.map((entity) => toCard(entity, params.kind, resources)),
+    items: result.items.map((entity) => toCard(entity, params.kind, resources)),
     pagination: result.pagination,
     query: params,
   };
@@ -167,9 +161,7 @@ export async function fetchCatalogFilters(
           })
           .then(unwrap)
       : null,
-    query.kind === 'game'
-      ? manager.GET('/genres', { params: { query: { page_size: 50 } } }).then(unwrap)
-      : null,
+    query.kind === 'game' ? listGenres(event) : [],
     query.kind === 'mod'
       ? manager
           .GET('/mods/feed', {
@@ -216,7 +208,8 @@ export async function fetchCatalogFilters(
   return {
     game: game ? toCard(game, 'game') : null,
     tags: [...found, ...selected],
-    genres: genres?.items ?? [],
+    tagsHasNext: tags?.pagination.has_next ?? false,
+    genres,
     feed,
     dependencyOptions:
       dependencies?.items.map(({ id, name, resources }) => ({

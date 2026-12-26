@@ -212,7 +212,7 @@ export interface paths {
          *
          *     Set `show_not_public=true` together with `author_id` or `user` to include non-public mods for that author when access allows it and the mod can still be shown in the catalog.
          *
-         *     Use filters for IDs, tags, dependency rules, conflict exclusions, source fields, game, size ranges, and `include` to opt into extra fields such as `description`, `dates`, `game`, `tags`, `dependencies`, `conflicts`, `authors`, and `resources`.
+         *     Use filters for IDs, tags, independent mods, dependency rules, conflict exclusions, source fields, game, size ranges, and `include` to opt into extra fields such as `description`, `dates`, `game`, `tags`, `dependencies`, `conflicts`, `authors`, and `resources`.
          *
          *     Sorting also supports `rating`, which uses the approval percentage stored in the database.
          *
@@ -1207,7 +1207,7 @@ export interface paths {
          * Get profile
          * @description Returns a profile by user ID.
          *
-         *     Use `include` to opt in to the `general`, `private`, and `rights` sections.
+         *     Use `include` to opt in to the `general`, `rating`, `private`, and `rights` sections. The rating section contains direct profile votes.
          */
         get: operations["get_profile_profiles__user_id__get"];
         put?: never;
@@ -2152,7 +2152,10 @@ export interface components {
             grade: string;
             /** Comments */
             comments: number;
-            /** Author Mods */
+            /**
+             * Author Mods
+             * @description Published public mods by this user, including co-authored mods.
+             */
             author_mods: number;
             /**
              * Registration Date
@@ -2221,9 +2224,30 @@ export interface components {
              */
             votes_count: number;
         };
+        /** ProfileRatingState */
+        ProfileRatingState: {
+            /** Profile Id */
+            profile_id: number;
+            /**
+             * Rating
+             * @description Approval percentage rounded to a whole number.
+             */
+            rating: number;
+            /**
+             * Votes Count
+             * @description Number of active votes used to calculate the approval percentage.
+             */
+            votes_count: number;
+            /**
+             * Current Vote
+             * @description The signed-in visitor's latest vote on this profile.
+             */
+            current_vote?: (-1 | 0 | 1) | null;
+        };
         /** ProfileRead */
         ProfileRead: {
             general?: components["schemas"]["ProfileGeneralRead"] | null;
+            rating?: components["schemas"]["ProfileRatingState"] | null;
             rights?: components["schemas"]["ProfileRightsRead"] | null;
             private?: components["schemas"]["ProfilePrivateRead"] | null;
         };
@@ -3759,6 +3783,8 @@ export interface operations {
                 tags?: number[];
                 /** @description Exclude any mod that has one of these tags. */
                 excluded_tags?: number[];
+                /** @description Only return mods without any required or optional dependencies. */
+                independent?: boolean;
                 /** @description Dependency filters. Use bare mod IDs as `any`, or explicit rules like `123:required`, `123:optional`, or `123:any`. */
                 dependencies?: string[];
                 /** @description Excluded dependency filters. Use bare mod IDs as `any`, or explicit rules like `123:required`, `123:optional`, or `123:any`. */
@@ -13686,7 +13712,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Profile sections to include in the response. */
-                include?: ("general" | "rights" | "private")[];
+                include?: ("general" | "rating" | "rights" | "private")[];
             };
             header?: never;
             path: {

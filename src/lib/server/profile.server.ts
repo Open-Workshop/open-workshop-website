@@ -4,7 +4,11 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { requestClients, unwrap } from './upstream.server';
 import { renderDescription } from './description.server';
 
-export async function loadProfile(event: RequestEvent, user_id: number, settings = false) {
+export async function loadProfile(
+  event: RequestEvent,
+  user_id: number,
+  { settings = false, rating = false } = {},
+) {
   const { manager, access } = requestClients(event);
   const permission = unwrap(
     await access.POST('/profile/{profile_id}', { params: { path: { profile_id: user_id } } }),
@@ -14,7 +18,8 @@ export async function loadProfile(event: RequestEvent, user_id: number, settings
   if (!permission.info.public.value && !mine) error(403, permission.info.public.reason);
   if (settings && !mine && !Object.values(permission.edit).some((right) => right.value))
     error(403, translate(event.locals.language, 'Недостаточно прав для редактирования профиля'));
-  const include: ('general' | 'rights' | 'private')[] = ['general'];
+  const include: ('general' | 'rights' | 'private' | 'rating')[] = ['general'];
+  if (rating) include.push('rating');
   if (settings && permission.edit.rights.value) include.push('rights');
   if (settings && (mine || permission.edit.rights.value)) include.push('private');
   const profile = unwrap(

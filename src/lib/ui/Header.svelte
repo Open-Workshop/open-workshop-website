@@ -172,6 +172,10 @@
           >
             {t('Настройки')}
           </a>
+          {#if session.genreRights.add || session.genreRights.edit || session.genreRights.delete}
+            <div class="menu-divider" role="separator"></div>
+            <a href="/admin/genres">{t('Управление жанрами')}</a>
+          {/if}
           <button onclick={logout} disabled={logoutPending}>
             {logoutPending ? t('Выход…') : t('Выйти')}
           </button>

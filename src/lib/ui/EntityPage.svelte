@@ -211,10 +211,10 @@
 {#snippet authorRows()}
   {#if data.authors.length}<div class="authors">
       {#each data.authors as author (author.id)}<a href={'/user/' + author.id}>
-          <Avatar profile={author} manager={config.manager} size={39} />
+          <Avatar profile={author.profile} manager={config.manager} size={39} />
           <div>
-            <strong>{author.username}</strong><small>
-              {data.entity.authors?.[String(author.id)]?.owner ? t('Владелец') : t('Автор')}
+            <strong>{author.profile?.username ?? t('Пользователь #{0}', author.id)}</strong><small>
+              {author.owner ? t('Владелец') : t('Автор')}
             </small>
           </div>
         </a>{/each}

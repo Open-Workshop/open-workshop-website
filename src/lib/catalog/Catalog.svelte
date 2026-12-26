@@ -563,6 +563,7 @@
         kind="tag"
         gameId={data.query.game}
         initial={data.tags}
+        initialHasNext={data.tagsHasNext}
         actions={[
           {
             label: t('Включить'),
@@ -701,15 +702,8 @@
   >
     {#if data.query.name && (list.length || pagination.has_next)}<div class="list-meta">
         <span>
-          {formatNumber(data.query.independent ? list.length : pagination.total)}
-          {data.query.independent && pagination.has_next
-            ? t('найдено пока')
-            : plural(
-                data.query.independent ? list.length : pagination.total,
-                t('результат'),
-                t('результата'),
-                t('результатов'),
-              )}
+          {formatNumber(pagination.total)}
+          {plural(pagination.total, t('результат'), t('результата'), t('результатов'))}
         </span><span>
           {t('Поиск:')}
           {data.query.name}

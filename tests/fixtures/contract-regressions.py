@@ -1,0 +1,73 @@
+"""Browser regression checks with mock-api.mjs and OW_ISSUE_FIXTURE=1."""
+
+import os
+
+from playwright.sync_api import expect, sync_playwright
+
+base = os.environ.get("OW_SITE_ORIGIN", "http://127.0.0.1:6671")
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch()
+    guest = browser.new_page()
+    assert guest.goto(base + "/admin/genres").status == 403
+    guest.close()
+
+    context = browser.new_context(viewport={"width": 1440, "height": 900}, locale="en-US")
+    context.add_cookies(
+        [{"name": name, "value": value, "url": base}
+         for name, value in (("cooks", "1"), ("ow_language", "en"), ("userID", "17"))]
+    )
+    page = context.new_page()
+    page.set_default_timeout(7000)
+    assert page.goto(base + "/?kind=mod&game=2").status == 200
+    toggle = page.locator(".account-toggle")
+    toggle.click()
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+    toggle.click()
+    with page.expect_response(lambda response: "/api/catalog/options?" in response.url):
+        page.get_by_role("button", name="Show more", exact=True).click()
+    expect(page.get_by_text("Test tag 52", exact=True)).to_be_attached()
+    expect(page.get_by_role("button", name="Show more", exact=True)).to_have_count(0)
+    result = page.request.get(base + "/api/catalog?game=2&kind=mod&independents=yes").json()
+    assert result["pagination"]["total"] == 1
+    assert [card["id"] for card in result["items"]] == [4]
+
+    assert page.goto(base + "/mod/3").status == 200
+    expect(page.locator(".authors").get_by_role("link", name="User #99 Author")).to_be_attached()
+    expect(page.locator(".authors").get_by_role("link", name="Workshop author Owner")).to_be_attached()
+
+    fixture_api = os.environ.get("OW_FIXTURE_ORIGIN", "http://127.0.0.1:6672")
+    assert page.request.put(fixture_api + "/profiles/17/rating", data={"value": -1}).ok
+    assert page.goto(base + "/user/17").status == 200
+    up = page.get_by_role("button", name="Like", exact=True)
+    down = page.get_by_role("button", name="Dislike", exact=True)
+    expect(down).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_text("92%", exact=True)).to_be_visible()
+    up.click()
+    expect(up).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_text("100%", exact=True)).to_be_visible()
+    expect(page.get_by_text("92%", exact=True)).to_be_visible()
+    page.reload()
+    expect(up).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_text("92%", exact=True)).to_be_visible()
+    expect(page.get_by_text("100%", exact=True)).to_be_visible()
+
+    page.locator(".account-toggle").click()
+    page.get_by_role("link", name="Manage genres").click()
+    expect(page.get_by_role("heading", name="Manage genres")).to_be_visible()
+    page.get_by_role("button", name="Add genre").click()
+    form = page.locator("form")
+    form.get_by_role("textbox", name="English", exact=True).fill("Test genre")
+    form.get_by_role("textbox", name="Русский", exact=True).fill("Тестовый жанр")
+    form.get_by_role("button", name="Save", exact=True).click()
+    item = page.get_by_role("listitem").filter(has_text="Test genre")
+    expect(item).to_be_visible()
+    item.get_by_role("button", name="Edit", exact=True).click()
+    form.get_by_role("textbox", name="English", exact=True).fill("Renamed genre")
+    form.get_by_role("button", name="Save", exact=True).click()
+    renamed = page.get_by_role("listitem").filter(has_text="Renamed genre")
+    expect(renamed).to_be_visible()
+    page.once("dialog", lambda dialog: dialog.accept())
+    renamed.get_by_role("button", name="Delete", exact=True).click()
+    expect(renamed).to_have_count(0)
+    print("Verified tag browsing, independent results, author fallback, votes and genre CRUD.")

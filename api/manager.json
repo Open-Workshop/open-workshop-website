@@ -2036,7 +2036,7 @@
           "Mod"
         ],
         "summary": "List mods",
-        "description": "Returns a paginated list of public mods by default.\n\nSet `show_not_public=true` together with `author_id` or `user` to include non-public mods for that author when access allows it and the mod can still be shown in the catalog.\n\nUse filters for IDs, tags, dependency rules, conflict exclusions, source fields, game, size ranges, and `include` to opt into extra fields such as `description`, `dates`, `game`, `tags`, `dependencies`, `conflicts`, `authors`, and `resources`.\n\nSorting also supports `rating`, which uses the approval percentage stored in the database.\n\nWhen `include=conflicts` is requested, `scope` controls whether the response includes outgoing conflicts, incoming conflicts, or both directions merged together.\n\nDependency filters accept bare mod IDs as `any`, or explicit rules such as `123:required`, `123:optional`, and `123:any` so each mod can be configured independently.",
+        "description": "Returns a paginated list of public mods by default.\n\nSet `show_not_public=true` together with `author_id` or `user` to include non-public mods for that author when access allows it and the mod can still be shown in the catalog.\n\nUse filters for IDs, tags, independent mods, dependency rules, conflict exclusions, source fields, game, size ranges, and `include` to opt into extra fields such as `description`, `dates`, `game`, `tags`, `dependencies`, `conflicts`, `authors`, and `resources`.\n\nSorting also supports `rating`, which uses the approval percentage stored in the database.\n\nWhen `include=conflicts` is requested, `scope` controls whether the response includes outgoing conflicts, incoming conflicts, or both directions merged together.\n\nDependency filters accept bare mod IDs as `any`, or explicit rules such as `123:required`, `123:optional`, and `123:any` so each mod can be configured independently.",
         "operationId": "list_mods_mods_get",
         "parameters": [
           {
@@ -2119,6 +2119,18 @@
               "title": "Excluded Tags"
             },
             "description": "Exclude any mod that has one of these tags."
+          },
+          {
+            "name": "independent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only return mods without any required or optional dependencies.",
+              "default": false,
+              "title": "Independent"
+            },
+            "description": "Only return mods without any required or optional dependencies."
           },
           {
             "name": "dependencies",
@@ -18932,7 +18944,7 @@
           "Profile"
         ],
         "summary": "Get profile",
-        "description": "Returns a profile by user ID.\n\nUse `include` to opt in to the `general`, `private`, and `rights` sections.",
+        "description": "Returns a profile by user ID.\n\nUse `include` to opt in to the `general`, `rating`, `private`, and `rights` sections. The rating section contains direct profile votes.",
         "operationId": "get_profile_profiles__user_id__get",
         "parameters": [
           {
@@ -18953,6 +18965,7 @@
               "items": {
                 "enum": [
                   "general",
+                  "rating",
                   "rights",
                   "private"
                 ],
@@ -22346,7 +22359,8 @@
           },
           "author_mods": {
             "type": "integer",
-            "title": "Author Mods"
+            "title": "Author Mods",
+            "description": "Published public mods by this user, including co-authored mods."
           },
           "registration_date": {
             "type": "string",
@@ -22566,12 +22580,68 @@
         ],
         "title": "ProfileRatingRead"
       },
+      "ProfileRatingState": {
+        "properties": {
+          "profile_id": {
+            "type": "integer",
+            "title": "Profile Id"
+          },
+          "rating": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Rating",
+            "description": "Approval percentage rounded to a whole number."
+          },
+          "votes_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Votes Count",
+            "description": "Number of active votes used to calculate the approval percentage."
+          },
+          "current_vote": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "enum": [
+                  -1,
+                  0,
+                  1
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Vote",
+            "description": "The signed-in visitor's latest vote on this profile."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "profile_id",
+          "rating",
+          "votes_count"
+        ],
+        "title": "ProfileRatingState"
+      },
       "ProfileRead": {
         "properties": {
           "general": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ProfileGeneralRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileRatingState"
               },
               {
                 "type": "null"

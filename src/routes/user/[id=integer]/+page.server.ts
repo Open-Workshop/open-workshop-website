@@ -8,7 +8,7 @@ export const load: PageServerLoad = async (event) => {
     const id = Number(event.params.id);
     const { manager } = requestClients(event);
     const [profile, mods, packs] = await Promise.all([
-      loadProfile(event, id),
+      loadProfile(event, id, { rating: true }),
       manager
         .GET('/mods', {
           params: {

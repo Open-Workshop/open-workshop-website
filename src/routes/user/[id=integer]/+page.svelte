@@ -13,14 +13,15 @@
   let message = $state('');
   let voting = $state(false);
   let selectedVote = $state<number | null>(null);
+  let profileRating = $derived(data.profile.rating);
   let selected = $state<CatalogCard | null>(null);
   $effect(() => {
-    p.id;
+    profileRating;
     selected = null;
     rating = null;
     votes = null;
     message = '';
-    selectedVote = null;
+    selectedVote = profileRating?.current_vote ?? null;
   });
   let canEdit = $derived(
     data.mine || Object.values(data.permission.edit).some((right) => right.value),
@@ -104,33 +105,42 @@
         <strong>{formatNumber(p.comments)}</strong><span>{t('Комментариев')}</span>
       </div>
       <hr />
-      <h3>{t('Репутация')}</h3>
+      <h3>{t('Оценки работ')}</h3>
       <div class="stat">
-        <strong class="success-text">{rating ?? p.rating}%</strong><span>
-          {formatNumber(votes ?? p.votes_count)}
-          {plural(votes ?? p.votes_count ?? 0, t('голос'), t('голоса'), t('голосов'))}
+        <strong class="success-text">{p.rating}%</strong><span>
+          {formatNumber(p.votes_count)}
+          {plural(p.votes_count, t('голос'), t('голоса'), t('голосов'))}
         </span>
       </div>
-      <div class="vote-buttons">
-        <button
-          disabled={!data.permission.vote_for_reputation.value || voting}
-          aria-pressed={selectedVote === 1}
-          class:active={selectedVote === 1}
-          onclick={() => vote(1)}
-          aria-label={t('Нравится')}
-        >
-          <Icon name="up" />
-        </button><button
-          disabled={!data.permission.vote_for_reputation.value || voting}
-          aria-pressed={selectedVote === -1}
-          class:active={selectedVote === -1}
-          onclick={() => vote(-1)}
-          aria-label={t('Не нравится')}
-        >
-          <Icon name="down" />
-        </button>
-      </div>
-      {#if message}<p class="error-text">{message}</p>{/if}
+      {#if profileRating}
+        <h3>{t('Репутация')}</h3>
+        <div class="stat">
+          <strong class="success-text">{rating ?? profileRating.rating}%</strong><span>
+            {formatNumber(votes ?? profileRating.votes_count)}
+            {plural(votes ?? profileRating.votes_count ?? 0, t('голос'), t('голоса'), t('голосов'))}
+          </span>
+        </div>
+        <div class="vote-buttons">
+          <button
+            disabled={!data.permission.vote_for_reputation.value || voting}
+            aria-pressed={selectedVote === 1}
+            class:active={selectedVote === 1}
+            onclick={() => vote(1)}
+            aria-label={t('Нравится')}
+          >
+            <Icon name="up" />
+          </button><button
+            disabled={!data.permission.vote_for_reputation.value || voting}
+            aria-pressed={selectedVote === -1}
+            class:active={selectedVote === -1}
+            onclick={() => vote(-1)}
+            aria-label={t('Не нравится')}
+          >
+            <Icon name="down" />
+          </button>
+        </div>
+        {#if message}<p class="error-text">{message}</p>{/if}
+      {/if}
     </aside>
     <div class="stack">
       <section class="panel">

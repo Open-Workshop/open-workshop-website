@@ -265,15 +265,10 @@
       ...related(data.packMods, entry.mod_id),
       auto_added: entry.auto_added,
     }));
-    authors = Object.entries(data.entity.authors ?? {}).map(([id, author]) => {
-      const profile = data.authors.find((a) => a.id === Number(id));
-      return {
-        id: Number(id),
-        name: profile?.username ?? t('Пользователь #{0}', id),
-        profile,
-        owner: Boolean(author.owner),
-      };
-    });
+    authors = data.authors.map((author) => ({
+      ...author,
+      name: author.profile?.username ?? t('Пользователь #{0}', author.id),
+    }));
     baseline = untrack(draft);
   });
   async function run(action: () => Promise<void>, success: string) {

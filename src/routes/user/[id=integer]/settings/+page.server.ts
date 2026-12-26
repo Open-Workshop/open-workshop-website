@@ -4,7 +4,7 @@ import { requestClients, unwrap, failUpstream } from '#lib/server/upstream.serve
 
 export const load: PageServerLoad = async (event) => {
   try {
-    const profile = await loadProfile(event, Number(event.params.id), true);
+    const profile = await loadProfile(event, Number(event.params.id), { settings: true });
     const sets = profile.permission.edit.rights.value
       ? unwrap(
           await requestClients(event).manager.GET('/rights-sets', {

@@ -12,6 +12,7 @@ export async function loadSession(event: RequestEvent): Promise<Session> {
     canAddMod: false,
     canAddModpack: false,
     canAddGame: false,
+    genreRights: { add: false, edit: false, delete: false },
   };
   const { manager, access } = requestClients(event);
   try {
@@ -19,13 +20,14 @@ export async function loadSession(event: RequestEvent): Promise<Session> {
     if (!context.authenticated || !context.owner_id || context.owner_id <= 0) return anonymous;
     const id = context.owner_id;
     trace.getActiveSpan()?.setAttribute('enduser.id', String(id));
-    const [profile, mod, modpack, game] = await Promise.allSettled([
+    const [profile, mod, modpack, game, genres] = await Promise.allSettled([
       manager.GET('/profiles/{user_id}', {
         params: { path: { user_id: id }, query: { include: ['general'] } },
       }),
       access.PUT('/mod'),
       access.PUT('/modpack'),
       access.PUT('/game'),
+      access.PATCH('/genres'),
     ]);
     function allowed(
       result: PromiseSettledResult<{ response: Response; data?: { add?: { value: boolean } } }>,
@@ -40,6 +42,10 @@ export async function loadSession(event: RequestEvent): Promise<Session> {
       profile.status === 'fulfilled' && profile.value.response.ok
         ? (profile.value.data?.general ?? null)
         : null;
+    const genreAccess =
+      genres.status === 'fulfilled' && genres.value.response.ok && genres.value.data?.authenticated
+        ? genres.value.data
+        : null;
     return {
       authenticated: true,
       known: true,
@@ -48,6 +54,11 @@ export async function loadSession(event: RequestEvent): Promise<Session> {
       canAddMod: allowed(mod),
       canAddModpack: allowed(modpack),
       canAddGame: allowed(game),
+      genreRights: {
+        add: genreAccess?.add.value === true,
+        edit: genreAccess?.edit.value === true,
+        delete: genreAccess?.delete.value === true,
+      },
     };
   } catch {
     return { ...anonymous, known: false };

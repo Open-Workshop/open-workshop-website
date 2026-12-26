@@ -46,4 +46,5 @@ export interface Session {
   canAddMod: boolean;
   canAddModpack: boolean;
   canAddGame: boolean;
+  genreRights: { add: boolean; edit: boolean; delete: boolean };
 }

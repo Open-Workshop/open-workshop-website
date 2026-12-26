@@ -86,10 +86,8 @@ export async function loadEntity(event: RequestEvent, kind: CatalogKind, id: num
   const mod = kind === 'mod' ? (entity as Mod) : null;
   const pack = kind === 'modpack' ? (entity as Modpack) : null;
   const common = entity as Mod | Modpack;
-  const authorIds = Object.keys(entity.authors ?? {})
-    .map(Number)
-    .filter(Number.isSafeInteger);
-  const [resourceList, authorResults, dependencies, conflicts, plugins, packMods, game] =
+  const authorship = Object.entries(entity.authors ?? {});
+  const [resourceList, authors, dependencies, conflicts, plugins, packMods, game] =
     await Promise.all([
       entity.resources === undefined || entity.resources === null
         ? manager
@@ -105,11 +103,19 @@ export async function loadEntity(event: RequestEvent, kind: CatalogKind, id: num
             .then(unwrap)
         : null,
       Promise.all(
-        authorIds.map((user_id) =>
-          manager.GET('/profiles/{user_id}', {
-            params: { path: { user_id }, query: { include: ['general'] } },
-          }),
-        ),
+        authorship.map(async ([key, author]) => {
+          const id = Number(key);
+          const response = await manager
+            .GET('/profiles/{user_id}', {
+              params: { path: { user_id: id }, query: { include: ['general'] } },
+            })
+            .catch(() => null);
+          return {
+            id,
+            owner: Boolean(author.owner),
+            profile: response?.data?.general ?? undefined,
+          };
+        }),
       ),
       modCards(event, mod?.dependencies?.items.map((dep) => dep.mod_id) ?? []),
       modCards(event, mod?.conflicts?.items ?? []),
@@ -145,7 +151,6 @@ export async function loadEntity(event: RequestEvent, kind: CatalogKind, id: num
     resourceList?.items.filter((r): r is Resource => typeof r !== 'string') ??
     []
   ).sort((a, b) => a.sort_order - b.sort_order);
-  const authors = authorResults.flatMap((response) => response.data?.general ?? []);
   const session = await event.locals.getSession();
   const vote = session.id
     ? unwrap(
