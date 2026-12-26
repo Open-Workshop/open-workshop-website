@@ -366,8 +366,14 @@
   function setMode(value: 'grid' | 'table') {
     mode = value;
     selected = null;
+    localStorage.setItem('ow-catalog-mode', value);
+    document.cookie = 'ow_catalog_mode=' + value + '; Path=/; Max-Age=31536000; SameSite=Lax';
   }
   onMount(() => {
+    if (!document.cookie.split('; ').some((item) => item.startsWith('ow_catalog_mode='))) {
+      const saved = localStorage.getItem('ow-catalog-mode');
+      if (saved === 'table' || saved === 'grid') setMode(saved);
+    }
     const mq = window.matchMedia('(max-width: 912px)');
     const update = () => {
       if (!mq.matches) filterOpen = false;

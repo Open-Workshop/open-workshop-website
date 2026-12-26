@@ -9,41 +9,35 @@
   const { t, current, choose } = useLanguage();
   const id = $props.id();
   let open = $state(false);
-  let draft = $state<Language>();
   let root: HTMLDivElement;
   let trigger = $state<HTMLButtonElement>();
   let menu = $state<HTMLDivElement>();
 
   function close() {
     open = false;
-    draft = undefined;
   }
   function outside(event: Event) {
     if (open && !root.contains(event.target as Node)) close();
   }
-  function save() {
-    if (!draft) return;
-    choose(draft, 'footer');
+  function select(code: Language) {
+    choose(code, 'footer');
     close();
     trigger?.focus({ preventScroll: true });
   }
   async function focusChoice(index: number) {
-    if (!open) draft = current();
     open = true;
     await tick();
     if (!open || !menu) return;
-    const items = menu.querySelectorAll<HTMLButtonElement>('[role=menuitemradio]');
+    const items = menu.querySelectorAll('button');
     items[(index + items.length) % items.length]?.focus({ preventScroll: true });
   }
   function keyboard(event: KeyboardEvent) {
     if (!open && event.target !== trigger) return;
     const index =
       open && menu
-        ? Array.from(menu.querySelectorAll('[role=menuitemradio]')).indexOf(
-            event.target as HTMLButtonElement,
-          )
+        ? Array.from(menu.querySelectorAll('button')).indexOf(event.target as HTMLButtonElement)
         : -1;
-    const active = languages.indexOf(draft ?? current());
+    const active = languages.indexOf(current());
     switch (event.key) {
       case 'ArrowDown':
       case 'ArrowUp':
@@ -61,10 +55,6 @@
         trigger?.focus({ preventScroll: true });
         break;
       case 'Tab':
-        if (open && !event.shiftKey && index >= 0 && draft !== current()) {
-          menu?.querySelector<HTMLButtonElement>('.language-save')?.focus({ preventScroll: true });
-          break;
-        }
         if (open) {
           close();
           trigger?.focus({ preventScroll: true });
@@ -110,25 +100,16 @@
         <button
           type="button"
           role="menuitemradio"
-          aria-checked={code === draft}
+          aria-checked={code === current()}
           lang={languageTag[code]}
           tabindex="-1"
-          onclick={() => (draft = code)}
+          onclick={() => select(code)}
         >
           <LanguageFlag {code} />
           <span>{languageName[code]}</span>
-          {#if code === draft}<Icon name="check" size={16} />{/if}
+          {#if code === current()}<Icon name="check" size={16} />{/if}
         </button>
       {/each}
-      <button
-        type="button"
-        class="language-save"
-        role="menuitem"
-        disabled={!draft || draft === current()}
-        onclick={save}
-      >
-        {t('Сохранить')}
-      </button>
     </div>
   {/if}
 </div>
@@ -175,16 +156,6 @@
     color: var(--text);
     font-size: 14px;
     outline-offset: -2px;
-  }
-  .choices button.language-save {
-    justify-content: center;
-    border-top: 1px solid var(--border);
-    border-radius: 0;
-    color: var(--link);
-    margin-top: 4px;
-  }
-  .choices button.language-save:disabled {
-    color: var(--muted);
   }
   .choices span {
     flex: 1;

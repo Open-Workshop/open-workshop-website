@@ -77,7 +77,8 @@ with sync_playwright() as pw:
         page.goto(base + "/?kind=mod&game=2", wait_until="networkidle")
         page.locator(".view-switch button").last.click()
         expect(page.locator(".catalog-table")).to_be_visible()
-        assert all(cookie["name"] != "ow_catalog_mode" for cookie in context.cookies())
-        assert page.evaluate("localStorage.getItem('ow-catalog-mode')") is None
-        print(f"{width}: staged moderation, avatar removal and temporary layout passed.")
+        assert next(cookie["value"] for cookie in context.cookies() if cookie["name"] == "ow_catalog_mode") == "table"
+        page.reload(wait_until="networkidle")
+        expect(page.locator(".catalog-table")).to_be_visible()
+        print(f"{width}: staged moderation, avatar removal and remembered catalog layout passed.")
         context.close()
