@@ -3,13 +3,13 @@ import type { Session } from './api/types';
 import type { Language, LanguagePicker } from './i18n/locale';
 
 type Props = Record<string, string | number | boolean | null>;
-let tracker:
-  | {
-      event: (name: string, properties: Props) => void;
-      identify: (id: string, traits?: Props) => void;
-      clearUserId: () => void;
-    }
-  | undefined;
+interface Tracker {
+  event: (name: string, properties: Props) => void;
+  identify: (id: string, traits?: Props) => void;
+  clearUserId: () => void;
+  onReady?: (ready: (api: Tracker) => void) => void;
+}
+let tracker: Tracker | undefined;
 let pending: [string, Props][] = [];
 let started = false;
 const experimentKey = 'ow_website_ui_202612';
@@ -98,9 +98,9 @@ export function initAnalytics(config: PublicConfig, session: Session) {
   const script = document.createElement('script');
   script.async = true;
   script.src = url.href;
-  script.onload = () => {
-    tracker = (window as Window & { rybbit?: typeof tracker }).rybbit;
-    if (!tracker) return;
+  function ready(api: Tracker) {
+    if (tracker) return;
+    tracker = api;
     if (uiAssignment() === 'new') {
       track('feature_flag_exposure', { key: experimentKey, value: 'new', reason: 'variant' });
     }
@@ -108,6 +108,12 @@ export function initAnalytics(config: PublicConfig, session: Session) {
     const queued = pending;
     pending = [];
     for (const event of queued) send(...event);
+  }
+  script.onload = () => {
+    // Rybbit replaces its temporary queue object after fetching the site configuration.
+    const api = (window as Window & { rybbit?: Tracker }).rybbit;
+    if (api?.onReady) api.onReady(ready);
+    else if (api) ready(api);
   };
   document.head.appendChild(script);
 }

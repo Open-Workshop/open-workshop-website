@@ -10,6 +10,8 @@ import type { Session } from '../../../src/lib/api/types.ts';
 
 test('interface languages preserve A/B page counts and exclude forced variants', () => {
   const events: unknown[] = [];
+  const live = { event: (...args: unknown[]) => events.push(args) };
+  let ready!: (api: typeof live) => void;
   const doc = {
     cookie: 'ow_ui=new',
     createElement: () => ({}),
@@ -19,7 +21,7 @@ test('interface languages preserve A/B page counts and exclude forced variants',
   };
   Object.assign(globalThis, {
     document: doc,
-    window: { rybbit: { event: (...args: unknown[]) => events.push(args) } },
+    window: { rybbit: { onReady: (callback: typeof ready) => (ready = callback) } },
   });
   try {
     trackInterfacePage('en', false);
@@ -31,6 +33,8 @@ test('interface languages preserve A/B page counts and exclude forced variants',
       { known: false } as Session,
     );
     trackLanguageChoice('en', 'en', 'notice');
+    assert.deepEqual(events, []);
+    ready(live);
     trackLanguageChoice('en', 'zh', 'footer');
     trackInterfacePage('zh', true);
     for (const forced of ['manual_new', 'manual_old', 'old']) {
