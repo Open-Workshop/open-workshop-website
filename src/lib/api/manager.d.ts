@@ -188,7 +188,7 @@ export interface paths {
         };
         /**
          * Find missing dependencies in a mod set
-         * @description Returns the dependency graph for the supplied `mods_ids` list. Nested required dependencies are traversed transitively, and nodes with `selected=false` are the mods that still need to be added.
+         * @description Returns the dependency graph for the supplied `mods_ids` list. Nested required dependencies are traversed transitively, and nodes with `selected=false` are the mods that still need to be added. If `game_id` is set, all selected mods must belong to that game and only dependencies of that game are traversed.
          */
         get: operations["find_mod_set_missing_dependencies_mods_build_dependencies_missing_get"];
         put?: never;
@@ -465,7 +465,7 @@ export interface paths {
         get: operations["get_modpack_mods_modpacks__modpack_id__mods_get"];
         /**
          * Replace modpack mods
-         * @description Replaces the stored mod list for a modpack.
+         * @description Replaces the stored mod list for a modpack. All mods must belong to its game.
          */
         put: operations["put_modpack_mods_modpacks__modpack_id__mods_put"];
         post?: never;
@@ -1911,7 +1911,7 @@ export interface components {
              */
             source_id?: string | null;
             /** Game Id */
-            game_id?: number | null;
+            game_id: number;
             /**
              * Public
              * @default 0
@@ -1987,7 +1987,7 @@ export interface components {
              */
             source_id?: string | null;
             /** Game Id */
-            game_id?: number | null;
+            game_id?: number;
             /** Public */
             public?: number | null;
             /** Adult */
@@ -2026,7 +2026,7 @@ export interface components {
              */
             source_id?: string | null;
             /** Game Id */
-            game_id?: number | null;
+            game_id: number;
             game?: components["schemas"]["GameRead"] | null;
             /** Public */
             public: number;
@@ -3741,6 +3741,8 @@ export interface operations {
             query?: {
                 /** @description Mod IDs to analyze for missing required dependencies. */
                 mods_ids?: number[];
+                /** @description Scope the graph to one game. */
+                game_id?: number | null;
             };
             header?: never;
             path?: never;
@@ -7466,6 +7468,73 @@ export interface operations {
                      *       "detail": "Modpack or referenced mod not found.",
                      *       "instance": "",
                      *       "code": "NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description A mod belongs to a different game. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "All mods in the modpack must belong to its game.",
+                     *       "instance": "",
+                     *       "code": "MODPACK_MOD_GAME_MISMATCH"
                      *     }
                      */
                     "application/problem+json": {

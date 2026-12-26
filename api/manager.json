@@ -1988,7 +1988,7 @@
           "Build"
         ],
         "summary": "Find missing dependencies in a mod set",
-        "description": "Returns the dependency graph for the supplied `mods_ids` list. Nested required dependencies are traversed transitively, and nodes with `selected=false` are the mods that still need to be added.",
+        "description": "Returns the dependency graph for the supplied `mods_ids` list. Nested required dependencies are traversed transitively, and nodes with `selected=false` are the mods that still need to be added. If `game_id` is set, all selected mods must belong to that game and only dependencies of that game are traversed.",
         "operationId": "find_mod_set_missing_dependencies_mods_build_dependencies_missing_get",
         "parameters": [
           {
@@ -2004,6 +2004,25 @@
               "title": "Mods Ids"
             },
             "description": "Mod IDs to analyze for missing required dependencies."
+          },
+          {
+            "name": "game_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Scope the graph to one game.",
+              "title": "Game Id"
+            },
+            "description": "Scope the graph to one game."
           }
         ],
         "responses": {
@@ -8333,7 +8352,7 @@
           "Build"
         ],
         "summary": "Replace modpack mods",
-        "description": "Replaces the stored mod list for a modpack.",
+        "description": "Replaces the stored mod list for a modpack. All mods must belong to its game.",
         "operationId": "put_modpack_mods_modpacks__modpack_id__mods_put",
         "parameters": [
           {
@@ -8685,6 +8704,115 @@
                   "detail": "Modpack or referenced mod not found.",
                   "instance": "",
                   "code": "NOT_FOUND"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A mod belongs to a different game.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "URI that identifies the problem type.",
+                      "title": "Type"
+                    },
+                    "title": {
+                      "description": "Short human-readable summary.",
+                      "title": "Title",
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "HTTP status code for the problem response.",
+                      "maximum": 599,
+                      "minimum": 100,
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "description": "Human-readable explanation.",
+                      "title": "Detail",
+                      "type": "string"
+                    },
+                    "instance": {
+                      "description": "URI that identifies this specific occurrence.",
+                      "title": "Instance",
+                      "type": "string"
+                    },
+                    "code": {
+                      "description": "Stable machine-readable error code.",
+                      "title": "Code",
+                      "type": "string"
+                    },
+                    "context": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": true,
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Extra structured context for troubleshooting.",
+                      "title": "Context"
+                    },
+                    "trace_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Tracing identifier.",
+                      "title": "Trace Id"
+                    },
+                    "request_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Request identifier.",
+                      "title": "Request Id"
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "status",
+                    "detail",
+                    "instance",
+                    "code"
+                  ],
+                  "title": "ProblemDetails",
+                  "type": "object"
+                },
+                "example": {
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "All mods in the modpack must belong to its game.",
+                  "instance": "",
+                  "code": "MODPACK_MOD_GAME_MISMATCH"
                 }
               },
               "application/json": {
@@ -21699,15 +21827,8 @@
             "description": "Opaque source-specific identifier for the modpack."
           },
           "game_id": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 1.0
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "integer",
+            "minimum": 1.0,
             "title": "Game Id"
           },
           "public": {
@@ -21731,7 +21852,8 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "name"
+          "name",
+          "game_id"
         ],
         "title": "ModpackCreate"
       },
@@ -21903,15 +22025,8 @@
             "description": "Opaque source-specific identifier for the modpack."
           },
           "game_id": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 1.0
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "integer",
+            "minimum": 1.0,
             "title": "Game Id"
           },
           "public": {
@@ -22022,14 +22137,7 @@
             "description": "Opaque source-specific identifier for the modpack."
           },
           "game_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "integer",
             "title": "Game Id"
           },
           "game": {
@@ -22163,6 +22271,7 @@
           "id",
           "name",
           "source",
+          "game_id",
           "public",
           "adult"
         ],

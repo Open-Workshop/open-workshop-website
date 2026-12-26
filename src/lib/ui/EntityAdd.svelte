@@ -51,7 +51,8 @@
       !name.trim() ||
       !description.trim() ||
       description.length > 256 ||
-      (data.kind === 'mod' && (!game || !file))
+      (data.kind !== 'game' && !game) ||
+      (data.kind === 'mod' && !file)
     ) {
       message = !name.trim()
         ? t('Введите название.')
@@ -81,7 +82,7 @@
                       ...common,
                       source: 'local',
                       without_author: false,
-                      game_id: game?.id,
+                      game_id: game!.id,
                       public: 2,
                       adult,
                     },
@@ -154,8 +155,7 @@
       </label>{:else}
       <div class="form-field">
         <span class="field-label">
-          {t('Игра')}
-          {data.kind === 'mod' ? '*' : t('(необязательно)')}
+          {t('Игра')} *
         </span>{#if game}<div class="chosen">
             <strong>{game.name}</strong><button
               type="button"

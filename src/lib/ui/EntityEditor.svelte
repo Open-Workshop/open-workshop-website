@@ -147,7 +147,9 @@
   let graphChecked = $state(false);
   let graphMessage = $state('');
   let excludedAuto = new Set<number>();
-  let selectedGame = $derived(data.kind === 'game' ? data.entity.id : data.game?.id);
+  let selectedGame = $derived(
+    data.kind === 'game' ? data.entity.id : (data.entity as Mod | Modpack).game_id ?? undefined,
+  );
   let mod = $derived(data.kind === 'mod' ? (data.entity as Mod) : null);
   let pack = $derived(data.kind === 'modpack' ? (data.entity as Modpack) : null);
   let game = $derived(data.kind === 'game' ? (data.entity as Game) : null);
@@ -876,7 +878,7 @@
       const missing = ids.length
         ? checked(
             await client.GET('/mods/build/dependencies/missing', {
-              params: { query: { mods_ids: ids } },
+              params: { query: { mods_ids: ids, game_id: pack.game_id } },
             }),
           )
         : null;

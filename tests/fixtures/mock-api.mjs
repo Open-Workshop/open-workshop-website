@@ -377,6 +377,8 @@ const server = createServer(async (req, res) => {
   }
   if (path === '/modpacks') {
     if (req.method === 'POST') {
+      if (!Number.isInteger(body.game_id) || body.game_id < 1)
+        return send({ detail: 'A game is required.' }, 422);
       const p = {
         id: nextId++,
         resources: [],

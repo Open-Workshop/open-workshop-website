@@ -358,6 +358,12 @@ with sync_playwright() as pw:
     page.get_by_role("textbox", name="Название").fill("Fixture collection")
     page.get_by_role("textbox", name="Краткое описание").fill("Description")
     page.get_by_role("button", name="Создать", exact=True).click()
+    page.get_by_role("alert").filter(has_text="Выберите игру.").wait_for()
+    page.get_by_role("combobox", name="Выбрать игру").fill("RimWorld")
+    page.get_by_role("option", name="RimWorld").click()
+    with page.expect_request(lambda r: r.method == "POST" and r.url.endswith("/modpacks")) as create:
+        page.get_by_role("button", name="Создать", exact=True).click()
+    assert create.value.post_data_json["game_id"] == 2
     page.wait_for_url("**/modpack/*/edit")
     page.get_by_role("textbox", name="Название").wait_for()
     assert page.get_by_role("textbox", name="Название").input_value() == "Fixture collection"
