@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { formatSize } from '#lib/format.ts';
+  import { useLanguage } from '#lib/i18n/context.ts';
   import { untrack } from 'svelte';
+  const { t, formatSize, formatNumber } = useLanguage();
   let {
     label,
     minimum,
@@ -72,7 +73,7 @@
     const first = formatSize(min),
       last = formatSize(max);
     if (first === last && min !== max)
-      return [min.toLocaleString('ru-RU') + ' Б', max.toLocaleString('ru-RU') + ' Б'];
+      return [formatNumber(min) + t(' Б'), formatNumber(max) + t(' Б')];
     return [first, last];
   });
 </script>
@@ -92,7 +93,7 @@
     <input
       class="minimum"
       bind:this={minInput}
-      aria-label={'Минимум ' + label}
+      aria-label={t('Минимум ') + label}
       aria-valuetext={labels[0]}
       type="range"
       min="0"
@@ -104,7 +105,7 @@
     /><input
       class="maximum"
       bind:this={maxInput}
-      aria-label={'Максимум ' + label}
+      aria-label={t('Максимум ') + label}
       aria-valuetext={labels[1]}
       type="range"
       min="0"

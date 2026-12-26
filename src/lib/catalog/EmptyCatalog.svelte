@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
   import type { Session } from '#lib/api/types.ts';
   import { page } from '$app/state';
   import Icon from '#lib/ui/Icon.svelte';
@@ -7,6 +8,7 @@
   import { filterChips } from './empty.ts';
   import type { fetchCatalogFilters } from '#lib/server/catalog.server.ts';
   import { gameFilterLink, type CatalogQuery } from './query.ts';
+  const { t } = useLanguage();
   let {
     data,
     navigate,
@@ -22,7 +24,7 @@
 
   let q = $derived(data.query);
   let game = $derived(data.game);
-  let chips = $derived(filterChips(q, data.tags, data.genres, data.dependencyOptions));
+  let chips = $derived(filterChips(q, data.tags, data.genres, data.dependencyOptions, t));
   let tagCount = $derived(q.tags.length + q.excludedTags.length);
   let onlyTags = $derived(
     tagCount > 0 && q.kind !== 'game' && chips.length === tagCount + Number(Boolean(q.name)),
@@ -36,41 +38,46 @@
       (pack ? session.canAddModpack : q.kind === 'mod' ? session.canAddMod : session.canAddGame),
   );
   let createLabel = $derived(
-    pack ? 'Создать модпак' : q.kind === 'mod' ? 'Загрузить мод' : 'Создать игру',
+    pack ? t('Создать модпак') : q.kind === 'mod' ? t('Загрузить мод') : t('Создать игру'),
   );
   let catalogHref = $derived('/?kind=' + q.kind + (game ? '&game=' + game.id : ''));
   let title = $derived(
     pastEnd
-      ? 'На этой странице нет результатов'
+      ? t('На этой странице нет результатов')
       : searching
-        ? 'Ничего не найдено'
+        ? t('Ничего не найдено')
         : pack
-          ? 'Модпаков пока нет'
+          ? t('Модпаков пока нет')
           : q.kind === 'game'
-            ? 'Игр пока нет'
-            : 'Модов пока нет',
+            ? t('Игр пока нет')
+            : t('Модов пока нет'),
   );
   let description = $derived.by(() => {
-    if (pastEnd) return 'Перейдите на первую страницу с текущими фильтрами.';
+    if (pastEnd) return t('Перейдите на первую страницу с текущими фильтрами.');
     if (onlyTags)
       return q.name
-        ? 'Снимите один из тегов или измените запрос.'
-        : 'Попробуйте снять один из тегов.';
+        ? t('Снимите один из тегов или измените запрос.')
+        : t('Попробуйте снять один из тегов.');
     if (searching)
       return q.name
         ? chips.length === 1
-          ? 'Измените запрос или очистите поиск.'
-          : 'Снимите фильтр или измените запрос.'
-        : 'Попробуйте снять один из фильтров.';
-    if (q.author) return 'У автора пока нет доступных публикаций в этом разделе.';
+          ? t('Измените запрос или очистите поиск.')
+          : t('Снимите фильтр или измените запрос.')
+        : t('Попробуйте снять один из фильтров.');
+    if (q.author) return t('У автора пока нет доступных публикаций в этом разделе.');
     if (pack && canCreate)
-      return 'Соберите первый модпак' + (game ? ' для ' + game.name : '') + ' из любимых модов.';
-    if (pack) return 'Пока можно выбрать отдельные моды' + (game ? ' для ' + game.name : '') + '.';
+      return game
+        ? t('Соберите первый модпак для {0} из любимых модов.', game.name)
+        : t('Соберите первый модпак из любимых модов.');
+    if (pack)
+      return game
+        ? t('Пока можно выбрать отдельные моды для {0}.', game.name)
+        : t('Пока можно выбрать отдельные моды.');
     if (canCreate)
       return game
-        ? 'Загрузите первый мод для ' + game.name + '.'
-        : 'Добавьте первую публикацию в этот раздел.';
-    return game ? 'Попробуйте выбрать другую игру.' : 'Загляните сюда позже.';
+        ? t('Загрузите первый мод для {0}.', game.name)
+        : t('Добавьте первую публикацию в этот раздел.');
+    return game ? t('Попробуйте выбрать другую игру.') : t('Загляните сюда позже.');
   });
 </script>
 
@@ -83,7 +90,7 @@
           {#each chips as chip}
             <button
               type="button"
-              aria-label={(chip.search ? 'Очистить поиск: ' : 'Снять фильтр: ') + chip.label}
+              aria-label={(chip.search ? t('Очистить поиск: ') : t('Снять фильтр: ')) + chip.label}
               onclick={() => navigate(chip.remove)}
             >
               {#if chip.search}<Icon name="search" size={14} />{/if}
@@ -96,23 +103,23 @@
     {#snippet actions()}
       {#if pastEnd}
         <button class="primary" onclick={() => navigate({ page: null })}>
-          <Icon name="arrow-left" />На первую страницу
+          <Icon name="arrow-left" />{t('На первую страницу')}
         </button>
       {:else if onlyTags}
         <button class="primary" onclick={() => navigate({ tags: null, excluded_tags: null })}>
-          <Icon name="filter" />Искать без тегов
+          <Icon name="filter" />{t('Искать без тегов')}
         </button>
       {:else if searching}
         <a class="primary" href={resetHref}>
           <Icon name="close" />{q.name
             ? chips.length === 1
-              ? 'Очистить поиск'
-              : 'Очистить поиск и фильтры'
-            : 'Сбросить фильтры'}
+              ? t('Очистить поиск')
+              : t('Очистить поиск и фильтры')
+            : t('Сбросить фильтры')}
         </a>
       {:else if q.author}
-        {#if game}<a class="primary" href={gameFilterLink(page.url)}>Все игры автора</a>{/if}
-        <a href={catalogHref} class:primary={!game}><Icon name="grid" />В общий каталог</a>
+        {#if game}<a class="primary" href={gameFilterLink(page.url)}>{t('Все игры автора')}</a>{/if}
+        <a href={catalogHref} class:primary={!game}><Icon name="grid" />{t('В общий каталог')}</a>
       {:else}
         {#if canCreate}<a
             class="primary"
@@ -122,12 +129,14 @@
           </a>{/if}
         {#if pack}
           <a class:primary={!canCreate} href={'/?kind=mod' + (game ? '&game=' + game.id : '')}>
-            <Icon name="grid" size={16} />Моды{game ? ' ' + game.name : ''}
+            <Icon name="grid" size={16} />{game ? t('Моды {0}', game.name) : t('Моды')}
           </a>
         {:else if q.kind === 'mod'}
-          <a class:primary={!canCreate} href="/?kind=game"><Icon name="grid" />Выбрать игру</a>
+          <a class:primary={!canCreate} href="/?kind=game">
+            <Icon name="grid" />{t('Выбрать игру')}
+          </a>
         {:else if !canCreate}
-          <a class="primary" href="/?kind=mod"><Icon name="grid" />Все моды</a>
+          <a class="primary" href="/?kind=mod"><Icon name="grid" />{t('Все моды')}</a>
         {/if}
       {/if}
     {/snippet}

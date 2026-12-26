@@ -1,12 +1,11 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
   import type { CatalogCard, CatalogKind, M, Session } from '#lib/api/types.ts';
   import EmptyCatalog from './EmptyCatalog.svelte';
-  import { formatNumber } from '#lib/format.ts';
   import { page } from '$app/state';
   import { goto, snapshot } from '$app/navigation';
   import { onMount, untrack, tick } from 'svelte';
   import { navigating } from '$app/state';
-  import { plural } from '#lib/format.ts';
   import Icon from '#lib/ui/Icon.svelte';
   import BottomSheet from '#lib/ui/BottomSheet.svelte';
   import { slidingIndicator } from '#lib/ui/tabs.ts';
@@ -26,11 +25,13 @@
   import type { PublicConfig } from '#lib/config.ts';
   import { fallbackImage } from '#lib/config.ts';
   import type { fetchCatalog, fetchCatalogFilters } from '#lib/server/catalog.server.ts';
+  const { t, formatNumber, plural } = useLanguage();
   type Data = Awaited<ReturnType<typeof fetchCatalog>> &
     Awaited<ReturnType<typeof fetchCatalogFilters>>;
   let {
     data,
-  }: { data: Data & { config: PublicConfig; session: Session; catalogMode: 'grid' | 'table' } } = $props();
+  }: { data: Data & { config: PublicConfig; session: Session; catalogMode: 'grid' | 'table' } } =
+    $props();
   let activeFilters = $derived(
     data.query.tags.length +
       data.query.excludedTags.length +
@@ -173,24 +174,24 @@
   let sortOptions = $derived(
     data.query.kind === 'game'
       ? [
-          ['mods_downloads', 'Популярные'],
-          ['mods_count', 'Число модов'],
-          ['name', 'По названию'],
-          ['created_at', 'Новые'],
+          ['mods_downloads', t('Популярные')],
+          ['mods_count', t('Число модов')],
+          ['name', t('По названию')],
+          ['created_at', t('Новые')],
         ]
       : [
-          ['downloads', 'Популярные'],
-          ['rating', 'По рейтингу'],
-          ['name', 'По названию'],
-          ['created_at', 'Новые'],
-          ['updated_at', 'Обновлённые'],
+          ['downloads', t('Популярные')],
+          ['rating', t('По рейтингу')],
+          ['name', t('По названию')],
+          ['created_at', t('Новые')],
+          ['updated_at', t('Обновлённые')],
           ...(data.query.kind === 'mod'
             ? [
-                ['file_updated_at', 'Новые файлы'],
-                ['size_direct', 'Размер архива'],
-                ['size_torrent', 'Размер торрента'],
-                ['size_unpacked', 'Вес мода'],
-                ['dependents_count', 'Число плагинов'],
+                ['file_updated_at', t('Новые файлы')],
+                ['size_direct', t('Размер архива')],
+                ['size_torrent', t('Размер торрента')],
+                ['size_unpacked', t('Вес мода')],
+                ['dependents_count', t('Число плагинов')],
               ]
             : []),
         ],
@@ -226,7 +227,7 @@
     pendingUrl = url;
     void goto(url, { reset: false })
       .catch(() => {
-        if (pendingUrl === url) loadError = 'Не удалось применить фильтры. Попробуйте ещё раз.';
+        if (pendingUrl === url) loadError = t('Не удалось применить фильтры. Попробуйте ещё раз.');
       })
       .finally(() => {
         if (pendingUrl === url) pendingUrl = null;
@@ -305,7 +306,7 @@
       const response = await fetch(url, {
         signal: AbortSignal.timeout(data.config.requestTimeoutMs),
       });
-      if (!response.ok) throw new Error('Не удалось загрузить каталог');
+      if (!response.ok) throw new Error(t('Не удалось загрузить каталог'));
       const result = (await response.json()) as {
         items: CatalogCard[];
         pagination: Data['pagination'];
@@ -316,7 +317,7 @@
       extraPagination = result.pagination;
     } catch (cause) {
       if (current === generation)
-        loadError = cause instanceof Error ? cause.message : 'Ошибка загрузки';
+        loadError = cause instanceof Error ? cause.message : t('Ошибка загрузки');
     } finally {
       if (current === generation) loadingMore = false;
     }
@@ -444,22 +445,24 @@
 {#snippet filters()}
   <div class="filter-head">
     <strong>
-      Фильтры{#if activeFilters}
+      {t('Фильтры')}{#if activeFilters}
         <span class="filter-count">{activeFilters}</span>{/if}
-    </strong><a href={resetLink()}>Сбросить</a>
+    </strong><a href={resetLink()}>{t('Сбросить')}</a>
   </div>
   {#if data.query.kind === 'game'}
     <label class="form-field">
-      <span>Тип</span><select
+      <span>{t('Тип')}</span><select
         value={data.query.gameType}
         onchange={(e) => navigate({ game_type: e.currentTarget.value })}
       >
-        <option value="all">Все</option><option value="game">Игры</option><option value="app">
-          Приложения
+        <option value="all">{t('Все')}</option><option value="game">{t('Игры')}</option><option
+          value="app"
+        >
+          {t('Приложения')}
         </option>
       </select>
     </label>
-    <h3>Жанры</h3>
+    <h3>{t('Жанры')}</h3>
     {#each data.genres as genre (genre.id)}<label class="check">
         <input
           type="checkbox"
@@ -469,12 +472,14 @@
       </label>{/each}
   {:else}
     <select
-      aria-label="Контент 18+"
+      aria-label={t('Контент 18+')}
       value={data.query.adult}
       onchange={(e) => navigate({ adult: e.currentTarget.value })}
     >
-      <option value={0}>Без 18+</option><option value={-1}>Без и с 18+</option><option value={1}>
-        Только 18+
+      <option value={0}>{t('Без 18+')}</option><option value={-1}>{t('Без и с 18+')}</option><option
+        value={1}
+      >
+        {t('Только 18+')}
       </option>
     </select>
     {#if data.query.author}<label class="check">
@@ -482,17 +487,17 @@
           type="checkbox"
           checked={data.query.showNotPublic}
           onchange={(e) => navigate({ show_not_public: String(e.currentTarget.checked) })}
-        />Включить закрытые
+        />{t('Включить закрытые')}
       </label>{/if}
     {#if data.query.kind === 'mod'}
-      <div class="filter-head border-top"><strong>Зависимости и конфликты</strong></div>
+      <div class="filter-head border-top"><strong>{t('Зависимости и конфликты')}</strong></div>
       <label class="check">
         <input
           type="checkbox"
           checked={independent}
           onchange={(e) =>
             navigate({ independents: e.currentTarget.checked ? 'yes' : null, depen: null })}
-        />Независимые моды
+        />{t('Независимые моды')}
       </label>
       <FilterOptions
         config={data.config}
@@ -500,14 +505,14 @@
         gameId={data.query.game}
         actions={[
           {
-            label: 'Требовать зависимость',
+            label: t('Требовать зависимость'),
             icon: 'plus',
             active: (id) => data.query.dependencies.includes(id),
             disabled: independent,
             run: (entry) => selectDependency('dependencies', entry, data.query.dependencies),
           },
           {
-            label: 'Исключить зависимость',
+            label: t('Исключить зависимость'),
             icon: 'minus',
             active: (id) => data.query.excludedDependencies.includes(id),
             disabled: independent,
@@ -516,7 +521,7 @@
               selectDependency('excluded_dependencies', entry, data.query.excludedDependencies),
           },
           {
-            label: 'Исключить конфликтующие моды',
+            label: t('Исключить конфликтующие моды'),
             icon: 'conflict',
             active: (id) => data.query.excludedConflicts.includes(id),
             danger: true,
@@ -527,7 +532,7 @@
       />
       {#if data.query.dependencies.length || data.query.excludedDependencies.length || data.query.excludedConflicts.length}
         <div class="chosen-filters">
-          {#each [{ key: 'dependencies', label: 'Зависимость', icon: 'plus', ids: data.query.dependencies }, { key: 'excluded_dependencies', label: 'Без зависимости', icon: 'minus', ids: data.query.excludedDependencies }, { key: 'excluded_conflicts', label: 'Без конфликта', icon: 'conflict', ids: data.query.excludedConflicts }] as filter (filter.key)}
+          {#each [{ key: 'dependencies', label: t('Зависимость'), icon: 'plus', ids: data.query.dependencies }, { key: 'excluded_dependencies', label: t('Без зависимости'), icon: 'minus', ids: data.query.excludedDependencies }, { key: 'excluded_conflicts', label: t('Без конфликта'), icon: 'conflict', ids: data.query.excludedConflicts }] as filter (filter.key)}
             {#each filter.ids as id (id)}
               <div
                 class="chosen-filter"
@@ -549,11 +554,12 @@
                 </div>
                 <button
                   type="button"
-                  title={'Снять фильтр: ' + (dependencyOptions[id]?.name ?? '#' + id)}
-                  aria-label={'Снять фильтр «' +
-                    filter.label +
-                    '»: ' +
-                    (dependencyOptions[id]?.name ?? '#' + id)}
+                  title={t('Снять фильтр: ') + (dependencyOptions[id]?.name ?? '#' + id)}
+                  aria-label={t(
+                    'Снять фильтр «{0}»: {1}',
+                    filter.label,
+                    dependencyOptions[id]?.name ?? '#' + id,
+                  )}
                   disabled={independent && filter.key !== 'excluded_conflicts'}
                   onclick={() => toggleList(filter.key, id, filter.ids)}
                 >
@@ -565,7 +571,7 @@
         </div>
       {/if}
     {/if}
-    <div class="filter-head"><strong>Теги</strong></div>
+    <div class="filter-head"><strong>{t('Теги')}</strong></div>
     {#if data.game}
       <FilterOptions
         config={data.config}
@@ -574,13 +580,13 @@
         initial={data.tags}
         actions={[
           {
-            label: 'Включить',
+            label: t('Включить'),
             icon: 'plus',
             active: (id) => data.query.tags.includes(id),
             run: (entry) => toggleList('tags', entry.id, data.query.tags),
           },
           {
-            label: 'Исключить',
+            label: t('Исключить'),
             icon: 'minus',
             active: (id) => data.query.excludedTags.includes(id),
             danger: true,
@@ -588,7 +594,7 @@
           },
         ]}
       />
-    {:else}<p class="muted">Выберите игру, чтобы увидеть её теги.</p>{/if}
+    {:else}<p class="muted">{t('Выберите игру, чтобы увидеть её теги.')}</p>{/if}
     {#if data.query.kind === 'mod'}<details
         class="size-filters"
         open={data.query.directMin !== undefined ||
@@ -598,9 +604,9 @@
           data.query.unpackedMin !== undefined ||
           data.query.unpackedMax !== undefined}
       >
-        <summary>Размер файлов</summary>
+        <summary>{t('Размер файлов')}</summary>
         <div class="size-filter-content">
-          {#each [{ key: 'size_direct', label: 'Вес архива', min: data.query.directMin, max: data.query.directMax, range: data.feed?.size_direct }, { key: 'size_torrent', label: 'Через торрент', min: data.query.torrentMin, max: data.query.torrentMax, range: data.feed?.size_torrent }, { key: 'size_unpacked', label: 'Вес мода', min: data.query.unpackedMin, max: data.query.unpackedMax, range: data.feed?.size_unpacked }] as range}
+          {#each [{ key: 'size_direct', label: t('Вес архива'), min: data.query.directMin, max: data.query.directMax, range: data.feed?.size_direct }, { key: 'size_torrent', label: t('Через торрент'), min: data.query.torrentMin, max: data.query.torrentMax, range: data.feed?.size_torrent }, { key: 'size_unpacked', label: t('Вес мода'), min: data.query.unpackedMin, max: data.query.unpackedMax, range: data.feed?.size_unpacked }] as range}
             {#if range.range}<RangeFilter
                 label={range.label}
                 minimum={range.range.min ?? 0}
@@ -617,11 +623,14 @@
 {/snippet}
 {#snippet previewActions(card: CatalogCard)}
   <a class="primary" href={cardLink(card)}>
-    {card.kind === 'game' ? (selectingGame ? 'Выбрать игру' : 'К каталогу игры') : 'Подробнее'}<Icon
-      name="chevron"
-    />
+    {card.kind === 'game'
+      ? selectingGame
+        ? t('Выбрать игру')
+        : t('К каталогу игры')
+      : t('Подробнее')}<Icon name="chevron" />
   </a>{#if card.kind === 'game'}<a class="game-detail-link" href={'/game/' + card.id}>
-      Об игре <Icon name="chevron" />
+      {t('Об игре')}
+      <Icon name="chevron" />
     </a>{/if}
 {/snippet}
 <svelte:window
@@ -650,7 +659,7 @@
 <section class="catalog-header" bind:this={catalogHeader}>
   {#if selectingGame}<a class="selected-game" href={gameFilterLink(page.url)}>
       <span class="game-placeholder"><Icon name="grid" /></span><span>
-        Все игры<small>Снять фильтр по игре</small>
+        {t('Все игры')}<small>{t('Снять фильтр по игре')}</small>
       </span>
     </a>
   {:else}<a
@@ -658,28 +667,28 @@
       href={profileCatalog ? profileGamePickerLink(page.url) : '/?kind=game'}
     >
       {#if data.game}<img src={data.game.logo} alt="" /><span>
-          {data.game.name}<small>Выбрать игру</small>
+          {data.game.name}<small>{t('Выбрать игру')}</small>
         </span>{:else}<span class="game-placeholder"><Icon name="grid" /></span><span>
-          Все игры<small>Выбрать игру</small>
+          {t('Все игры')}<small>{t('Выбрать игру')}</small>
         </span>{/if}
       <span class="game-picker-arrow"><Icon name="chevron" size={17} /></span>
     </a>{/if}
-  <nav class="tabs sliding-tabs" aria-label="Каталог" use:slidingIndicator={data.query.kind}>
-    <a href={kindLink('mod')} class:active={data.query.kind === 'mod'}>Моды</a>
-    <a href={kindLink('modpack')} class:active={data.query.kind === 'modpack'}>Модпаки</a>
+  <nav class="tabs sliding-tabs" aria-label={t('Каталог')} use:slidingIndicator={data.query.kind}>
+    <a href={kindLink('mod')} class:active={data.query.kind === 'mod'}>{t('Моды')}</a>
+    <a href={kindLink('modpack')} class:active={data.query.kind === 'modpack'}>{t('Модпаки')}</a>
     <a href={kindLink('game')} class:active={data.query.kind === 'game'}>
-      {profileCatalog ? 'Выбор игры' : 'Игры'}
+      {profileCatalog ? t('Выбор игры') : t('Игры')}
     </a>
   </nav>
   <div class="catalog-controls">
     <button class="filter-button" bind:this={filterButton} onclick={() => (filterOpen = true)}>
-      <Icon name="filter" />Фильтры{#if activeFilters}<span class="filter-count">
+      <Icon name="filter" />{t('Фильтры')}{#if activeFilters}<span class="filter-count">
           {activeFilters}
         </span>{/if}
     </button>
     <div class="sort">
       <select
-        aria-label="Сортировка"
+        aria-label={t('Сортировка')}
         value={data.query.sort.replace(/^-/, '')}
         onchange={(e) =>
           navigate({ sort: (e.currentTarget.value === 'name' ? '' : '-') + e.currentTarget.value })}
@@ -687,11 +696,11 @@
         {#each sortOptions as [value, label]}<option {value}>{label}</option>{/each}
       </select><button
         title={currentSort.startsWith('-')
-          ? 'По убыванию — изменить на возрастание'
-          : 'По возрастанию — изменить на убывание'}
+          ? t('По убыванию — изменить на возрастание')
+          : t('По возрастанию — изменить на убывание')}
         aria-label={currentSort.startsWith('-')
-          ? 'По убыванию — изменить на возрастание'
-          : 'По возрастанию — изменить на убывание'}
+          ? t('По убыванию — изменить на возрастание')
+          : t('По возрастанию — изменить на убывание')}
         onclick={() =>
           navigate({
             sort: currentSort.startsWith('-') ? currentSort.slice(1) : '-' + currentSort,
@@ -702,16 +711,16 @@
     </div>
     <div class="view-switch">
       <button
-        title="Карточки"
-        aria-label="Карточки"
+        title={t('Карточки')}
+        aria-label={t('Карточки')}
         aria-pressed={mode === 'grid'}
         class:active={mode === 'grid'}
         onclick={() => setMode('grid')}
       >
         <Icon name="grid" />
       </button><button
-        title="Таблица"
-        aria-label="Таблица"
+        title={t('Таблица')}
+        aria-label={t('Таблица')}
         aria-pressed={mode === 'table'}
         class:active={mode === 'table'}
         onclick={() => setMode('table')}
@@ -735,15 +744,16 @@
         <span>
           {formatNumber(data.query.independent ? list.length : pagination.total)}
           {data.query.independent && pagination.has_next
-            ? 'найдено пока'
+            ? t('найдено пока')
             : plural(
                 data.query.independent ? list.length : pagination.total,
-                'результат',
-                'результата',
-                'результатов',
+                t('результат'),
+                t('результата'),
+                t('результатов'),
               )}
         </span><span>
-          Поиск: {data.query.name}
+          {t('Поиск:')}
+          {data.query.name}
         </span>
       </div>{/if}
     {#if !list.length && !pagination.has_next}
@@ -796,15 +806,19 @@
     {:else}
       <div class="table-heading">
         <span>
-          {data.query.kind === 'game' ? 'Игра' : data.query.kind === 'modpack' ? 'Модпак' : 'Мод'}
+          {data.query.kind === 'game'
+            ? t('Игра')
+            : data.query.kind === 'modpack'
+              ? t('Модпак')
+              : t('Мод')}
         </span>
         <div>
-          <span>Скачивания</span><span>
+          <span>{t('Скачивания')}</span><span>
             {data.query.kind === 'game'
-              ? 'Моды'
+              ? t('Моды')
               : data.query.kind === 'modpack'
-                ? 'Рейтинг'
-                : 'Размер'}
+                ? t('Рейтинг')
+                : t('Размер')}
           </span>
         </div>
       </div>
@@ -851,11 +865,11 @@
             void loadMore();
           }}
         >
-          {loadingMore ? 'Загрузка…' : 'Загрузить ещё'}
+          {loadingMore ? t('Загрузка…') : t('Загрузить ещё')}
         </a>{#if loadError}<span class="error-text">{loadError}</span>{/if}
       </div>{/if}
     {#if data.pagination.has_previous && list.length}<div class="pagination">
-        <a href={pageLink(data.pagination.page - 1)}>← Предыдущая страница</a>
+        <a href={pageLink(data.pagination.page - 1)}>{t('← Предыдущая страница')}</a>
       </div>{/if}
   </main>
 </div>
@@ -864,14 +878,14 @@
   </CatalogPreviewOverlay>{/if}
 {#if filterOpen}
   <BottomSheet
-    label="Фильтры"
-    closeLabel="Закрыть фильтры"
+    label={t('Фильтры')}
+    closeLabel={t('Закрыть фильтры')}
     initiallyExpanded
     onClose={closeFilters}
   >
     {@render filters()}
     {#snippet footer(dismiss)}
-      <button class="primary filter-results" onclick={dismiss}>Показать результаты</button>
+      <button class="primary filter-results" onclick={dismiss}>{t('Показать результаты')}</button>
     {/snippet}
   </BottomSheet>
 {/if}

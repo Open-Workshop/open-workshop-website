@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
   import { toHtml } from '#lib/description-codec.js';
   import Icon from './Icon.svelte';
 
   let { onClose }: { onClose: () => void } = $props();
+  const { t } = useLanguage();
   type Example = {
     name: string;
     icon: string;
@@ -14,103 +16,105 @@
   };
   const sections: { title: string; examples: Example[] }[] = [
     {
-      title: 'Текст',
+      title: t('Текст'),
       examples: [
         {
-          name: 'Жирный',
+          name: t('Жирный'),
           icon: 'bold',
-          source: '[b]Жирный[/b]',
-          help: 'Выделите текст и нажмите B на панели форматирования.',
+          source: t('[b]Жирный[/b]'),
+          help: t('Выделите текст и нажмите B на панели форматирования.'),
           shortcut: 'Ctrl+B',
         },
         {
-          name: 'Курсив',
+          name: t('Курсив'),
           icon: 'italic',
-          source: '[i]Курсив[/i]',
-          help: 'Выделите текст и нажмите I на панели форматирования.',
+          source: t('[i]Курсив[/i]'),
+          help: t('Выделите текст и нажмите I на панели форматирования.'),
           shortcut: 'Ctrl+I',
         },
         {
-          name: 'Подчёркнутый',
+          name: t('Подчёркнутый'),
           icon: 'underline',
-          source: '[u]Подчёркнутый[/u]',
-          help: 'Подчеркните выделенный текст кнопкой U.',
+          source: t('[u]Подчёркнутый[/u]'),
+          help: t('Подчеркните выделенный текст кнопкой U.'),
           shortcut: 'Ctrl+U',
         },
         {
-          name: 'Зачёркнутый',
+          name: t('Зачёркнутый'),
           icon: 'strike',
-          source: '[strike]Зачёркнутый[/strike]',
-          help: 'Зачеркните выделенный текст кнопкой S.',
+          source: t('[strike]Зачёркнутый[/strike]'),
+          help: t('Зачеркните выделенный текст кнопкой S.'),
         },
         {
-          name: 'Спойлер',
+          name: t('Спойлер'),
           icon: 'eye-off',
-          source: '[spoiler]Скрытый текст[/spoiler]',
-          help: 'Выделите часть текста и выберите спойлер.',
-          note: 'Наведите курсор на спойлер, чтобы прочитать текст.',
+          source: t('[spoiler]Скрытый текст[/spoiler]'),
+          help: t('Выделите часть текста и выберите спойлер.'),
+          note: t('Наведите курсор на спойлер, чтобы прочитать текст.'),
         },
       ],
     },
     {
-      title: 'Структура',
+      title: t('Структура'),
       examples: [
         {
-          name: 'Заголовок',
+          name: t('Заголовок'),
           icon: 'heading',
-          source: '[h2]Заголовок[/h2]',
-          help: 'Поместите курсор на строку и нажмите H₂. Заголовки помогают разделить описание.',
-          note: 'Доступны уровни от [h1] до [h6].',
+          source: t('[h2]Заголовок[/h2]'),
+          help: t(
+            'Поместите курсор на строку и нажмите H₂. Заголовки помогают разделить описание.',
+          ),
+          note: t('Доступны уровни от [h1] до [h6].'),
         },
         {
-          name: 'Список',
+          name: t('Список'),
           icon: 'table',
-          source: '[list]\n[*] Первый пункт\n[*] Второй пункт\n[/list]',
-          help: 'Выделите строки и нажмите кнопку списка на панели форматирования.',
-          note: 'Каждый пункт начинается с [*].',
+          source: t('[list]\n[*] Первый пункт\n[*] Второй пункт\n[/list]'),
+          help: t('Выделите строки и нажмите кнопку списка на панели форматирования.'),
+          note: t('Каждый пункт начинается с [*].'),
         },
         {
-          name: 'Цитата',
+          name: t('Цитата'),
           icon: 'quote',
-          source: '[quote=Автор]Цитата[/quote]',
-          help: 'Выделите текст и нажмите кнопку цитаты. При необходимости укажите автора.',
+          source: t('[quote=Автор]Цитата[/quote]'),
+          help: t('Выделите текст и нажмите кнопку цитаты. При необходимости укажите автора.'),
         },
         {
-          name: 'Код',
+          name: t('Код'),
           icon: 'code',
           source: '[code]\nprint("Hello")\n[/code]',
-          help: 'Выделите фрагмент и нажмите кнопку кода. Пробелы и переносы строк сохраняются.',
+          help: t('Выделите фрагмент и нажмите кнопку кода. Пробелы и переносы строк сохраняются.'),
         },
         {
-          name: 'Таблица',
+          name: t('Таблица'),
           icon: 'table-grid',
           source: '[table]\n[tr][td]A[/td][td]B[/td][/tr]\n[/table]',
-          help: 'Нажмите кнопку таблицы и выберите число строк и столбцов.',
-          note: '[tr] обозначает строку, [td] — ячейку.',
+          help: t('Нажмите кнопку таблицы и выберите число строк и столбцов.'),
+          note: t('[tr] обозначает строку, [td] — ячейку.'),
         },
         {
-          name: 'Разделитель',
+          name: t('Разделитель'),
           icon: 'minus',
           source: '[hr]',
-          help: 'Нажмите кнопку разделителя или вставьте [hr] на отдельной строке.',
+          help: t('Нажмите кнопку разделителя или вставьте [hr] на отдельной строке.'),
         },
       ],
     },
     {
-      title: 'Ссылки и изображения',
+      title: t('Ссылки и изображения'),
       examples: [
         {
-          name: 'Ссылка',
+          name: t('Ссылка'),
           icon: 'link',
           source: '[url=https://openworkshop.miskler.ru]Open Workshop[/url]',
-          help: 'Выделите текст ссылки, нажмите значок цепочки и введите адрес.',
+          help: t('Выделите текст ссылки, нажмите значок цепочки и введите адрес.'),
           shortcut: 'Ctrl+K',
         },
         {
-          name: 'Изображение',
+          name: t('Изображение'),
           icon: 'image',
           source: '[img]https://openworkshop.miskler.ru/assets/images/favicon.png[/img]',
-          help: 'Нажмите значок изображения и вставьте прямой URL картинки.',
+          help: t('Нажмите значок изображения и вставьте прямой URL картинки.'),
           image: true,
         },
       ],
@@ -118,7 +122,7 @@
   ];
   const all = sections.flatMap((section) => section.examples);
   let query = $state('');
-  let name = $state('Жирный');
+  let name = $state(t('Жирный'));
   let copied = $state<'idle' | 'done' | 'failed'>('idle');
   let filtered = $derived(
     sections
@@ -206,7 +210,7 @@
   bind:this={dialog}
   use:show
   class="guide-dialog"
-  aria-label="Гайд по форматированию"
+  aria-label={t('Гайд по форматированию')}
   oncancel={(event) => {
     event.preventDefault();
     onClose();
@@ -217,8 +221,13 @@
 >
   <section class="guide-panel">
     <header>
-      <h2>Форматирование</h2>
-      <button type="button" bind:this={closeButton} aria-label="Закрыть гайд" onclick={onClose}>
+      <h2>{t('Форматирование')}</h2>
+      <button
+        type="button"
+        bind:this={closeButton}
+        aria-label={t('Закрыть гайд')}
+        onclick={onClose}
+      >
         <Icon name="close" />
       </button>
     </header>
@@ -227,19 +236,19 @@
         <div class="guide-search">
           <Icon name="search" size={16} /><input
             type="search"
-            aria-label="Найти форматирование"
-            placeholder="Найти форматирование"
+            aria-label={t('Найти форматирование')}
+            placeholder={t('Найти форматирование')}
             bind:value={query}
             oninput={() => {
               copyRequest++;
               copied = 'idle';
               content?.scrollTo({ top: 0 });
             }}
-          />{#if query}<button type="button" aria-label="Очистить поиск" onclick={clearSearch}>
+          />{#if query}<button type="button" aria-label={t('Очистить поиск')} onclick={clearSearch}>
               <Icon name="close" size={15} />
             </button>{/if}
         </div>
-        <nav aria-label="Инструменты форматирования">
+        <nav aria-label={t('Инструменты форматирования')}>
           {#each filtered as section}
             <div class="guide-group">
               <span>{section.title}</span>{#each section.examples as example}
@@ -256,8 +265,8 @@
           {/each}
         </nav>
         <label class="mobile-choice">
-          <span>Раздел</span><select
-            aria-label="Раздел форматирования"
+          <span>{t('Раздел')}</span><select
+            aria-label={t('Раздел форматирования')}
             value={active?.name ?? ''}
             onchange={(event) => choose(event.currentTarget.value)}
             disabled={!visible.length}
@@ -267,7 +276,7 @@
                     {example.name}
                   </option>{/each}
               </optgroup>{/each}
-            {#if !visible.length}<option value="">Нет результатов</option>{/if}
+            {#if !visible.length}<option value="">{t('Нет результатов')}</option>{/if}
           </select>
         </label>
       </aside>
@@ -276,7 +285,7 @@
           <h3>{active.name}</h3>
           <p class="guide-help">{active.help}</p>
           <div class="guide-example">
-            <span>Результат</span>
+            <span>{t('Результат')}</span>
             <div class="guide-result description">
               {#if active.image}<img
                   src="/assets/images/favicon.png"
@@ -293,12 +302,12 @@
               <div class="copy-row">
                 <button type="button" onclick={copyExample}>
                   <Icon name={copied === 'done' ? 'check' : 'copy'} size={16} />{copied === 'done'
-                    ? 'Скопировано'
-                    : 'Копировать'}
+                    ? t('Скопировано')
+                    : t('Копировать')}
                 </button>{#if active.shortcut}<kbd>{active.shortcut}</kbd>{/if}
               </div>
               {#if copied === 'failed'}<small role="status">
-                  Текст выделен. Скопируйте его вручную.
+                  {t('Текст выделен. Скопируйте его вручную.')}
                 </small>{/if}
             </div>
           </div>
@@ -320,17 +329,17 @@
               </button>{/if}
           </div>
         {:else}<div class="guide-empty">
-            <Icon name="search" size={32} /><strong>Ничего не найдено</strong><button
+            <Icon name="search" size={32} /><strong>{t('Ничего не найдено')}</strong><button
               type="button"
               onclick={clearSearch}
             >
-              Очистить поиск
+              {t('Очистить поиск')}
             </button>
           </div>{/if}
       </div>
     </div>
     <footer>
-      <span>Отмена <kbd>Ctrl+Z</kbd></span><span>Повтор <kbd>Ctrl+Shift+Z</kbd></span>
+      <span>{t('Отмена')} <kbd>Ctrl+Z</kbd></span><span>{t('Повтор')} <kbd>Ctrl+Shift+Z</kbd></span>
     </footer>
   </section>
 </dialog>

@@ -1,3 +1,4 @@
+import { browserText } from '#lib/i18n/messages.ts';
 import PhotoSwipe from 'photoswipe';
 import 'photoswipe/style.css';
 
@@ -41,11 +42,11 @@ export function createImageViewer() {
       initialZoomLevel: (level) => level.fit,
       secondaryZoomLevel: (level) => Math.max(1, level.initial * 2),
       maxZoomLevel: (level) => Math.max(3, level.initial * 4),
-      closeTitle: 'Закрыть',
-      zoomTitle: 'Увеличить или уменьшить',
-      arrowPrevTitle: 'Предыдущее изображение',
-      arrowNextTitle: 'Следующее изображение',
-      errorMsg: 'Не удалось загрузить изображение',
+      closeTitle: browserText('Закрыть'),
+      zoomTitle: browserText('Увеличить или уменьшить'),
+      arrowPrevTitle: browserText('Предыдущее изображение'),
+      arrowNextTitle: browserText('Следующее изображение'),
+      errorMsg: browserText('Не удалось загрузить изображение'),
     });
     viewer = instance;
     instance.on('change', () => onChange?.(instance.currIndex));

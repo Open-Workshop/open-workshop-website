@@ -1,3 +1,4 @@
+import { translate } from '#lib/i18n/messages.ts';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import cookies from '#lib/legal/cookies.json';
@@ -12,8 +13,8 @@ const documents: Record<string, { title: string; content: string }> = {
   'privacy-policy': privacy,
   'site-rules': rules,
 };
-export const load: PageServerLoad = ({ params }) => {
-  const document = documents[params.document];
-  if (!document) error(404, 'Документ не найден');
+export const load: PageServerLoad = (event) => {
+  const document = documents[event.params.document];
+  if (!document) error(404, translate(event.locals.language, 'Документ не найден'));
   return document;
 };

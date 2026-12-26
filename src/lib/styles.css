@@ -19,7 +19,7 @@
   --link: #9abff4;
   --link-hover: #c2dcff;
   --status-scene-delay: 0.5s;
-  font-family: 'PT Sans', sans-serif;
+  font-family: 'PT Sans', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
   font-size: 15px;
   line-height: 1.45;
   background: var(--background);

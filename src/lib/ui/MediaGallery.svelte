@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
   import { onDestroy } from 'svelte';
   import type { Resource } from '#lib/api/types.ts';
   import Icon from './Icon.svelte';
@@ -22,6 +23,7 @@
     onRemove: (id: number) => void;
     onMove: (id: number, targetId: number) => void;
   } = $props();
+  const { t } = useLanguage();
   let ordered = $derived(
     [...resources].sort((a, b) => Number(b.type === 'logo') - Number(a.type === 'logo')),
   );
@@ -116,13 +118,13 @@
     viewer.open(
       ordered.map((resource) => resource.url),
       index,
-      'Изображение',
+      t('Изображение'),
     );
   }
 </script>
 
 {#if ordered.length}
-  <div class="media-gallery" class:compact aria-label="Изображения">
+  <div class="media-gallery" class:compact aria-label={t('Изображения')}>
     {#each ordered as resource, index (resource.id)}
       {@const cover = resource.type === 'logo'}
       {@const position = screenshots.findIndex((item) => item.id === resource.id)}
@@ -137,7 +139,9 @@
           class="media-image"
           type="button"
           onclick={() => showImage(index)}
-          aria-label={cover ? 'Просмотреть обложку' : 'Просмотреть изображение ' + (position + 1)}
+          aria-label={cover
+            ? t('Просмотреть обложку')
+            : t('Просмотреть изображение ') + (position + 1)}
         >
           <img
             src={resource.url}
@@ -149,15 +153,15 @@
             }}
           />
         </button>
-        {#if cover}<div class="cover-badge"><Icon name="check" size={14} />Обложка</div>{/if}
+        {#if cover}<div class="cover-badge"><Icon name="check" size={14} />{t('Обложка')}</div>{/if}
         {#if editable}
           <div class="media-actions">
             {#if !cover}
               <button
                 type="button"
                 class="media-icon drag-handle"
-                aria-label={'Перетащить изображение ' + (position + 1)}
-                title="Перетащите или используйте клавиши со стрелками"
+                aria-label={t('Перетащить изображение ') + (position + 1)}
+                title={t('Перетащите или используйте клавиши со стрелками')}
                 aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
                 onkeydown={(event) => keyboardMove(event, resource)}
                 disabled={busy || screenshots.length < 2}
@@ -176,13 +180,13 @@
                 onclick={() => onCover(resource.id)}
                 disabled={busy}
               >
-                <Icon name="image" size={16} />На обложку
+                <Icon name="image" size={16} />{t('На обложку')}
               </button>{/if}
             <button
               type="button"
               class="media-icon danger"
-              title="Удалить"
-              aria-label="Удалить изображение"
+              title={t('Удалить')}
+              aria-label={t('Удалить изображение')}
               disabled={busy}
               onclick={() => onRemove(resource.id)}
             >
@@ -203,7 +207,7 @@
     </div>{/if}
 {:else}<div class="media-empty">
     <Icon name="image" size={30} />
-    <p>Изображений пока нет</p>
+    <p>{t('Изображений пока нет')}</p>
   </div>{/if}
 
 <style>

@@ -387,7 +387,7 @@ function renderBlocks(text, short) {
   return short ? html.replace(/(?:<p><br><\/p>\s*)+/g, '') : html;
 }
 
-function shortText(value) {
+function shortText(value, imageLabel = '') {
   const html = renderBlocks(value || '', true);
   return (
     html
@@ -400,7 +400,7 @@ function shortText(value) {
           ({ '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" })[entity],
       )
       .replace(/\s+/g, ' ')
-      .trim() || (/<img\b/i.test(html) ? 'Описание с изображениями' : '')
+      .trim() || (/<img\b/i.test(html) ? imageLabel : '')
   );
 }
 

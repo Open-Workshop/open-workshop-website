@@ -1,4 +1,6 @@
 import { error } from '@sveltejs/kit';
+import { getRequestEvent } from '$app/server';
+import { translate } from '#lib/i18n/messages.ts';
 import type { RequestEvent } from '@sveltejs/kit';
 import createClient from 'openapi-fetch';
 import type { paths as ManagerPaths } from '#lib/api/manager.d.ts';
@@ -23,7 +25,7 @@ export class UpstreamError extends Error {
         'detail' in payload &&
         typeof payload.detail === 'string'
         ? payload.detail
-        : 'Сервис временно недоступен',
+        : translate(getRequestEvent().locals.language, 'Сервис временно недоступен'),
     );
   }
 }
@@ -76,7 +78,7 @@ export function requestClients(event: RequestEvent) {
         return response;
       } catch {
         span.setStatus({ code: SpanStatusCode.ERROR });
-        throw new UpstreamError(503, { detail: 'Сервис временно недоступен' });
+        throw new UpstreamError(503, null);
       } finally {
         duration.record(performance.now() - start, { service, method: request.method, status });
         span.end();

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
   import { onMount, tick, untrack } from 'svelte';
   import { Compartment, EditorState, Transaction } from '@codemirror/state';
   import { EditorView, keymap, placeholder } from '@codemirror/view';
@@ -31,6 +32,7 @@
     disabled?: boolean;
     required?: boolean;
   } = $props();
+  const { t } = useLanguage();
   let container: HTMLDivElement;
   let view: EditorView | undefined;
   let ready = $state(false);
@@ -49,7 +51,9 @@
     return [
       EditorState.readOnly.of(readOnly),
       EditorView.editable.of(!readOnly),
+      placeholder(label),
       EditorView.contentAttributes.of({
+        'aria-label': label,
         'aria-disabled': String(readOnly),
         'aria-readonly': String(readOnly),
       }),
@@ -149,7 +153,7 @@
         if (!['https:', 'http:'].includes(new URL(url).protocol) || /[\s\[\]]/.test(url))
           throw new Error();
       } catch {
-        insertionError = 'Введите полный адрес http:// или https://.';
+        insertionError = t('Введите полный адрес http:// или https://.');
         return;
       }
       const text =
@@ -192,12 +196,10 @@
           EditorView.lineWrapping,
           editing.of(editingState(disabled)),
           EditorView.contentAttributes.of({
-            'aria-label': label,
             'aria-multiline': 'true',
             'aria-required': String(required),
             spellcheck: 'true',
           }),
-          placeholder(label),
           liveDescription(),
           keymap.of([
             {
@@ -274,46 +276,51 @@
       });
     }
   });
-  const tools: {
+  let tools: {
     label: string;
     text?: string;
     icon?: string;
     style?: string;
     action: () => void;
-  }[][] = [
+  }[][] = $derived([
     [
-      { label: 'Полужирный', text: 'B', style: 'bold', action: () => format('[b]', '[/b]') },
-      { label: 'Курсив', text: 'I', style: 'italic', action: () => format('[i]', '[/i]') },
-      { label: 'Подчёркнутый', text: 'U', style: 'underline', action: () => format('[u]', '[/u]') },
+      { label: t('Полужирный'), text: 'B', style: 'bold', action: () => format('[b]', '[/b]') },
+      { label: t('Курсив'), text: 'I', style: 'italic', action: () => format('[i]', '[/i]') },
       {
-        label: 'Зачёркнутый',
+        label: t('Подчёркнутый'),
+        text: 'U',
+        style: 'underline',
+        action: () => format('[u]', '[/u]'),
+      },
+      {
+        label: t('Зачёркнутый'),
         text: 'S',
         style: 'strike',
         action: () => format('[strike]', '[/strike]'),
       },
     ],
     [
-      { label: 'Заголовок', text: 'H₂', action: () => format('[h2]', '[/h2]', true) },
-      { label: 'Список', icon: 'table', action: list },
-      { label: 'Цитата', text: '❝', action: () => showInsertion('quote') },
-      { label: 'Блок кода', text: '</>', action: () => format('[code]\n', '\n[/code]', true) },
-      { label: 'Таблица', icon: 'table-grid', action: () => showInsertion('table') },
+      { label: t('Заголовок'), text: 'H₂', action: () => format('[h2]', '[/h2]', true) },
+      { label: t('Список'), icon: 'table', action: list },
+      { label: t('Цитата'), text: '❝', action: () => showInsertion('quote') },
+      { label: t('Блок кода'), text: '</>', action: () => format('[code]\n', '\n[/code]', true) },
+      { label: t('Таблица'), icon: 'table-grid', action: () => showInsertion('table') },
     ],
     [
-      { label: 'Добавить ссылку', icon: 'link', action: () => showInsertion('link') },
-      { label: 'Добавить изображение', icon: 'image', action: () => showInsertion('image') },
-      { label: 'Спойлер', icon: 'eye-off', action: () => format('[spoiler]', '[/spoiler]') },
-      { label: 'Разделитель', icon: 'minus', action: () => insertBlock('[hr]') },
+      { label: t('Добавить ссылку'), icon: 'link', action: () => showInsertion('link') },
+      { label: t('Добавить изображение'), icon: 'image', action: () => showInsertion('image') },
+      { label: t('Спойлер'), icon: 'eye-off', action: () => format('[spoiler]', '[/spoiler]') },
+      { label: t('Разделитель'), icon: 'minus', action: () => insertBlock('[hr]') },
     ],
-  ];
+  ]);
   let dialogTitle = $derived(
     insertion === 'table'
-      ? 'Вставить таблицу'
+      ? t('Вставить таблицу')
       : insertion === 'quote'
-        ? 'Вставить цитату'
+        ? t('Вставить цитату')
         : insertion === 'image'
-          ? 'Вставить изображение'
-          : 'Вставить ссылку',
+          ? t('Вставить изображение')
+          : t('Вставить ссылку'),
   );
 </script>
 
@@ -326,7 +333,7 @@
       class="format-toolbar"
       role="toolbar"
       tabindex="-1"
-      aria-label="Форматирование"
+      aria-label={t('Форматирование')}
       onpointerdown={(event) => {
         if (
           event.pointerType === 'mouse' &&
@@ -355,8 +362,8 @@
       <div class="format-group history-controls">
         <button
           type="button"
-          title="Отменить (Ctrl+Z)"
-          aria-label="Отменить форматирование"
+          title={t('Отменить (Ctrl+Z)')}
+          aria-label={t('Отменить форматирование')}
           disabled={disabled || !canUndo}
           onclick={() => runHistory(undo)}
         >
@@ -364,8 +371,8 @@
         </button>
         <button
           type="button"
-          title="Повторить (Ctrl+Shift+Z)"
-          aria-label="Повторить форматирование"
+          title={t('Повторить (Ctrl+Shift+Z)')}
+          aria-label={t('Повторить форматирование')}
           disabled={disabled || !canRedo}
           onclick={() => runHistory(redo)}
         >
@@ -382,8 +389,8 @@
         <button
           type="button"
           class="guide-toggle"
-          title="Гайд по форматированию"
-          aria-label="Гайд по форматированию"
+          title={t('Гайд по форматированию')}
+          aria-label={t('Гайд по форматированию')}
           onclick={() => (guideOpen = true)}
         >
           <Icon name="help" size={19} />
@@ -391,7 +398,7 @@
         <small
           class:error-text={value.length > limit}
           class:over-limit={value.length > limit}
-          title="Символов с учётом разметки"
+          title={t('Символов с учётом разметки')}
         >
           {value.length}/{limit}
         </small>
@@ -420,7 +427,7 @@
       {#if insertion === 'table'}
         <div class="table-size">
           <label class="form-field">
-            <span>Столбцы</span><input
+            <span>{t('Столбцы')}</span><input
               type="number"
               min="1"
               max="12"
@@ -429,12 +436,18 @@
             />
           </label>
           <label class="form-field">
-            <span>Строки</span><input type="number" min="1" max="30" required bind:value={rows} />
+            <span>{t('Строки')}</span><input
+              type="number"
+              min="1"
+              max="30"
+              required
+              bind:value={rows}
+            />
           </label>
         </div>
       {:else}
         <label class="form-field">
-          <span>{insertion === 'quote' ? 'Автор (необязательно)' : 'Адрес'}</span>
+          <span>{insertion === 'quote' ? t('Автор (необязательно)') : t('Адрес')}</span>
           <input
             type={insertion === 'quote' ? 'text' : 'url'}
             bind:value={insertionUrl}
@@ -445,8 +458,8 @@
       {/if}
       {#if insertionError}<small class="error-text" role="alert">{insertionError}</small>{/if}
       <div class="format-actions">
-        <button type="button" onclick={closeInsertion}>Отмена</button>
-        <button type="button" class="primary" onclick={applyInsertion}>Вставить</button>
+        <button type="button" onclick={closeInsertion}>{t('Отмена')}</button>
+        <button type="button" class="primary" onclick={applyInsertion}>{t('Вставить')}</button>
       </div>
     </section>
   </dialog>{/if}

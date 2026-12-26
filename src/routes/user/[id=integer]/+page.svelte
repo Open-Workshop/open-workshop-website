@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
   import { managerClient, checked } from '#lib/api/browser.ts';
-  import { formatNumber, dateLabel } from '#lib/format.ts';
   import type { CatalogCard } from '#lib/api/types.ts';
   import Icon from '#lib/ui/Icon.svelte';
   import CatalogCardView from '#lib/catalog/CatalogCard.svelte';
+  const { t, formatNumber, dateLabel, plural } = useLanguage();
   let { data } = $props();
   let p = $derived(data.profile.general);
   let rating = $state<number | null>(null);
@@ -39,7 +40,7 @@
       rating = result?.rating ?? null;
       votes = result?.votes_count ?? null;
     } catch (cause) {
-      if (p.id === target) message = cause instanceof Error ? cause.message : 'Ошибка';
+      if (p.id === target) message = cause instanceof Error ? cause.message : t('Ошибка');
     } finally {
       voting = false;
     }
@@ -56,44 +57,51 @@
   <div class="profile-cards">
     {#each items as item (item.id)}<article>
         <CatalogCardView card={item} href={'/' + kind + '/' + item.id} />
-      </article>{:else}<p class="muted">Пока ничего нет</p>{/each}
+      </article>{:else}<p class="muted">{t('Пока ничего нет')}</p>{/each}
   </div>
 {/snippet}
 <main class="content-width profile">
-  <div class="breadcrumbs"><a href="/">Каталог</a><Icon name="chevron" size={13} />Профиль</div>
+  <div class="breadcrumbs">
+    <a href="/">{t('Каталог')}</a><Icon name="chevron" size={13} />{t('Профиль')}
+  </div>
   <div class="profile-top">
     <div class="identity">
       <img src={p.avatar_url} alt="" />
       <div>
         <h1>{p.username}</h1>
         <p class="muted">{p.grade}</p>
-        <small>На сайте с {dateLabel(p.registration_date)}</small>
+        <small>{t('На сайте с')} {dateLabel(p.registration_date)}</small>
       </div>
     </div>
     <div class="profile-actions">
       {#if canEdit}<a class="primary" href={'/user/' + p.id + '/settings'}>
-          <Icon name="edit" />Настройки
+          <Icon name="edit" />{t('Настройки')}
         </a>{/if}{#if data.mine || data.permission.edit.rights.value}<a
           href={'/user/' + p.id + '/rating/history'}
         >
-          История голосов
+          {t('История голосов')}
         </a>{/if}
     </div>
   </div>
   <div class="profile-grid">
     <aside class="panel stack">
-      <h2>Профиль</h2>
+      <h2>{t('Профиль')}</h2>
       <div class="description">
-        {@html data.aboutHtml || '<p>О себе пока ничего не рассказал.</p>'}
+        {@html data.aboutHtml || t('<p>О себе пока ничего не рассказал.</p>')}
       </div>
       <hr />
-      <div class="stat"><strong>{formatNumber(p.author_mods)}</strong><span>Модов</span></div>
-      <div class="stat"><strong>{formatNumber(p.comments)}</strong><span>Комментариев</span></div>
+      <div class="stat">
+        <strong>{formatNumber(p.author_mods)}</strong><span>{t('Модов')}</span>
+      </div>
+      <div class="stat">
+        <strong>{formatNumber(p.comments)}</strong><span>{t('Комментариев')}</span>
+      </div>
       <hr />
-      <h3>Репутация</h3>
+      <h3>{t('Репутация')}</h3>
       <div class="stat">
         <strong class="success-text">{rating ?? p.rating}%</strong><span>
-          {formatNumber(votes ?? p.votes_count)} голосов
+          {formatNumber(votes ?? p.votes_count)}
+          {plural(votes ?? p.votes_count ?? 0, t('голос'), t('голоса'), t('голосов'))}
         </span>
       </div>
       <div class="vote-buttons">
@@ -102,7 +110,7 @@
           aria-pressed={selectedVote === 1}
           class:active={selectedVote === 1}
           onclick={() => vote(1)}
-          aria-label="Нравится"
+          aria-label={t('Нравится')}
         >
           <Icon name="up" />
         </button><button
@@ -110,7 +118,7 @@
           aria-pressed={selectedVote === -1}
           class:active={selectedVote === -1}
           onclick={() => vote(-1)}
-          aria-label="Не нравится"
+          aria-label={t('Не нравится')}
         >
           <Icon name="down" />
         </button>
@@ -120,18 +128,18 @@
     <div class="stack">
       <section class="panel">
         <div class="split-heading">
-          <h2>Моды</h2>
+          <h2>{t('Моды')}</h2>
           <a href={'/user/' + p.id + '/mods' + (data.mine ? '?show_not_public=true' : '')}>
-            Все моды →
+            {t('Все моды →')}
           </a>
         </div>
         {@render cards(data.mods, 'mod')}
       </section>
       <section class="panel">
         <div class="split-heading">
-          <h2>Модпаки</h2>
+          <h2>{t('Модпаки')}</h2>
           <a href={'/user/' + p.id + '/modpacks' + (data.mine ? '?show_not_public=true' : '')}>
-            Все модпаки →
+            {t('Все модпаки →')}
           </a>
         </div>
         {@render cards(data.modpacks, 'modpack')}

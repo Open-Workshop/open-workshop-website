@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { dateLabel } from '#lib/format.ts';
+  import { useLanguage } from '#lib/i18n/context.ts';
+  const { t, dateLabel } = useLanguage();
   let { data } = $props();
   const voteLabel = (value: number) =>
-    value > 0 ? 'Нравится' : value < 0 ? 'Не нравится' : 'Без оценки';
+    value > 0 ? t('Нравится') : value < 0 ? t('Не нравится') : t('Без оценки');
 </script>
 
 <svelte:head>
-  <title>История голосов · {data.profile.general.username}</title><meta
+  <title>{t('История голосов ·')} {data.profile.general.username}</title><meta
     name="robots"
     content="noindex"
   />
@@ -15,13 +16,17 @@
   <div class="breadcrumbs">
     <a href={'/user/' + data.profile.general.id}>{data.profile.general.username}</a><span>
       ›
-    </span>История голосов
+    </span>{t('История голосов')}
   </div>
-  <h1>История голосов</h1>
+  <h1>{t('История голосов')}</h1>
   <section class="panel history">
     <table>
       <thead>
-        <tr><th>Объект</th><th>Было</th><th>Стало</th><th>Изменение репутации</th><th>Дата</th></tr>
+        <tr>
+          <th>{t('Объект')}</th><th>{t('Было')}</th><th>{t('Стало')}</th><th>
+            {t('Изменение репутации')}
+          </th><th>{t('Дата')}</th>
+        </tr>
       </thead><tbody>
         {#each data.history.items as row (row.id)}<tr>
             <td>
@@ -33,16 +38,20 @@
               >
                 {row.target_name}
               </a>
-            </td><td data-label="Было">{voteLabel(row.previous_value)}</td><td data-label="Стало">
+            </td><td data-label={t('Было')}>{voteLabel(row.previous_value)}</td><td
+              data-label={t('Стало')}
+            >
               {voteLabel(row.value)}
             </td><td
-              data-label="Изменение репутации"
+              data-label={t('Изменение репутации')}
               class:success-text={row.reputation_delta > 0}
               class:error-text={row.reputation_delta < 0}
             >
               {row.reputation_delta > 0 ? '+' : ''}{row.reputation_delta}
-            </td><td data-label="Дата"><span>{dateLabel(row.created_at)}</span></td>
-          </tr>{:else}<tr><td colspan="5" class="muted">История пуста</td></tr>{/each}
+            </td><td class="vote-date" data-label={t('Дата')}>
+              <span>{dateLabel(row.created_at)}</span>
+            </td>
+          </tr>{:else}<tr><td colspan="5" class="muted">{t('История пуста')}</td></tr>{/each}
       </tbody>
     </table>
   </section>
@@ -52,13 +61,14 @@
       {#if data.history.pagination.has_previous}<a
           href={'?page=' + (data.history.pagination.page - 1)}
         >
-          ← Назад
+          {t('← Назад')}
         </a>{/if}<span>
-        Страница {data.history.pagination.page + 1}
+        {t('Страница')}
+        {data.history.pagination.page + 1}
       </span>{#if data.history.pagination.has_next}<a
           href={'?page=' + (data.history.pagination.page + 1)}
         >
-          Далее →
+          {t('Далее →')}
         </a>{/if}
     </nav>{/if}
 </main>
@@ -124,7 +134,7 @@
       color: var(--muted);
       flex-shrink: 0;
     }
-    td[data-label='Дата'] span {
+    .vote-date span {
       min-width: 0;
       text-align: right;
     }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
   import { onDestroy, untrack } from 'svelte';
   import type { PublicConfig } from '#lib/config.ts';
   import type { M } from '#lib/api/types.ts';
@@ -6,6 +7,7 @@
   import { placePopup } from '#lib/ui/anchored-popup.ts';
   import Icon from '#lib/ui/Icon.svelte';
   import { groupTags } from '#lib/tag-groups.ts';
+  const { t } = useLanguage();
   type Entry = { id: number; name: string; group?: M['TagRead']['group']; logo?: string };
   type Action = {
     label: string;
@@ -43,7 +45,7 @@
   let timer: ReturnType<typeof setTimeout>;
   let request: AbortController | undefined;
   let rows = $derived(query.trim() ? entries : initial);
-  let groups = $derived(groupTags(rows));
+  let groups = $derived(groupTags(rows, t('Основные')));
   function cancel() {
     clearTimeout(timer);
     request?.abort();
@@ -100,7 +102,7 @@
       const response = await fetch('/api/catalog/options?' + params, {
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(config.requestTimeoutMs)]),
       });
-      if (!response.ok) throw new Error('Не удалось выполнить поиск');
+      if (!response.ok) throw new Error(t('Не удалось выполнить поиск'));
       const data = (await response.json()) as { items: Entry[]; hasNext: boolean };
       if (current !== generation) return;
       entries = page
@@ -115,8 +117,8 @@
       if (current === generation)
         failed =
           cause instanceof Error && cause.name === 'TimeoutError'
-            ? 'Поиск занял слишком много времени'
-            : 'Не удалось выполнить поиск';
+            ? t('Поиск занял слишком много времени')
+            : t('Не удалось выполнить поиск');
     } finally {
       if (current === generation) loading = false;
     }
@@ -155,28 +157,28 @@
   </div>
 {/snippet}
 {#snippet status()}
-  {#if loading}<small role="status">Поиск…</small>{:else if failed}<small
+  {#if loading}<small role="status">{t('Поиск…')}</small>{:else if failed}<small
       class="error-text"
       role="alert"
     >
       {failed}
     </small><button onclick={() => load(entries.length ? resultPage + 1 : 0)}>
-      Повторить
+      {t('Повторить')}
     </button>{:else if query.trim() && !rows.length}<small>
-      Ничего не найдено
+      {t('Ничего не найдено')}
     </small>{:else if kind === 'tag' && query.trim() && hasNext}<button
       class="more"
       onclick={() => load(resultPage + 1)}
     >
-      Показать ещё
+      {t('Показать ещё')}
     </button>{/if}
 {/snippet}
 <svelte:window onpointerdown={outside} onkeydown={keydown} />
 <div class="options" role="group" bind:this={root} onfocusout={focusout} aria-busy={loading}>
   <input
     type="search"
-    aria-label={kind === 'tag' ? 'Найти тег' : 'Найти зависимость или конфликт'}
-    placeholder={kind === 'tag' ? 'Найти тег' : 'Найти зависимость или конфликт'}
+    aria-label={kind === 'tag' ? t('Найти тег') : t('Найти зависимость или конфликт')}
+    placeholder={kind === 'tag' ? t('Найти тег') : t('Найти мод')}
     bind:value={query}
     bind:this={input}
     oninput={search}
@@ -192,15 +194,15 @@
       popover="manual"
       use:placePopup={{ input, close: () => (open = false) }}
       role="region"
-      aria-label="Результаты поиска модов"
+      aria-label={t('Результаты поиска модов')}
     >
       {#if rows.length}<div class="action-legend">
           {#each actions as action (action.label)}<span class:disabled={action.disabled}>
               <Icon name={action.icon} size={13} />{action.icon === 'plus'
-                ? 'Зависимость'
+                ? t('Зависимость')
                 : action.icon === 'minus'
-                  ? 'Без зависимости'
-                  : 'Без конфликта'}
+                  ? t('Без зависимости')
+                  : t('Без конфликта')}
             </span>{/each}
         </div>{/if}
       <div class="option-list">

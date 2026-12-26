@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
   import Icon from './Icon.svelte';
-  import { formatSize } from '#lib/format.ts';
+  const { t, formatSize } = useLanguage();
   let {
     file = $bindable<File | null>(null),
     label,
@@ -33,7 +34,7 @@
   function choose(candidate: File | null) {
     if (!candidate) return;
     if (!matches(candidate)) {
-      error = 'Формат файла не поддерживается.';
+      error = t('Формат файла не поддерживается.');
       return;
     }
     error = '';
@@ -74,14 +75,14 @@
   />
   <div class="file-content">
     <button type="button" class="secondary" onclick={() => input.click()} {disabled}>
-      <Icon name="plus" />{file ? 'Заменить файл' : 'Выбрать файл'}
+      <Icon name="plus" />{file ? t('Заменить файл') : t('Выбрать файл')}
     </button>
     {#if file}<span class="file-name" title={file.name}>
         {file.name} <small>{formatSize(file.size)}</small>
       </span><button
         type="button"
         class="icon-button"
-        aria-label="Убрать выбранный файл"
+        aria-label={t('Убрать выбранный файл')}
         {disabled}
         onclick={() => {
           file = null;
@@ -91,7 +92,9 @@
         <Icon name="close" />
       </button>
     {:else}<span class="muted">
-        Файл не выбран{#if !disabled}<small class="drop-hint">Можно перетащить сюда</small>{/if}
+        {t('Файл не выбран')}{#if !disabled}<small class="drop-hint">
+            {t('Можно перетащить сюда')}
+          </small>{/if}
       </span>{/if}
   </div>
   {#if error}<small class="error-text" role="alert">{error}</small>{/if}

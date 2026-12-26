@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
   import type { CatalogCard } from '#lib/api/types.ts';
   import { shortText } from '#lib/description-codec.js';
   import CardImage from './CardImage.svelte';
   import CardMetrics from './CardMetrics.svelte';
   import Icon from '#lib/ui/Icon.svelte';
   import type { Hash } from './blurhash-client';
+  const { t } = useLanguage();
   let {
     card,
     mode = 'grid',
@@ -38,7 +40,7 @@
     <strong>{card.name}</strong>{#if card.visibility === 1 || card.visibility === 2}<span
         class="visibility"
       >
-        {card.visibility === 1 ? 'По ссылке' : 'Приватный'}
+        {card.visibility === 1 ? t('По ссылке') : t('Приватный')}
       </span>{/if}<CardMetrics {card} />
   </div>
 {/snippet}
@@ -46,9 +48,9 @@
   <div class="row-image"><CardImage src={card.logo} {hash} /></div>
   <div class="row-title">
     <strong>{card.name}</strong>
-    <div class="short">{shortText(card.shortDescription)}</div>
+    <div class="short">{shortText(card.shortDescription, t('Описание с изображениями'))}</div>
     {#if card.visibility === 1 || card.visibility === 2}<span class="visibility">
-        {card.visibility === 1 ? 'По ссылке' : 'Приватный'}
+        {card.visibility === 1 ? t('По ссылке') : t('Приватный')}
       </span>{/if}
     <div class="mobile-metrics"><CardMetrics {card} compact /></div>
   </div>
@@ -68,7 +70,7 @@
       type="button"
       aria-expanded={expanded}
       onclick={(event) => onopen?.(event.currentTarget)}
-      title="Быстрый просмотр"
+      title={t('Быстрый просмотр')}
     >
       {@render grid()}
     </button>{:else if href}<a
@@ -76,7 +78,7 @@
       {href}
       onclick={click}
       aria-expanded={selecting ? undefined : expanded}
-      title={onopen && !selecting ? 'Быстрый просмотр' : undefined}
+      title={onopen && !selecting ? t('Быстрый просмотр') : undefined}
     >
       {@render grid()}
     </a>
@@ -88,7 +90,7 @@
         type="button"
         aria-expanded={expanded}
         onclick={(event) => onopen?.(event.currentTarget)}
-        title="Быстрый просмотр"
+        title={t('Быстрый просмотр')}
       >
         {@render tableContent()}
       </button>{:else if href}<a
@@ -96,7 +98,7 @@
         {href}
         onclick={click}
         aria-expanded={selecting ? undefined : expanded}
-        title={onopen && !selecting ? 'Быстрый просмотр' : undefined}
+        title={onopen && !selecting ? t('Быстрый просмотр') : undefined}
       >
         {@render tableContent()}
       </a>

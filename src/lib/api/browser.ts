@@ -1,3 +1,4 @@
+import { browserText } from '#lib/i18n/messages.ts';
 import createClient from 'openapi-fetch';
 import type { paths as ManagerPaths } from './manager';
 import type { PublicConfig } from '#lib/config.ts';
@@ -16,7 +17,9 @@ export function checked<T>(result: {
         ? result.error.detail
         : null;
     throw new Error(
-      typeof detail === 'string' ? detail : 'Ошибка сервиса (' + result.response.status + ')',
+      typeof detail === 'string'
+        ? detail
+        : browserText('Ошибка сервиса ({0})', result.response.status),
     );
   }
   return result.data;

@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
   import type { CatalogCard } from '#lib/api/types.ts';
   import type { Snippet } from 'svelte';
   import BottomSheet from '#lib/ui/BottomSheet.svelte';
   import CatalogPreview from './CatalogPreview.svelte';
+  const { t } = useLanguage();
   let {
     card,
     mobile = false,
@@ -52,7 +54,7 @@
   }
 </script>
 
-{#if mobile}<BottomSheet label="Просмотр карточки" {onClose}>
+{#if mobile}<BottomSheet label={t('Просмотр карточки')} {onClose}>
     <img class="sheet-image" src={card.logo} alt="" /><CatalogPreview {card} mobile />
     {#snippet footer()}<div class="sheet-preview-actions">{@render actions()}</div>{/snippet}
   </BottomSheet>

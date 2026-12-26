@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
   import FilePicker from '#lib/ui/FilePicker.svelte';
   import EntityPicker from '#lib/ui/EntityPicker.svelte';
   import RichEditor from '#lib/ui/RichEditor.svelte';
@@ -7,6 +8,7 @@
   import { goto, beforeNavigate } from '$app/navigation';
   import { untrack } from 'svelte';
   import type { PageData } from '../../routes/[kind=entity]/add/$types';
+  const { t } = useLanguage();
   let { data }: { data: PageData } = $props();
   let name = $state('');
   let description = $state('');
@@ -37,16 +39,16 @@
       return;
     if (
       navigation.type === 'leave' ||
-      !confirm('Введённые данные ещё не сохранены. Покинуть страницу?')
+      !confirm(t('Введённые данные ещё не сохранены. Покинуть страницу?'))
     )
       navigation.cancel();
   });
   let label = $derived(
     data.kind === 'game'
-      ? 'Создание игры'
+      ? t('Создание игры')
       : data.kind === 'modpack'
-        ? 'Создание модпака'
-        : 'Загрузка мода',
+        ? t('Создание модпака')
+        : t('Загрузка мода'),
   );
   async function submit(event: SubmitEvent) {
     event.preventDefault();
@@ -58,19 +60,19 @@
       (data.kind === 'mod' && (!game || !file))
     ) {
       message = !name.trim()
-        ? 'Введите название.'
+        ? t('Введите название.')
         : !description.trim()
-          ? 'Добавьте краткое описание.'
+          ? t('Добавьте краткое описание.')
           : description.length > 256
-            ? 'Краткое описание слишком длинное.'
+            ? t('Краткое описание слишком длинное.')
             : !game
-              ? 'Выберите игру.'
-              : 'Выберите ZIP-архив.';
+              ? t('Выберите игру.')
+              : t('Выберите ZIP-архив.');
       return;
     }
     busy = true;
     message = '';
-    stage = 'Создание записи';
+    stage = t('Создание записи');
     const client = managerClient(data.config);
     const common = { name: name.trim(), short_description: description, description };
     try {
@@ -103,7 +105,7 @@
                     },
                   }),
                 );
-        if (!entity) throw new Error('Не получен ID созданной записи');
+        if (!entity) throw new Error(t('Не получен ID созданной записи'));
         createdId = entity.id;
       }
       if (data.kind === 'mod' && file)
@@ -125,7 +127,7 @@
       completed = true;
       await goto('/' + data.kind + '/' + createdId + '/edit');
     } catch (cause) {
-      message = cause instanceof Error ? cause.message : 'Ошибка создания';
+      message = cause instanceof Error ? cause.message : t('Ошибка создания');
     } finally {
       busy = false;
       stage = '';
@@ -137,14 +139,14 @@
   <title>{label} · Open Workshop</title><meta name="robots" content="noindex" />
 </svelte:head>
 <main class="content-width add-page">
-  <div class="breadcrumbs"><a href="/">Каталог</a><span>›</span>{label}</div>
+  <div class="breadcrumbs"><a href="/">{t('Каталог')}</a><span>›</span>{label}</div>
   <form class="panel stack" onsubmit={submit}>
     <h1>{label}</h1>
     {#if data.kind !== 'game'}<p class="muted">
-        Новая запись приватная. Опубликовать её можно после заполнения редактора.
+        {t('Новая запись приватная. Опубликовать её можно после заполнения редактора.')}
       </p>{/if}
     <label class="form-field">
-      <span>Название *</span><input
+      <span>{t('Название *')}</span><input
         bind:value={name}
         maxlength="128"
         required
@@ -152,13 +154,14 @@
       />
     </label>
     {#if data.kind === 'game'}<label class="form-field">
-        <span>Тип</span><select bind:value={type} disabled={fieldsLocked}>
-          <option value="game">Игра</option><option value="app">Приложение</option>
+        <span>{t('Тип')}</span><select bind:value={type} disabled={fieldsLocked}>
+          <option value="game">{t('Игра')}</option><option value="app">{t('Приложение')}</option>
         </select>
       </label>{:else}
       <div class="form-field">
         <span class="field-label">
-          Игра {data.kind === 'mod' ? '*' : '(необязательно)'}
+          {t('Игра')}
+          {data.kind === 'mod' ? '*' : t('(необязательно)')}
         </span>{#if game}<div class="chosen">
             <strong>{game.name}</strong><button
               type="button"
@@ -170,24 +173,24 @@
           </div>{:else}<EntityPicker
             config={data.config}
             kind="game"
-            placeholder="Выбрать игру"
+            placeholder={t('Выбрать игру')}
             disabled={fieldsLocked}
             onselect={(v) => (game = v)}
           />{/if}
       </div>
       <label class="check">
-        <input type="checkbox" bind:checked={adult} disabled={fieldsLocked} />Контент 18+
+        <input type="checkbox" bind:checked={adult} disabled={fieldsLocked} />{t('Контент 18+')}
       </label>
     {/if}
     <RichEditor
       bind:value={description}
-      label="Краткое описание"
+      label={t('Краткое описание')}
       limit={256}
       required
       disabled={fieldsLocked}
     />
     {#if data.kind === 'mod'}<FilePicker
-        label="Архив ZIP"
+        label={t('Архив ZIP')}
         accept=".zip,application/zip"
         bind:file
         disabled={busy}
@@ -199,14 +202,14 @@
       </div>{/if}
     {#if message}<p role="alert" class="notice error">{message}</p>{/if}
     <div class="buttons">
-      <a href="/">Отмена</a><button type="submit" class="primary" disabled={busy}>
+      <a href="/">{t('Отмена')}</a><button type="submit" class="primary" disabled={busy}>
         {busy
-          ? 'Выполняется…'
+          ? t('Выполняется…')
           : createdId
-            ? 'Повторить загрузку'
+            ? t('Повторить загрузку')
             : data.kind === 'mod'
-              ? 'Загрузить мод'
-              : 'Создать'}
+              ? t('Загрузить мод')
+              : t('Создать')}
       </button>
     </div>
   </form>

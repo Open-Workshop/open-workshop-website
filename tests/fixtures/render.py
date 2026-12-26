@@ -8,8 +8,11 @@ base = "http://127.0.0.1:6671"
 with sync_playwright() as pw:
     browser = pw.chromium.launch(headless=True)
     for label, width, height in [("desktop", 1440, 980), ("mobile", 390, 844)]:
-        context = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=1)
-        context.add_cookies([{"name":"cooks","value":"1","url":base}])
+        context = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=1, locale="ru-RU")
+        context.add_cookies([
+            {"name": "cooks", "value": "1", "url": base},
+            {"name": "ow_language", "value": "ru", "url": base},
+        ])
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))

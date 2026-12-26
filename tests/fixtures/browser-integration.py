@@ -7,8 +7,11 @@ from playwright.sync_api import sync_playwright
 base = os.environ.get("OW_SITE_ORIGIN", "http://127.0.0.1:6671")
 with sync_playwright() as pw:
     browser = pw.chromium.launch(headless=True)
-    context = browser.new_context(viewport={"width": 1440, "height": 900}, accept_downloads=True)
-    context.add_cookies([{"name": "cooks", "value": "1", "url": base}])
+    context = browser.new_context(viewport={"width": 1440, "height": 900}, accept_downloads=True, locale="ru-RU")
+    context.add_cookies([
+        {"name": "cooks", "value": "1", "url": base},
+        {"name": "ow_language", "value": "ru", "url": base},
+    ])
     page = context.new_page()
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -330,7 +333,7 @@ with sync_playwright() as pw:
 
     assert not errors, errors
     context.close()
-    nojs = browser.new_context(java_script_enabled=False)
+    nojs = browser.new_context(java_script_enabled=False, locale="ru-RU")
     p = nojs.new_page()
     assert p.goto(base + "/?kind=mod&game=2").status == 200
     assert p.get_by_role("link", name="Harmony", exact=False).first.is_visible()

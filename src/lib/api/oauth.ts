@@ -1,3 +1,4 @@
+import { browserText } from '#lib/i18n/messages.ts';
 import type { PublicConfig } from '#lib/config.ts';
 
 let activeWindow: Window | null = null;
@@ -35,7 +36,7 @@ export function openAuthWindow(
     `popup,width=${width},height=${height},left=${left},top=${top}`,
   );
   if (!popup) {
-    onMessage('Разрешите всплывающие окна для авторизации');
+    onMessage(browserText('Разрешите всплывающие окна для авторизации'));
     return;
   }
   activeWindow = popup;
@@ -64,7 +65,7 @@ export function openAuthWindow(
       clearInterval(timer);
       if (activeWindow === popup) activeWindow = null;
       if (!popup.closed) popup.close();
-      if (Date.now() >= until) onMessage('Время авторизации истекло');
+      if (Date.now() >= until) onMessage(browserText('Время авторизации истекло'));
     }
   }, config.oauthCheckIntervalMs);
 }

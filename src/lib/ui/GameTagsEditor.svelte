@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
   import type { M } from '#lib/api/types.ts';
   import type { PublicConfig } from '#lib/config.ts';
   import Icon from './Icon.svelte';
-  import { plural } from '#lib/format.ts';
   import { invalidateAll } from '$app/navigation';
   import { managerClient, checked } from '#lib/api/browser.ts';
+  const { t, plural } = useLanguage();
   let {
     config,
     gameId,
@@ -85,7 +86,7 @@
       await invalidateAll();
       await reload();
     } catch (cause) {
-      message = cause instanceof Error ? cause.message : 'Ошибка сохранения';
+      message = cause instanceof Error ? cause.message : t('Ошибка сохранения');
     } finally {
       busy = false;
     }
@@ -134,7 +135,7 @@
     });
   }
   function removeTag(tag: M['TagRead']) {
-    if (confirm('Удалить тег «' + tag.name + '»?'))
+    if (confirm(t('Удалить тег «{0}»?', tag.name)))
       void run(async () =>
         checked(await client.DELETE('/tags/{tag_id}', { params: { path: { tag_id: tag.id } } })),
       );
@@ -142,53 +143,60 @@
 </script>
 
 <section class="panel stack">
-  <h2>Теги игры</h2>
+  <h2>{t('Теги игры')}</h2>
   {#if message}<p class="notice error" role="alert">{message}</p>{/if}
   <fieldset class="tag-controls stack" disabled={busy}>
     <div class="tag-tools">
-      <input type="search" placeholder="Поиск тегов" aria-label="Поиск тегов" bind:value={filter} />
+      <input
+        type="search"
+        placeholder={t('Поиск тегов')}
+        aria-label={t('Поиск тегов')}
+        bind:value={filter}
+      />
       <button
         onclick={() => (createMode = createMode === 'tag' ? null : 'tag')}
         aria-expanded={createMode === 'tag'}
       >
-        <Icon name="plus" size={16} />Тег
+        <Icon name="plus" size={16} />{t('Тег')}
       </button>
       <button
         onclick={() => (createMode = createMode === 'group' ? null : 'group')}
         aria-expanded={createMode === 'group'}
       >
-        <Icon name="plus" size={16} />Группа
+        <Icon name="plus" size={16} />{t('Группа')}
       </button>
     </div>
     {#if createMode === 'tag'}<div class="form-row create-form">
         <label class="form-field">
-          <span>Название тега</span><input bind:value={newTag} maxlength="128" />
+          <span>{t('Название тега')}</span><input bind:value={newTag} maxlength="128" />
         </label>
         <label class="form-field">
-          <span>Группа</span><select bind:value={groupId}>
-            <option value={null}>Без группы</option>{#each groups as group}<option value={group.id}>
+          <span>{t('Группа')}</span><select bind:value={groupId}>
+            <option value={null}>{t('Без группы')}</option>{#each groups as group}<option
+                value={group.id}
+              >
                 {group.name}
               </option>{/each}
           </select>
         </label>
         <button class="primary" onclick={createTag} disabled={busy || !newTag.trim()}>
-          Создать
+          {t('Создать')}
         </button>
       </div>{:else if createMode === 'group'}<div class="form-row create-form">
         <label class="form-field">
-          <span>Название группы</span><input bind:value={newGroup} maxlength="128" />
+          <span>{t('Название группы')}</span><input bind:value={newGroup} maxlength="128" />
         </label><button class="primary" onclick={createGroup} disabled={busy || !newGroup.trim()}>
-          Создать группу
+          {t('Создать группу')}
         </button>
       </div>{/if}
     {#if selected.length}<div class="selection-bar">
-        <span>Выбрано: {selected.length}</span><button onclick={() => (selected = [])}>
-          Снять выбор
+        <span>{t('Выбрано:')} {selected.length}</span><button onclick={() => (selected = [])}>
+          {t('Снять выбор')}
         </button>{#if selected.length > 1}<button class="primary" onclick={openMerge}>
-            Объединить
+            {t('Объединить')}
           </button>{/if}
       </div>{/if}
-    {#each [{ id: 0, name: 'Без группы' }, ...groups] as group (group.id)}
+    {#each [{ id: 0, name: t('Без группы') }, ...groups] as group (group.id)}
       <details open>
         <summary>
           {group.name}
@@ -196,7 +204,7 @@
         </summary>
         {#if group.id}<div class="group-controls">
             <input
-              aria-label="Название группы"
+              aria-label={t('Название группы')}
               value={group.name}
               onchange={(e) =>
                 run(async () =>
@@ -210,7 +218,7 @@
             /><button
               disabled={busy}
               onclick={() => {
-                if (confirm('Удалить группу «' + group.name + '»?'))
+                if (confirm(t('Удалить группу «{0}»?', group.name)))
                   void run(async () =>
                     checked(
                       await client.DELETE('/tag-groups/{group_id}', {
@@ -220,7 +228,7 @@
                   );
               }}
             >
-              Удалить группу
+              {t('Удалить группу')}
             </button>
           </div>{/if}
         {#each tags.filter((t) => (t.group?.id ?? 0) === group.id && t.name
@@ -229,18 +237,18 @@
           <div class="tag-edit">
             <input
               type="checkbox"
-              aria-label={'Выбрать ' + tag.name}
+              aria-label={t('Выбрать ') + tag.name}
               checked={selected.includes(tag.id)}
               onchange={() =>
                 (selected = selected.includes(tag.id)
                   ? selected.filter((id) => id !== tag.id)
                   : [...selected, tag.id])}
             /><input
-              aria-label="Название тега"
+              aria-label={t('Название тега')}
               value={tag.name}
               onchange={(e) => changeTag(tag, { name: e.currentTarget.value })}
             /><select
-              aria-label="Группа тега"
+              aria-label={t('Группа тега')}
               value={tag.group?.id ?? null}
               onchange={(e) =>
                 changeTag(tag, {
@@ -250,7 +258,7 @@
                       : Number(e.currentTarget.value),
                 })}
             >
-              <option value={null}>Без группы</option>{#each groups as target}<option
+              <option value={null}>{t('Без группы')}</option>{#each groups as target}<option
                   value={target.id}
                 >
                   {target.name}
@@ -258,7 +266,7 @@
             </select><button
               disabled={busy}
               onclick={() => removeTag(tag)}
-              aria-label={'Удалить ' + tag.name}
+              aria-label={t('Удалить ') + tag.name}
             >
               ×
             </button>
@@ -266,41 +274,44 @@
         {/each}
       </details>
     {/each}
-    <button onclick={() => run(async () => {})} disabled={busy}>Обновить список</button>
+    <button onclick={() => run(async () => {})} disabled={busy}>{t('Обновить список')}</button>
   </fieldset>
 </section>
 {#if mergeOpen}<dialog
     class="merge-dialog"
     use:showMerge
-    aria-label="Объединение тегов"
+    aria-label={t('Объединение тегов')}
     oncancel={() => (mergeOpen = false)}
   >
     <div class="panel stack">
       <h2>
-        Объединить {selectedTags.length}
-        {plural(selectedTags.length, 'тег', 'тега', 'тегов')}?
+        {t('Объединить')}
+        {selectedTags.length}
+        {plural(selectedTags.length, t('тег'), t('тега'), t('тегов'))}?
       </h2>
-      <p class="muted">Выбранные теги будут заменены одним.</p>
+      <p class="muted">{t('Выбранные теги будут заменены одним.')}</p>
       <div class="merge-tags">
         {#each selectedTags as tag}<span class="tag">{tag.name}</span>{/each}
       </div>
       <label class="form-field">
-        <span>Новое название</span><input bind:value={mergeTitle} maxlength="128" />
+        <span>{t('Новое название')}</span><input bind:value={mergeTitle} maxlength="128" />
       </label>
       <label class="form-field">
-        <span>Группа результата</span><select bind:value={mergeGroup}>
-          <option value={null}>Без группы</option>{#each groups as group}<option value={group.id}>
+        <span>{t('Группа результата')}</span><select bind:value={mergeGroup}>
+          <option value={null}>{t('Без группы')}</option>{#each groups as group}<option
+              value={group.id}
+            >
               {group.name}
             </option>{/each}
         </select>
       </label>
       <div class="merge-actions">
-        <button onclick={() => (mergeOpen = false)} disabled={busy}>Отмена</button><button
+        <button onclick={() => (mergeOpen = false)} disabled={busy}>{t('Отмена')}</button><button
           class="primary"
           onclick={merge}
           disabled={busy || !mergeTitle.trim()}
         >
-          Объединить теги
+          {t('Объединить теги')}
         </button>
       </div>
       {#if message}<p class="error-text" role="alert">{message}</p>{/if}

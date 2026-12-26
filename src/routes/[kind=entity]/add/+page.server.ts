@@ -1,3 +1,4 @@
+import { translate } from '#lib/i18n/messages.ts';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { positiveId } from '#lib/catalog/query.ts';
@@ -12,7 +13,7 @@ export const load: PageServerLoad = async (event) => {
       : kind === 'modpack'
         ? session.canAddModpack
         : session.canAddMod;
-  if (!allowed) error(403, 'Недостаточно прав для создания');
+  if (!allowed) error(403, translate(event.locals.language, 'Недостаточно прав для создания'));
   const gameId = kind !== 'game' && positiveId(event.url.searchParams.get('game'));
   if (!gameId) return { kind, initialGame: null };
   try {

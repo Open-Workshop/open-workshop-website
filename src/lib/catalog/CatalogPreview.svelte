@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
   import type { CatalogCard } from '#lib/api/types.ts';
-  import { formatNumber, formatSize } from '#lib/format.ts';
   import Icon from '#lib/ui/Icon.svelte';
   import type { Snippet } from 'svelte';
+  const { t, formatNumber, formatSize } = useLanguage();
   let {
     card,
     mobile = false,
@@ -23,7 +24,7 @@
           </span>{/if}
       </div>
     </div>{/if}
-  <div class="description">{@html card.shortHtml || '<p>Описание отсутствует.</p>'}</div>
+  <div class="description">{@html card.shortHtml || t('<p>Описание отсутствует.</p>')}</div>
   {@render actions?.()}
 </div>
 

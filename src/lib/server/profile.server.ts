@@ -1,3 +1,4 @@
+import { translate } from '#lib/i18n/messages.ts';
 import { error } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { M } from '#lib/api/types.ts';
@@ -15,14 +16,14 @@ export async function loadProfile(event: RequestEvent, user_id: number, settings
   const mine = session.id === user_id;
   if (!permission.info.public.value && !mine) error(403, permission.info.public.reason);
   if (settings && !mine && !Object.values(permission.edit).some((right) => right.value))
-    error(403, 'Недостаточно прав для редактирования профиля');
+    error(403, translate(event.locals.language, 'Недостаточно прав для редактирования профиля'));
   const include: ('general' | 'rights' | 'private')[] = ['general'];
   if (settings && permission.edit.rights.value) include.push('rights');
   if (settings && (mine || permission.edit.rights.value)) include.push('private');
   const profile = unwrap(
     await manager.GET('/profiles/{user_id}', { params: { path: { user_id }, query: { include } } }),
   );
-  if (!profile.general) error(404, 'Профиль не найден');
+  if (!profile.general) error(404, translate(event.locals.language, 'Профиль не найден'));
   const general = {
     ...profile.general,
     avatar_url: !profile.general.avatar_url

@@ -8,9 +8,12 @@ with sync_playwright() as pw:
     for width in (390, 1440):
         mobile = width < 500
         context = browser.new_context(
-            viewport={'width': width, 'height': 900}, is_mobile=mobile, has_touch=mobile
+            viewport={'width': width, 'height': 900}, is_mobile=mobile, has_touch=mobile, locale='ru-RU'
         )
-        context.add_cookies([{'name': 'cooks', 'value': '1', 'url': base}])
+        context.add_cookies([
+            {'name': 'cooks', 'value': '1', 'url': base},
+            {'name': 'ow_language', 'value': 'ru', 'url': base},
+        ])
         page = context.new_page()
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
@@ -75,7 +78,7 @@ with sync_playwright() as pw:
             login_trigger().click()
         popup = opened.value
         popup.wait_for_url('**/login?popup=1')
-        popup.get_by_role('link', name='Войти через Google').click()
+        popup.get_by_role('link', name='Продолжить через Google').click()
         popup.wait_for_url('**/api/login-popup?**')
         assert len(context.pages) == 2 and page.url == catalog
         assert popup.locator('.site-header').count() == 0

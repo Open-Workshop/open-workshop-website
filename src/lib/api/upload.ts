@@ -1,3 +1,4 @@
+import { browserText } from '#lib/i18n/messages.ts';
 import type { M } from './types';
 import type { PublicConfig } from '#lib/config.ts';
 import { managerClient, checked } from './browser';
@@ -12,9 +13,9 @@ export async function uploadFile(
 ) {
   const client = managerClient(config);
   const transfer = options.transfer ?? checked(await client.POST('/uploads', { body }));
-  if (!transfer) throw new Error('Сервис не выдал задание загрузки');
+  if (!transfer) throw new Error(browserText('Сервис не выдал задание загрузки'));
   if (!options.transfer) options.onCreated?.(transfer);
-  const { uploadQueued, waitForUpload } = createTransferClient(config);
+  const { uploadQueued, waitForUpload } = createTransferClient(config, browserText);
   await uploadQueued(transfer, file, {
     onState: (event: {
       event: string;
@@ -25,26 +26,26 @@ export async function uploadFile(
       total?: number;
     }) => {
       const labels: Record<string, string> = {
-        waiting: 'Ожидание места в очереди',
-        queued: 'В очереди',
-        ready: 'Готово к загрузке',
-        receiving: 'Приём файла',
-        stored: 'Файл принят',
-        reconnecting: 'Восстановление соединения',
-        uploading: 'Загрузка файла',
-        processing: 'Обработка файла',
+        waiting: browserText('Ожидание места в очереди'),
+        queued: browserText('В очереди'),
+        ready: browserText('Готово к загрузке'),
+        receiving: browserText('Приём файла'),
+        stored: browserText('Файл принят'),
+        reconnecting: browserText('Восстановление соединения'),
+        uploading: browserText('Загрузка файла'),
+        processing: browserText('Обработка файла'),
       };
-      const position = event.position ? ' · позиция ' + event.position : '';
+      const position = event.position ? browserText(' · позиция ') + event.position : '';
       onState(
-        (labels[event.stage ?? event.status ?? ''] ?? 'Ожидание обработки') + position,
+        (labels[event.stage ?? event.status ?? ''] ?? browserText('Ожидание обработки')) + position,
         event.total && event.bytes !== undefined
           ? Math.floor((event.bytes / event.total) * 100)
           : 0,
       );
     },
   });
-  onState('Обработка файла', 100);
+  onState(browserText('Обработка файла'), 100);
   await waitForUpload(transfer);
-  onState('Завершено', 100);
+  onState(browserText('Завершено'), 100);
   return transfer;
 }

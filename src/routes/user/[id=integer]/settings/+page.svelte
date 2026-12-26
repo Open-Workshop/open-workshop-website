@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
   import FilePicker from '#lib/ui/FilePicker.svelte';
   import { managerClient, checked } from '#lib/api/browser.ts';
   import { uploadFile } from '#lib/api/upload.ts';
@@ -6,6 +7,7 @@
   import { openOAuth } from '#lib/api/oauth.ts';
   import { invalidateAll, goto, beforeNavigate } from '$app/navigation';
   import RichEditor from '#lib/ui/RichEditor.svelte';
+  const { t } = useLanguage();
   let { data } = $props();
   let p = $derived(data.profile.general);
   let tab = $state('profile');
@@ -44,7 +46,10 @@
   let dirty = $derived(profileDirty || rightsDirty || password !== '' || passwordRepeat !== '');
   beforeNavigate((navigation) => {
     if (allowLeave || (!dirty && !busy)) return;
-    if (navigation.type === 'leave' || !confirm('Есть несохранённые изменения. Покинуть страницу?'))
+    if (
+      navigation.type === 'leave' ||
+      !confirm(t('Есть несохранённые изменения. Покинуть страницу?'))
+    )
       navigation.cancel();
   });
   $effect(() => {
@@ -66,7 +71,7 @@
   });
   let client = $derived(managerClient(data.config));
   let edit = $derived(data.permission.edit);
-  async function run(action: () => Promise<void>, success = 'Изменения сохранены') {
+  async function run(action: () => Promise<void>, success = t('Изменения сохранены')) {
     if (busy) return;
     busy = true;
     message = '';
@@ -77,7 +82,7 @@
       await invalidateAll();
     } catch (cause) {
       failed = true;
-      message = cause instanceof Error ? cause.message : 'Ошибка сохранения';
+      message = cause instanceof Error ? cause.message : t('Ошибка сохранения');
     } finally {
       busy = false;
       stage = '';
@@ -86,7 +91,7 @@
   function saveProfile() {
     if (!profileDirty) return;
     if (!username.trim() || about.length > 512) {
-      message = 'Проверьте имя и длину описания.';
+      message = t('Проверьте имя и длину описания.');
       failed = true;
       return;
     }
@@ -124,18 +129,18 @@
     });
   }
   function removeAvatar() {
-    if (!confirm('Удалить текущий аватар?')) return;
+    if (!confirm(t('Удалить текущий аватар?'))) return;
     return run(async () => {
       checked(
         await client.DELETE('/profiles/{user_id}/avatar', { params: { path: { user_id: p.id } } }),
       );
       avatar = null;
-    }, 'Аватар удалён');
+    }, t('Аватар удалён'));
   }
   function savePassword() {
     return run(async () => {
       if (password !== passwordRepeat || password.length < 6)
-        throw new Error('Пароли не совпадают или слишком короткие');
+        throw new Error(t('Пароли не совпадают или слишком короткие'));
       checked(
         await client.PATCH('/profiles/{user_id}/password', {
           params: { path: { user_id: p.id } },
@@ -147,7 +152,7 @@
     });
   }
   function removePassword() {
-    if (confirm('Удалить пароль для этого аккаунта?'))
+    if (confirm(t('Удалить пароль для этого аккаунта?')))
       void run(async () => {
         checked(
           await client.DELETE('/profiles/{user_id}/password', {
@@ -177,17 +182,19 @@
 </script>
 
 <svelte:head>
-  <title>Настройки · {p.username}</title><meta name="robots" content="noindex" />
+  <title>{t('Настройки ·')} {p.username}</title><meta name="robots" content="noindex" />
 </svelte:head>
 <main class="content-width settings">
-  <div class="breadcrumbs"><a href={'/user/' + p.id}>{p.username}</a><span>›</span>Настройки</div>
+  <div class="breadcrumbs">
+    <a href={'/user/' + p.id}>{p.username}</a><span>›</span>{t('Настройки')}
+  </div>
   <div class="split-heading">
-    <h1>Настройки</h1>
-    <a href={'/user/' + p.id}>К профилю →</a>
+    <h1>{t('Настройки')}</h1>
+    <a href={'/user/' + p.id}>{t('К профилю →')}</a>
   </div>
   <div class="settings-grid">
-    <nav class="menu-group" aria-label="Настройки">
-      {#each [['profile', 'Профиль'], ...(data.mine || edit.rights.value ? [['integrations', 'Интеграции']] : []), ...(edit.rights.value ? [['rights', 'Права']] : []), ...(data.mine && data.permission.delete.value ? [['delete', 'Удаление аккаунта']] : [])] as [key, label]}<button
+    <nav class="menu-group" aria-label={t('Настройки')}>
+      {#each [['profile', t('Профиль')], ...(data.mine || edit.rights.value ? [['integrations', t('Интеграции')]] : []), ...(edit.rights.value ? [['rights', t('Права')]] : []), ...(data.mine && data.permission.delete.value ? [['delete', t('Удаление аккаунта')]] : [])] as [key, label]}<button
           class:active={tab === key}
           aria-current={tab === key ? 'page' : undefined}
           disabled={busy}
@@ -202,20 +209,20 @@
     <fieldset class="stack settings-main" disabled={busy}>
       {#if message}<p class="notice" class:error={failed} role="status">{message}</p>{/if}
       {#if tab === 'profile'}<section class="panel stack">
-          <h2>Профиль</h2>
+          <h2>{t('Профиль')}</h2>
           <div class="avatar-row">
             <img src={p.avatar_url} alt="" />
             <div class="stack">
               {#if edit.avatar.value}<FilePicker
-                  label="Новый аватар"
+                  label={t('Новый аватар')}
                   accept="image/*"
                   bind:file={avatar}
                   disabled={busy}
-                /><button disabled={busy} onclick={removeAvatar}>Удалить аватар</button>{/if}
+                /><button disabled={busy} onclick={removeAvatar}>{t('Удалить аватар')}</button>{/if}
             </div>
           </div>
           <label class="form-field">
-            <span>Имя пользователя</span><input
+            <span>{t('Имя пользователя')}</span><input
               bind:value={username}
               disabled={!edit.nickname.value || busy}
               maxlength="128"
@@ -223,13 +230,16 @@
           </label><RichEditor
             bind:value={about}
             html={data.aboutHtml}
-            label="О себе"
+            label={t('О себе')}
             limit={512}
             disabled={!edit.description.value || busy}
           />{#if edit.grade.value}<label class="form-field">
-              <span>Статус</span><input bind:value={grade} maxlength="128" />
+              <span>{t('Статус')}</span><input bind:value={grade} maxlength="128" />
             </label>{/if}{#if edit.mute.value}<label class="form-field">
-              <span>Ограничение до</span><input type="datetime-local" bind:value={muteUntil} />
+              <span>{t('Ограничение до')}</span><input
+                type="datetime-local"
+                bind:value={muteUntil}
+              />
             </label>{/if}{#if stage}<div>
               {stage}<progress max="100" value={progress}></progress>
             </div>{/if}<button
@@ -237,19 +247,19 @@
             onclick={saveProfile}
             disabled={busy || !profileDirty}
           >
-            Сохранить
+            {t('Сохранить')}
           </button>
         </section>
         {#if edit.password.value}<section class="panel stack">
-            <h2>Пароль</h2>
+            <h2>{t('Пароль')}</h2>
             <label class="form-field">
-              <span>Новый пароль</span><input
+              <span>{t('Новый пароль')}</span><input
                 type="password"
                 autocomplete="new-password"
                 bind:value={password}
               />
             </label><label class="form-field">
-              <span>Повторить пароль</span><input
+              <span>{t('Повторить пароль')}</span><input
                 type="password"
                 autocomplete="new-password"
                 bind:value={passwordRepeat}
@@ -261,20 +271,22 @@
                 disabled={busy || !password || !passwordRepeat}
                 onclick={savePassword}
               >
-                Изменить пароль
-              </button><button onclick={removePassword} disabled={busy}>Удалить пароль</button>
+                {t('Изменить пароль')}
+              </button><button onclick={removePassword} disabled={busy}>
+                {t('Удалить пароль')}
+              </button>
             </div>
           </section>{/if}
       {:else if tab === 'integrations'}<section class="panel stack">
-          <h2>Подключённые сервисы</h2>
+          <h2>{t('Подключённые сервисы')}</h2>
           {#each ['google', 'yandex'] as provider}<div class="provider">
               <img src={'/assets/images/webp/' + provider + '.webp'} alt="" />
               <div>
-                <strong>{provider === 'google' ? 'Google' : 'Яндекс'}</strong>
+                <strong>{provider === 'google' ? 'Google' : t('Яндекс')}</strong>
                 <p class="muted">
                   {data.profile.private?.[provider as 'google' | 'yandex']
-                    ? 'Подключён'
-                    : 'Не подключён'}
+                    ? t('Подключён')
+                    : t('Не подключён')}
                 </p>
               </div>
               {#if data.mine && !data.profile.private?.[provider as 'google' | 'yandex']}<a
@@ -288,41 +300,41 @@
                     });
                   }}
                 >
-                  Подключить
+                  {t('Подключить')}
                 </a>{/if}
             </div>{/each}
         </section>
       {:else if tab === 'rights' && data.profile.rights}<section class="panel stack">
-          <h2>Права пользователя</h2>
+          <h2>{t('Права пользователя')}</h2>
           <label class="check">
-            <input type="checkbox" bind:checked={admin} />Администратор
+            <input type="checkbox" bind:checked={admin} />{t('Администратор')}
           </label><label class="form-field">
-            <span>Набор прав</span><select bind:value={rightsId}>
-              <option value={null}>По умолчанию</option>{#each data.rightsSets as set}<option
+            <span>{t('Набор прав')}</span><select bind:value={rightsId}>
+              <option value={null}>{t('По умолчанию')}</option>{#each data.rightsSets as set}<option
                   value={set.id}
                 >
                   {set.name}
                 </option>{/each}
             </select>
           </label><label class="form-field">
-            <span>Индивидуальные права</span><textarea rows="7" bind:value={rightsOverride}
+            <span>{t('Индивидуальные права')}</span><textarea rows="7" bind:value={rightsOverride}
             ></textarea>
           </label><label class="form-field">
-            <span>Действующие права</span><textarea
+            <span>{t('Действующие права')}</span><textarea
               rows="6"
               readonly
               value={data.profile.rights.permissions}></textarea>
           </label><button class="primary" onclick={saveRights} disabled={busy || !rightsDirty}>
-            Сохранить права
+            {t('Сохранить права')}
           </button>
         </section>
       {:else if tab === 'delete' && data.mine}<section class="panel stack">
-          <h2>Удаление аккаунта</h2>
-          <p>Удаление аккаунта необратимо. Подтвердите, что хотите удалить свой профиль.</p>
+          <h2>{t('Удаление аккаунта')}</h2>
+          <p>{t('Удаление аккаунта необратимо. Подтвердите, что хотите удалить свой профиль.')}</p>
           <label class="check">
-            <input type="checkbox" bind:checked={deleting} />Я подтверждаю удаление аккаунта
+            <input type="checkbox" bind:checked={deleting} />{t('Я подтверждаю удаление аккаунта')}
           </label><button class="danger" disabled={!deleting || busy} onclick={removeAccount}>
-            Удалить аккаунт
+            {t('Удалить аккаунт')}
           </button>
         </section>{/if}
     </fieldset>

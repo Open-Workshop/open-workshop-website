@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
   import { managerClient, checked } from '#lib/api/browser.ts';
   import { openOAuth } from '#lib/api/oauth.ts';
   import type { PublicConfig } from '#lib/config.ts';
+  const { t } = useLanguage();
   let {
     config,
     onSuccess,
@@ -25,7 +27,7 @@
       );
       await onSuccess();
     } catch (cause) {
-      message = cause instanceof Error ? cause.message : 'Ошибка авторизации';
+      message = cause instanceof Error ? cause.message : t('Ошибка авторизации');
     } finally {
       busy = false;
     }
@@ -33,7 +35,7 @@
 </script>
 
 <form class="login-form stack" onsubmit={signIn}>
-  <h1>Вход в Open Workshop</h1>
+  <h1>{t('Вход в Open Workshop')}</h1>
   <div class="providers">
     {#each ['google', 'yandex'] as provider}<a
         href={'/api/login-popup?provider=' + provider + (popup ? '&popup=1' : '')}
@@ -44,16 +46,18 @@
           openOAuth(provider as 'google' | 'yandex', config, (text) => (message = text), onSuccess);
         }}
       >
-        <img src={'/assets/images/webp/' + provider + '.webp'} alt="" />{provider === 'google'
-          ? 'Войти через Google'
-          : 'Войти через Яндекс'}
+        <img src={'/assets/images/webp/' + provider + '.webp'} alt="" />{t(
+          'Продолжить через {0}',
+          provider === 'google' ? 'Google' : t('Яндекс'),
+        )}
       </a>{/each}
+    <p class="muted">{t('Чтобы создать аккаунт, войдите через Google или Яндекс.')}</p>
   </div>
-  <div class="separator"><span>или по паролю</span></div>
+  <div class="separator"><span>{t('или по паролю')}</span></div>
   <label class="form-field">
-    <span>Логин</span><input autocomplete="username" required bind:value={login} />
+    <span>{t('Логин')}</span><input autocomplete="username" required bind:value={login} />
   </label><label class="form-field">
-    <span>Пароль</span><input
+    <span>{t('Пароль')}</span><input
       type="password"
       autocomplete="current-password"
       required
@@ -61,9 +65,11 @@
     />
   </label><label class="consent">
     <input type="checkbox" bind:checked={agree} /><span>
-      Я согласен с <a href="/legal/site-rules" target="_blank" rel="noopener">правилами сайта</a> и
+      {t('Я согласен с')}
+      <a href="/legal/site-rules" target="_blank" rel="noopener">{t('правилами сайта')}</a>
+      {t('и')}
       <a href="/legal/privacy-policy" target="_blank" rel="noopener">
-        обработкой персональных данных
+        {t('обработкой персональных данных')}
       </a>.
     </span>
   </label>{#if message}<p class="notice error" role="alert">{message}</p>{/if}<button
@@ -71,9 +77,8 @@
     disabled={!agree || busy}
     type="submit"
   >
-    {busy ? 'Вход…' : 'Войти'}
+    {busy ? t('Вход…') : t('Войти')}
   </button>
-  <p class="muted">Чтобы создать аккаунт, войдите через Google или Яндекс.</p>
 </form>
 
 <style>

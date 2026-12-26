@@ -1,11 +1,14 @@
 // Queue protocol shared by archive, image and avatar uploads.
-export function createTransferClient(config) {
+export function createTransferClient(
+  config,
+  t = (message, value) => message.replace('{0}', value),
+) {
   const apiUrl = (path) => config.manager + path;
   const storageCredentials = (url) =>
     new URL(url, location.origin).origin === new URL(config.storage).origin ? 'include' : 'omit';
   async function waitForUpload(transfer, options = {}) {
     const id = transfer && (transfer.id || transfer.job_id);
-    if (!id) throw new Error('Не удалось получить номер задачи загрузки');
+    if (!id) throw new Error(t('Не удалось получить номер задачи загрузки'));
     const interval = options.intervalMs ?? config.uploadPollIntervalMs;
     const deadline = Date.now() + (options.timeoutMs ?? config.uploadPollTimeoutMs);
     const url = apiUrl(`/uploads/${encodeURIComponent(id)}`);
@@ -31,18 +34,18 @@ export function createTransferClient(config) {
         const status = await response.json().catch(() => null);
         if (status && status.status === 'completed') return;
         if (status && status.status === 'failed')
-          throw new Error('Обработка файла завершилась ошибкой');
+          throw new Error(t('Обработка файла завершилась ошибкой'));
       } else if (
         response &&
         response.status >= 400 &&
         response.status < 500 &&
         ![408, 429].includes(response.status)
       ) {
-        throw new Error('Не удалось проверить результат загрузки');
+        throw new Error(t('Не удалось проверить результат загрузки'));
       }
       await new Promise((resolve) => setTimeout(resolve, interval));
     }
-    throw new Error('Обработка занимает слишком долго. Проверьте результат позже.');
+    throw new Error(t('Обработка занимает слишком долго. Проверьте результат позже.'));
   }
 
   // Reserve hot-queue capacity before sending a file. The same socket keeps
@@ -57,11 +60,11 @@ export function createTransferClient(config) {
       !Number.isSafeInteger(file.size) ||
       file.size <= 0
     ) {
-      throw new Error('Не удалось подготовить загрузку файла');
+      throw new Error(t('Не удалось подготовить загрузку файла'));
     }
     const prepareUrl = new URL(transfer.transfer_url, window.location.origin);
     if (!prepareUrl.pathname.endsWith('/transfer/upload'))
-      throw new Error('Неизвестный адрес загрузки');
+      throw new Error(t('Неизвестный адрес загрузки'));
     prepareUrl.pathname = prepareUrl.pathname.slice(0, -'upload'.length) + 'prepare';
     const prepared = await fetch(prepareUrl.toString(), {
       method: 'POST',
@@ -69,11 +72,11 @@ export function createTransferClient(config) {
       body: JSON.stringify({ size: file.size }),
       credentials: storageCredentials(prepareUrl.toString()),
     });
-    if (!prepared.ok) throw new Error(`Не удалось встать в очередь (${prepared.status})`);
+    if (!prepared.ok) throw new Error(t('Не удалось встать в очередь ({0})', prepared.status));
     const admission = await prepared.json();
     const retryInterval = admission && admission.retry_interval_ms;
     if (!Number.isSafeInteger(retryInterval) || retryInterval <= 0) {
-      throw new Error('Не указан интервал переподключения к очереди');
+      throw new Error(t('Не указан интервал переподключения к очереди'));
     }
 
     let socket = null;
@@ -131,7 +134,7 @@ export function createTransferClient(config) {
             settle(null, 'accepted');
           }
           if (state === 'expired') {
-            queueError = new Error('Место в очереди истекло. Начните загрузку заново.');
+            queueError = new Error(t('Место в очереди истекло. Начните загрузку заново.'));
             settle(queueError);
           }
         } else if (
@@ -142,7 +145,7 @@ export function createTransferClient(config) {
           settle(null, 'accepted');
         } else if (value.event === 'error') {
           state = 'error';
-          queueError = new Error(value.message || 'Не удалось обработать файл');
+          queueError = new Error(value.message || t('Не удалось обработать файл'));
           settle(queueError);
         }
       };
@@ -177,7 +180,7 @@ export function createTransferClient(config) {
       if (stopped) return;
       clearTimeout(renewalTimer);
       const expiry = Date.parse(transfer.expires_at);
-      if (!Number.isFinite(expiry)) throw new Error('Не указан срок действия загрузки');
+      if (!Number.isFinite(expiry)) throw new Error(t('Не указан срок действия загрузки'));
       renewalTimer = setTimeout(
         function () {
           renewCredential().catch(function (error) {
@@ -207,13 +210,13 @@ export function createTransferClient(config) {
           if (renewal && renewal.ok) {
             const renewed = await renewal.json();
             if (!renewed || !renewed.transfer_url || !renewed.ws_url)
-              throw new Error('Не удалось обновить ссылку загрузки');
+              throw new Error(t('Не удалось обновить ссылку загрузки'));
             Object.assign(transfer, renewed);
             scheduleRenewal();
             return;
           }
           if (renewal && ![408, 429, 500, 502, 503, 504].includes(renewal.status)) {
-            throw new Error(`Не удалось обновить разрешение на загрузку (${renewal.status})`);
+            throw new Error(t('Не удалось обновить разрешение на загрузку ({0})', renewal.status));
           }
           await new Promise((resolve) => {
             wakeRenewal = resolve;
@@ -251,8 +254,8 @@ export function createTransferClient(config) {
             status: request.status,
             text: async () => request.responseText,
           });
-        request.onerror = () => reject(new Error('Соединение при загрузке прервано'));
-        request.onabort = () => reject(new Error('Загрузка прервана'));
+        request.onerror = () => reject(new Error(t('Соединение при загрузке прервано')));
+        request.onabort = () => reject(new Error(t('Загрузка прервана')));
         request.send(file);
       });
     }
@@ -282,7 +285,7 @@ export function createTransferClient(config) {
         if (response.ok) return response;
         if (![408, 429, 500, 502, 503, 504].includes(response.status)) {
           const detail = await response.text().catch(() => '');
-          throw new Error(detail || `Ошибка загрузки (${response.status})`);
+          throw new Error(detail || t('Ошибка загрузки ({0})', response.status));
         }
         next = await waitReady(true);
       }

@@ -1,3 +1,4 @@
+import { translate } from '#lib/i18n/messages.ts';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { loadEntity } from '#lib/server/entity.server.ts';
@@ -9,7 +10,7 @@ export const load: PageServerLoad = async (event) => {
     const id = Number(event.params.id);
     const entity = await loadEntity(event, kind, id);
     if (!Object.values(entity.permissions.edit).some((right) => right.value))
-      error(403, 'Недостаточно прав для редактирования');
+      error(403, translate(event.locals.language, 'Недостаточно прав для редактирования'));
     const { manager } = requestClients(event);
     const gameId = kind === 'game' ? id : entity.game?.id;
     const [groups, moderators, rightsSets] = await Promise.all([

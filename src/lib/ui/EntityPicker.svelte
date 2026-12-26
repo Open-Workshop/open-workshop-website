@@ -1,16 +1,18 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
   import { placePopup } from './anchored-popup';
   import { onDestroy } from 'svelte';
   import type { PublicConfig } from '#lib/config.ts';
   import { managerClient, checked } from '#lib/api/browser.ts';
   import { fallbackImage, fallbackAvatar } from '#lib/config.ts';
   import type { CatalogKind, Resource, M } from '#lib/api/types.ts';
+  const { t } = useLanguage();
   let {
     config,
     kind,
     gameId,
     onselect,
-    placeholder = 'Поиск',
+    placeholder: hint,
     disabled = false,
     excludedIds = [],
   }: {
@@ -22,6 +24,7 @@
     placeholder?: string;
     disabled?: boolean;
   } = $props();
+  let placeholder = $derived(hint ?? t('Поиск'));
   let query = $state('');
   type Picked = { id: number; name: string; logo?: string; group?: M['TagRead']['group'] };
   let results = $state<Picked[]>([]);
@@ -169,7 +172,7 @@
         if (generation === current) results = next.filter((item) => !excludedIds.includes(item.id));
       } catch (cause) {
         if (generation === current)
-          message = cause instanceof Error ? cause.message : 'Ошибка поиска';
+          message = cause instanceof Error ? cause.message : t('Ошибка поиска');
       } finally {
         if (generation === current) pending = false;
       }
@@ -211,10 +214,10 @@
       role="listbox"
       aria-label={placeholder}
     >
-      {#if pending}<p>Поиск…</p>{:else if message}<p class="error-text">
+      {#if pending}<p>{t('Поиск…')}</p>{:else if message}<p class="error-text">
           {message}
         </p>{:else if results.length === 0}<p class="muted">
-          Ничего не найдено
+          {t('Ничего не найдено')}
         </p>{:else}{#each results as result, index (result.id)}<button
             type="button"
             tabindex="-1"
@@ -235,7 +238,7 @@
                     e.currentTarget.setAttribute('src', fallback);
                 }}
               />{/if}<span>{result.name}</span><small>
-              {kind === 'tag' ? result.group?.name || 'Основные' : '#' + result.id}
+              {kind === 'tag' ? result.group?.name || t('Основные') : '#' + result.id}
             </small>
           </button>{/each}{/if}
     </div>{/if}

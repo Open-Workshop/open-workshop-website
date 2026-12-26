@@ -1,40 +1,44 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
+  const { t } = useLanguage();
   let { data } = $props();
 </script>
 
 <svelte:head>
-  <title>О проекте · Open Workshop</title><meta
+  <title>{t('О проекте · Open Workshop')}</title><meta
     name="description"
-    content="О свободном каталоге модификаций Open Workshop."
+    content={t('О свободном каталоге модификаций Open Workshop.')}
   />
 </svelte:head>
 <main class="content-width about">
-  <div class="breadcrumbs"><a href="/">Каталог</a><span>›</span>О проекте</div>
-  <h1>Об Open Workshop</h1>
+  <div class="breadcrumbs"><a href="/">{t('Каталог')}</a><span>›</span>{t('О проекте')}</div>
+  <h1>{t('Об Open Workshop')}</h1>
   <section class="panel stack">
-    <h2>Свободный каталог модификаций</h2>
+    <h2>{t('Свободный каталог модификаций')}</h2>
     <p>
-      Open Workshop — open-source проект с открытым <a href="/apis">API</a> и
-      <a href="https://github.com/Open-Workshop">исходным кодом</a>. Скачивайте, обновляйте и ищите
-      моды без ограничений.
+      {t('Open Workshop — open-source проект с открытым')} <a href="/apis">API</a>
+      {t('и')}
+      <a href="https://github.com/Open-Workshop">{t('исходным кодом')}</a>{t(
+        '. Скачивайте, обновляйте и ищите моды без ограничений.',
+      )}
     </p>
-    <a class="primary" href="/">Перейти в каталог</a>
+    <a class="primary" href="/">{t('Перейти в каталог')}</a>
   </section>
   <section class="panel stack">
-    <h2>Наши проекты</h2>
+    <h2>{t('Наши проекты')}</h2>
     <div class="project">
       <div>
-        <h3>Расширение для браузера</h3>
-        <p class="muted">Скачивание модификаций по их ID в Steam.</p>
+        <h3>{t('Расширение для браузера')}</h3>
+        <p class="muted">{t('Скачивание модификаций по их ID в Steam.')}</p>
       </div>
       <a href="https://github.com/Open-Workshop/open-workshop-browser-extension/releases">
-        Скачать
+        {t('Скачать')}
       </a>
     </div>
     <div class="project">
       <div>
-        <h3>Боты</h3>
-        <p class="muted">Каталог OW в соцсетях.</p>
+        <h3>{t('Боты')}</h3>
+        <p class="muted">{t('Каталог OW в соцсетях.')}</p>
       </div>
       <a href="https://discord.com/oauth2/authorize?client_id=1497192227686842549">Discord</a><a
         href="https://t.me/get_from_steam_bot"
@@ -44,23 +48,24 @@
     </div>
     <div class="project">
       <div>
-        <h3>Каталог</h3>
-        <p class="muted">Поиск игр, модов и модпаков.</p>
+        <h3>{t('Каталог')}</h3>
+        <p class="muted">{t('Поиск игр, модов и модпаков.')}</p>
       </div>
-      <a href="/">Открыть</a>
+      <a href="/">{t('Открыть')}</a>
     </div>
   </section>
   <section class="panel stack">
-    <h2>Что можно создать с OW</h2>
+    <h2>{t('Что можно создать с OW')}</h2>
     <p>
-      Веб-сайт для поиска и скачивания модов, бота для Discord или Telegram, настольный клиент или
-      лаунчер для загрузки и проверки обновлений.
+      {t(
+        'Веб-сайт для поиска и скачивания модов, бота для Discord или Telegram, настольный клиент или лаунчер для загрузки и проверки обновлений.',
+      )}
     </p>
-    <a href="/apis">Документация API →</a>
+    <a href="/apis">{t('Документация API →')}</a>
   </section>
   <section class="panel stack">
-    <h2>Юридическая информация</h2>
-    {#each [['license', 'Лицензия'], ['cookies', 'Использование файлов cookie'], ['privacy-policy', 'Обработка персональных данных'], ['site-rules', 'Правила сайта'], ['copyright', 'Соглашение по использованию']] as [page, title]}<a
+    <h2>{t('Юридическая информация')}</h2>
+    {#each [['license', t('Лицензия')], ['cookies', t('Использование файлов cookie')], ['privacy-policy', t('Обработка персональных данных')], ['site-rules', t('Правила сайта')], ['copyright', t('Соглашение по использованию')]] as [page, title]}<a
         href={'/legal/' + page}
       >
         {title}

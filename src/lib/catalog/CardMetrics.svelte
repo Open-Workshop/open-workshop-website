@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
   import type { CatalogCard } from '#lib/api/types.ts';
-  import { formatNumber, formatSize } from '#lib/format.ts';
   import Icon from '#lib/ui/Icon.svelte';
+  const { t, formatNumber, formatSize, plural } = useLanguage();
   let {
     card,
     table = false,
@@ -13,26 +14,32 @@
   <div class="table-metrics">
     <span><Icon name="download" />{formatNumber(card.downloads)}</span>
     {#if card.kind === 'mod'}<span>
-        <small title="Распакованный размер">
+        <small title={t('Распакованный размер')}>
           <Icon name="package" size={13} />{formatSize(card.sizeUnpacked)}
-        </small><small title="Прямое скачивание">
+        </small><small title={t('Прямое скачивание')}>
           <Icon name="archive" size={13} />{formatSize(card.sizeDirect)}
         </small>
       </span>
-    {:else if card.kind === 'game'}<span>{formatNumber(card.modsCount)} модов</span>
+    {:else if card.kind === 'game'}<span>
+        {formatNumber(card.modsCount)}
+        {plural(card.modsCount ?? 0, t('мод'), t('мода'), t('модов'))}
+      </span>
     {:else}<span>{card.rating ?? 0}%</span>{/if}
   </div>
 {:else}
   <div class="metrics">
-    <span title="Скачивания"><Icon name="download" size={14} />{formatNumber(card.downloads)}</span>
-    {#if card.kind === 'mod'}{#if !compact}<span title="Распакованный размер">
+    <span title={t('Скачивания')}>
+      <Icon name="download" size={14} />{formatNumber(card.downloads)}
+    </span>
+    {#if card.kind === 'mod'}{#if !compact}<span title={t('Распакованный размер')}>
           <Icon name="package" size={13} />{formatSize(card.sizeUnpacked)}
-        </span>{/if}<span title="Размер прямого скачивания">
+        </span>{/if}<span title={t('Размер прямого скачивания')}>
         <Icon name="archive" size={13} />{formatSize(card.sizeDirect)}
       </span>
-    {:else if card.kind === 'game'}<span>{formatNumber(card.modsCount)} модов</span>{:else}<span
-        title="Рейтинг"
-      >
+    {:else if card.kind === 'game'}<span>
+        {formatNumber(card.modsCount)}
+        {plural(card.modsCount ?? 0, t('мод'), t('мода'), t('модов'))}
+      </span>{:else}<span title={t('Рейтинг')}>
         {card.rating ?? 0}%
       </span>{/if}
   </div>

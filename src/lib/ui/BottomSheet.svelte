@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
   import { onMount, untrack, type Snippet } from 'svelte';
   import Icon from './Icon.svelte';
 
   let {
     label,
-    closeLabel = 'Закрыть',
+    closeLabel,
     initiallyExpanded = false,
     onClose,
     children,
@@ -19,6 +20,7 @@
   } = $props();
 
   let dialog: HTMLDialogElement;
+  const { t } = useLanguage();
   let content: HTMLElement;
   let controls: HTMLElement;
   let footerElement = $state<HTMLElement>();
@@ -43,7 +45,8 @@
     zoom = Number(getComputedStyle(document.documentElement).zoom) || 1;
     const viewport = window.visualViewport?.height ?? window.innerHeight;
     maximumHeight = (viewport * 0.88) / zoom;
-    const naturalHeight = controls.offsetHeight + content.offsetHeight + (footerElement?.offsetHeight ?? 0) + 2;
+    const naturalHeight =
+      controls.offsetHeight + content.offsetHeight + (footerElement?.offsetHeight ?? 0) + 2;
     compactHeight = Math.min(maximumHeight, naturalHeight, (viewport * 0.65) / zoom);
     if (!dragging && !closing) height = expanded ? maximumHeight : compactHeight;
   }
@@ -149,7 +152,7 @@
       <button
         class="sheet-grip"
         type="button"
-        aria-label={expanded ? 'Свернуть панель' : 'Развернуть панель'}
+        aria-label={expanded ? t('Свернуть панель') : t('Развернуть панель')}
         aria-expanded={expanded}
         onpointerdown={start}
         onpointermove={move}
@@ -160,15 +163,24 @@
           if (event.detail === 0 || !moved) snap(!expanded);
           moved = false;
         }}
-      ><span></span></button>
-      <button class="sheet-close" type="button" aria-label={closeLabel} onclick={dismiss}>
+      >
+        <span></span>
+      </button>
+      <button
+        class="sheet-close"
+        type="button"
+        aria-label={closeLabel ?? t('Закрыть')}
+        onclick={dismiss}
+      >
         <Icon name="close" />
       </button>
     </header>
     <div class="sheet-scroll">
       <div class="sheet-content" bind:this={content}>{@render children()}</div>
     </div>
-    {#if footer}<footer class="sheet-footer" bind:this={footerElement}>{@render footer(dismiss)}</footer>{/if}
+    {#if footer}<footer class="sheet-footer" bind:this={footerElement}>
+        {@render footer(dismiss)}
+      </footer>{/if}
   </div>
 </dialog>
 
@@ -224,8 +236,12 @@
     cursor: grab;
     user-select: none;
   }
-  .sheet-grip:hover:enabled { background: transparent; }
-  .dragging .sheet-grip { cursor: grabbing; }
+  .sheet-grip:hover:enabled {
+    background: transparent;
+  }
+  .dragging .sheet-grip {
+    cursor: grabbing;
+  }
   .sheet-grip span {
     width: 45px;
     height: 6px;

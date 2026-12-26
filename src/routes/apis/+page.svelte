@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
+  const { t } = useLanguage();
   let { data } = $props();
   let endpoints = $derived([
     ['Manager API', data.config.manager + '/docs', data.config.manager + '/'],
@@ -11,16 +13,16 @@
 <svelte:head>
   <title>API · Open Workshop</title><meta
     name="description"
-    content="Публичные сервисы Open Workshop и их документация."
+    content={t('Публичные сервисы Open Workshop и их документация.')}
   />
 </svelte:head>
 <main class="content-width api-page">
-  <div class="breadcrumbs"><a href="/">Каталог</a><span>›</span>API</div>
-  <h1>API Open Workshop</h1>
+  <div class="breadcrumbs"><a href="/">{t('Каталог')}</a><span>›</span>API</div>
+  <h1>{t('API Open Workshop')}</h1>
   <section class="panel stack">
-    <h2>Документация сервисов</h2>
+    <h2>{t('Документация сервисов')}</h2>
     <table>
-      <thead><tr><th>Сервис</th><th>Swagger</th><th>ReDoc</th></tr></thead><tbody>
+      <thead><tr><th>{t('Сервис')}</th><th>Swagger</th><th>ReDoc</th></tr></thead><tbody>
         {#each endpoints as [name, swagger, redoc]}<tr>
             <td>{name}</td><td>
               <a href={swagger} target="_blank" rel="noopener noreferrer">Swagger</a>

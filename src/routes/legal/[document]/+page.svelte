@@ -1,11 +1,16 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
+  const { t, current } = useLanguage();
   let { data } = $props();
 </script>
 
 <svelte:head><title>{data.title} · Open Workshop</title></svelte:head>
 <main class="content-width legal">
-  <div class="breadcrumbs"><a href="/about">О проекте</a><span>›</span>Юридическая информация</div>
-  <div class="panel description">{@html data.content}</div>
+  <div class="breadcrumbs">
+    <a href="/about">{t('О проекте')}</a><span>›</span>{t('Юридическая информация')}
+  </div>
+  {#if current() !== 'ru'}<p class="muted">{t('Документ на русском языке')}</p>{/if}
+  <div lang="ru" class="panel description">{@html data.content}</div>
 </main>
 
 <style>

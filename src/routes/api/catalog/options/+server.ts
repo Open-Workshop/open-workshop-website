@@ -1,3 +1,4 @@
+import { translate } from '#lib/i18n/messages.ts';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { positiveId } from '#lib/catalog/query.ts';
@@ -11,8 +12,9 @@ export const GET: RequestHandler = async (event) => {
   const name = params.get('name')?.trim().slice(0, 128);
   const requestedPage = Number(params.get('page') ?? 0);
   const page = Number.isSafeInteger(requestedPage) && requestedPage >= 0 ? requestedPage : 0;
-  if (kind !== 'tag' && kind !== 'mod') error(400, 'Неизвестный тип поиска');
-  if (kind === 'tag' && !game_id) error(400, 'Выберите игру');
+  if (kind !== 'tag' && kind !== 'mod')
+    error(400, translate(event.locals.language, 'Неизвестный тип поиска'));
+  if (kind === 'tag' && !game_id) error(400, translate(event.locals.language, 'Выберите игру'));
   const { manager } = requestClients(event);
   try {
     const query = { game_id, name: name || undefined, page_size: 50, page };

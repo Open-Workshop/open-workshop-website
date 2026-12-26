@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
   import type { PublicConfig } from '#lib/config.ts';
   import type { Session } from '#lib/api/types.ts';
   import Icon from './Icon.svelte';
@@ -8,6 +9,7 @@
   import { goto } from '$app/navigation';
   import { fallbackAvatar } from '#lib/config.ts';
   import { logoutAnalytics } from '#lib/analytics.ts';
+  const { t } = useLanguage();
   let { session, config }: { session: Session; config: PublicConfig } = $props();
   let menu = $state(false);
   let searchOpen = $state(false);
@@ -35,14 +37,14 @@
   let search = $state('');
   let searchHint = $derived(
     page.url.searchParams.get('select_game') === '1'
-      ? 'Найти игру'
+      ? t('Найти игру')
       : page.url.pathname === '/'
-        ? { game: 'Найти игру', mod: 'Найти мод', modpack: 'Найти модпак' }[
+        ? { game: t('Найти игру'), mod: t('Найти мод'), modpack: t('Найти модпак') }[
             catalogKind(new URLSearchParams(page.url.search))
           ]
         : page.url.pathname.endsWith('/modpacks')
-          ? 'Найти модпак'
-          : 'Найти мод',
+          ? t('Найти модпак')
+          : t('Найти мод'),
   );
   $effect(() => {
     search = page.url.searchParams.get('name') ?? '';
@@ -68,11 +70,11 @@
         method: 'DELETE',
         credentials: 'include',
       });
-      if (!response.ok) throw new Error('Не удалось выйти из аккаунта');
+      if (!response.ok) throw new Error(t('Не удалось выйти из аккаунта'));
       logoutAnalytics(session);
       location.reload();
     } catch {
-      logoutError = 'Не удалось выйти. Попробуйте ещё раз.';
+      logoutError = t('Не удалось выйти. Попробуйте ещё раз.');
     } finally {
       logoutPending = false;
     }
@@ -86,7 +88,7 @@
   </a>
   <nav
     class="sliding-tabs"
-    aria-label="Основная навигация"
+    aria-label={t('Основная навигация')}
     use:slidingIndicator={page.url.pathname}
   >
     <a
@@ -95,14 +97,14 @@
         page.url.pathname.startsWith('/game')}
       href="/"
     >
-      Каталог
+      {t('Каталог')}
     </a>
-    <a class:active={page.url.pathname === '/about'} href="/about">О проекте</a>
+    <a class:active={page.url.pathname === '/about'} href="/about">{t('О проекте')}</a>
     <a class:active={page.url.pathname === '/apis'} href="/apis">API</a>
   </nav>
   <form class="global-search" onsubmit={submit}>
     <Icon name="search" size={21} /><input
-      aria-label="Найти игру, мод или модпак"
+      aria-label={t('Найти игру, мод или модпак')}
       type="search"
       placeholder={searchHint}
       bind:value={search}
@@ -112,14 +114,14 @@
   {#if session.authenticated && session.canAddMod}<a
       class="quick-upload"
       href="/mod/add"
-      title="Загрузить мод"
-      aria-label="Загрузить мод"
+      title={t('Загрузить мод')}
+      aria-label={t('Загрузить мод')}
     >
-      <Icon name="plus" size={19} /><span>Загрузить мод</span>
+      <Icon name="plus" size={19} /><span>{t('Загрузить мод')}</span>
     </a>{/if}
   {#if !inCatalog}<button
       class="mobile-search-toggle"
-      aria-label="Поиск по каталогу"
+      aria-label={t('Поиск по каталогу')}
       aria-expanded={searchOpen}
       onclick={toggleSearch}
     >
@@ -127,13 +129,13 @@
     </button>{/if}
   <div class="account" bind:this={account}>
     {#if !session.authenticated}<a class="guest-login" href="/login">
-        <Icon name="user" />Войти
+        <Icon name="user" />{t('Войти')}
       </a>{/if}
     <button
       bind:this={accountToggle}
       class:guest={!session.authenticated}
       class="account-toggle"
-      aria-label="Меню аккаунта"
+      aria-label={t('Меню аккаунта')}
       aria-expanded={menu}
       onclick={() => (menu = !menu)}
     >
@@ -143,39 +145,44 @@
         /><span class="desktop-label account-arrow" class:expanded={menu}>
           <Icon name="chevron" size={14} />
         </span>
-      {:else}<span class="desktop-label"><Icon name="user" />Войти</span>{/if}
+      {:else}<span class="desktop-label"><Icon name="user" />{t('Войти')}</span>{/if}
       <span class="mobile-label"><Icon name="menu" size={23} /></span>
     </button>
     {#if menu}
-      <div class="account-menu" role="navigation" aria-label="Аккаунт">
+      <div class="account-menu" role="navigation" aria-label={t('Аккаунт')}>
         {#if session.authenticated && session.id}
           <a href={'/user/' + session.id}>
             <img src={session.profile?.avatar_url || fallbackAvatar} alt="" /><strong>
-              {session.profile?.username ?? 'Профиль'}
+              {session.profile?.username ?? t('Профиль')}
             </strong>
           </a>
-          {#if session.canAddMod}<a href="/mod/add"><Icon name="plus" />Загрузить мод</a>{/if}
-          {#if session.canAddModpack}<a href="/modpack/add">Создать модпак</a>{/if}
-          {#if session.canAddGame}<a href="/game/add">Создать игру</a>{/if}
-          <a href={'/user/' + session.id + '/mods?show_not_public=true'}>Мои моды</a><a
+          {#if session.canAddMod}<a href="/mod/add">
+              <Icon name="plus" />{t('Загрузить мод')}
+            </a>{/if}
+          {#if session.canAddModpack}<a href="/modpack/add">{t('Создать модпак')}</a>{/if}
+          {#if session.canAddGame}<a href="/game/add">{t('Создать игру')}</a>{/if}
+          <a href={'/user/' + session.id + '/mods?show_not_public=true'}>{t('Мои моды')}</a><a
             href={'/user/' + session.id + '/modpacks?show_not_public=true'}
           >
-            Мои модпаки
+            {t('Мои модпаки')}
           </a>
-          <a href={'/user/' + session.id + '/rating/history'}>История голосов</a><a
+          <a href={'/user/' + session.id + '/rating/history'}>{t('История голосов')}</a><a
             href={'/user/' + session.id + '/settings'}
           >
-            Настройки
+            {t('Настройки')}
           </a>
           <button onclick={logout} disabled={logoutPending}>
-            {logoutPending ? 'Выход…' : 'Выйти'}
+            {logoutPending ? t('Выход…') : t('Выйти')}
           </button>
           {#if logoutError}<p class="error-text" role="alert">{logoutError}</p>{/if}
         {:else}
-          <a href="/login" onclick={() => (menu = false)}>Войти или зарегистрироваться</a>
+          <a href="/login" onclick={() => (menu = false)}>{t('Войти или зарегистрироваться')}</a>
         {/if}
         <div class="menu-divider mobile-label" role="separator"></div>
-        <a class="mobile-label" href="/about">О проекте</a><a class="mobile-label" href="/apis">
+        <a class="mobile-label" href="/about">{t('О проекте')}</a><a
+          class="mobile-label"
+          href="/apis"
+        >
           API
         </a>
       </div>

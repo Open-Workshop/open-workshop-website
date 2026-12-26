@@ -1,3 +1,5 @@
+import { translate } from '#lib/i18n/messages.ts';
+import { languageCookie, languageTag, selectLanguage } from '#lib/i18n/locale.ts';
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { redirect } from '@sveltejs/kit';
 import { loadSession } from '#lib/server/session.server.ts';
@@ -11,6 +13,12 @@ const logger = logs.getLogger('open-workshop-website');
 
 export const handle: Handle = async ({ event, resolve }) => {
   config();
+  const { language, confirmed } = selectLanguage(
+    event.cookies.get(languageCookie),
+    event.request.headers.get('accept-language'),
+  );
+  event.locals.language = language;
+  event.locals.languageConfirmed = confirmed;
   const path = event.url.pathname;
   if (path === '/index' || path === '/index.html') redirect(308, '/' + event.url.search);
   if (path.endsWith('.html') && path !== '/index.html')
@@ -21,7 +29,14 @@ export const handle: Handle = async ({ event, resolve }) => {
   }
   event.locals.getSession = () => (event.locals.session ??= loadSession(event));
   const start = performance.now();
-  const response = await resolve(event);
+  const response = await resolve(event, {
+    transformPageChunk: ({ html }) =>
+      html.replace('<html lang="ru">', '<html lang="' + languageTag[language] + '">'),
+  });
+  if (response.headers.get('content-type')?.startsWith('text/html')) {
+    response.headers.set('Content-Language', languageTag[language]);
+    response.headers.append('Vary', 'Accept-Language, Cookie');
+  }
   requestDuration.record(performance.now() - start, {
     route: event.route.id ?? 'unmatched',
     method: event.request.method,
@@ -42,7 +57,7 @@ export const handleError: HandleServerError = ({ event, kind, error }) => {
   });
   const span = trace.getActiveSpan();
   return {
-    message: 'Не удалось обработать запрос',
+    message: translate(event.locals.language, 'Не удалось обработать запрос'),
     ...(span ? { trace_id: span.spanContext().traceId } : {}),
   };
 };

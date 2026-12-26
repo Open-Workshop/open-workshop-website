@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { provideLanguage } from '#lib/i18n/context.ts';
+  import { languageCookie, languageTag, type Language } from '#lib/i18n/locale.ts';
+  import LanguageNotice from '#lib/ui/LanguageNotice.svelte';
   import '@fontsource/pt-sans/400.css';
   import '@fontsource/pt-sans/700.css';
   import '#lib/styles.css';
@@ -11,6 +14,20 @@
   import { onMount } from 'svelte';
   import { maintainSession } from '#lib/api/session-refresh.ts';
   let { data, children } = $props();
+  let choice = $state<Language>();
+  const { t } = provideLanguage(
+    () => choice ?? data.language,
+    (next) => {
+      document.cookie =
+        languageCookie +
+        '=' +
+        next +
+        '; Max-Age=31536000; Path=/; SameSite=Lax' +
+        (location.protocol === 'https:' ? '; Secure' : '');
+      document.documentElement.lang = languageTag[next];
+      choice = next;
+    },
+  );
   let cookies = $state(false);
   let loginMessage = $state('');
   let popupMode = $derived(
@@ -65,19 +82,24 @@
         data-sveltekit-reload
         onclick={(event) => event.stopPropagation()}
       >
-        Войти в этой вкладке
-      </a><button onclick={() => (loginMessage = '')}>Закрыть</button>
+        {t('Войти в этой вкладке')}
+      </a><button onclick={() => (loginMessage = '')}>{t('Закрыть')}</button>
     </div>{/if}
   <div class="page-content">{@render children()}</div>
   {#if !popupMode}<Footer config={data.config} />{/if}
 </div>
-{#if cookies && !popupMode}<div class="cookie-notice" role="status">
-    <span>Сайт использует <a href="/legal/cookies">файлы cookie</a>.</span><button
-      onclick={acceptCookies}
-    >
-      OK
-    </button>
-  </div>{/if}
+{#if !popupMode}
+  <div class="notices">
+    {#if !choice && !data.languageConfirmed && !loginMessage}<LanguageNotice />{/if}
+    {#if cookies}<div class="cookie-notice" role="status">
+        <span>{t('Сайт использует')} <a href="/legal/cookies">{t('файлы cookie')}</a>.</span><button
+          onclick={acceptCookies}
+        >
+          OK
+        </button>
+      </div>{/if}
+  </div>
+{/if}
 
 <style>
   .site-shell {
@@ -107,14 +129,24 @@
   .login-message span {
     flex-basis: 100%;
   }
+  .notices {
+    position: fixed;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    right: 12px;
+    z-index: 25;
+    display: grid;
+    justify-items: end;
+    gap: 8px;
+    max-width: calc(100% - 24px);
+    pointer-events: none;
+  }
+  .notices > :global(*) {
+    pointer-events: auto;
+  }
   .cookie-notice {
     display: flex;
     align-items: center;
     gap: 13px;
-    position: fixed;
-    bottom: 12px;
-    right: 12px;
-    z-index: 25;
     background: var(--card);
     border: 1px solid var(--line);
     border-radius: 4px;
@@ -127,5 +159,16 @@
   }
   .cookie-notice button {
     padding: 4px 10px;
+  }
+  @media (max-width: 500px) {
+    .notices {
+      right: 8px;
+      bottom: max(8px, env(safe-area-inset-bottom));
+      max-width: calc(100% - 16px);
+      gap: 5px;
+    }
+    .cookie-notice {
+      padding-block: 4px;
+    }
   }
 </style>

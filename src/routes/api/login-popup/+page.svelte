@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
   import { page } from '$app/state';
+  const { t } = useLanguage();
   let { data } = $props();
-  let provider = $derived(data.provider === 'google' ? 'Google' : 'Яндекс');
+  let provider = $derived(data.provider === 'google' ? 'Google' : t('Яндекс'));
   let agree = $state(false);
   let russia = $state(false);
   function proceed() {
@@ -14,29 +16,30 @@
 </script>
 
 <svelte:head>
-  <title>Согласие с правилами сервиса</title><meta name="robots" content="noindex" />
+  <title>{t('Согласие с правилами сервиса')}</title><meta name="robots" content="noindex" />
 </svelte:head>
 <main class="content-width consent-page">
   <section class="panel stack">
-    <h1>Вход через {provider}</h1>
+    <h1>{t('Вход через {0}', provider)}</h1>
     <label>
       <input type="checkbox" bind:checked={agree} /><span>
-        Я согласен с <a href="/legal/site-rules" target="_blank" rel="noopener">правилами сайта</a>
-        и на
+        {t('Я согласен с')}
+        <a href="/legal/site-rules" target="_blank" rel="noopener">{t('правилами сайта')}</a>
+        {t('и на')}
         <a href="/legal/privacy-policy" target="_blank" rel="noopener">
-          обработку персональных данных
+          {t('обработку персональных данных')}
         </a>.
       </span>
     </label>{#if data.askRussia}<label>
-        <input type="checkbox" bind:checked={russia} />Я нахожусь на территории РФ
+        <input type="checkbox" bind:checked={russia} />{t('Я нахожусь на территории РФ')}
       </label>{/if}<button class="primary" disabled={!agree} onclick={proceed}>
-      Продолжить через {provider}
+      {t('Продолжить через {0}', provider)}
     </button>
     <a
       class="back-link"
       href={'/login' + (page.url.searchParams.get('popup') === '1' ? '?popup=1' : '')}
     >
-      ← Другой способ входа
+      {t('← Другой способ входа')}
     </a>
   </section>
 </main>

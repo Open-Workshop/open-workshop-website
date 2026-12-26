@@ -1,15 +1,16 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
   import type { loadEntity } from '#lib/server/entity.server.ts';
   import type { PublicConfig } from '#lib/config.ts';
   import type { Session, Mod, Modpack, Game, CatalogCard } from '#lib/api/types.ts';
   import { managerClient, checked } from '#lib/api/browser.ts';
-  import { formatNumber, formatSize, dateLabel, plural } from '#lib/format.ts';
   import Icon from './Icon.svelte';
   import { track } from '#lib/analytics.ts';
   import { groupTags } from '#lib/tag-groups.ts';
   import { snapshot } from '$app/navigation';
   import { onDestroy } from 'svelte';
   import { createImageViewer } from './image-viewer';
+  const { t, formatNumber, formatSize, dateLabel, plural } = useLanguage();
   let {
     data,
     config,
@@ -106,7 +107,7 @@
       .filter((resource) => ['logo', 'screenshot', 'image'].includes(resource.type))
       .sort((a, b) => Number(b.type === 'logo') - Number(a.type === 'logo')),
   );
-  let tagGroups = $derived(groupTags(data.entity.tags ?? []));
+  let tagGroups = $derived(groupTags(data.entity.tags ?? [], t('Основные')));
   let downloadAllowed = $derived(data.canDownload);
   let mandatoryDependencies = $derived(
     mod?.dependencies?.items.filter((dep) => !dep.optional).length ?? 0,
@@ -153,7 +154,7 @@
       if (response && 'votes_count' in response) newCount = Number(response.votes_count);
     } catch (cause) {
       if (key === data.kind + ':' + data.entity.id)
-        message = cause instanceof Error ? cause.message : 'Ошибка сохранения';
+        message = cause instanceof Error ? cause.message : t('Ошибка сохранения');
     } finally {
       voting = false;
     }
@@ -196,15 +197,15 @@
             <strong>
               {card.name}
             </strong>{#if type === 'dependencies' && mod?.dependencies?.items.find((dep) => dep.mod_id === card.id)?.optional}<small>
-                Необязательная зависимость
+                {t('Необязательная зависимость')}
               </small>{:else}<small>{formatSize(card.sizeDirect)}</small>{/if}
           </div>
           <Icon name="chevron" />
         </a>
       {/each}
     </div>
-  {:else if total === 0}<p class="muted">Нет</p>{/if}
-  {#if total > cards.length}<p class="muted">Недоступно: {total - cards.length}</p>{/if}
+  {:else if total === 0}<p class="muted">{t('Нет')}</p>{/if}
+  {#if total > cards.length}<p class="muted">{t('Недоступно:')} {total - cards.length}</p>{/if}
 {/snippet}
 {#snippet authorRows()}
   {#if data.authors.length}<div class="authors">
@@ -212,11 +213,11 @@
           <img src={author.avatar_url} alt="" />
           <div>
             <strong>{author.username}</strong><small>
-              {data.entity.authors?.[String(author.id)]?.owner ? 'Владелец' : 'Автор'}
+              {data.entity.authors?.[String(author.id)]?.owner ? t('Владелец') : t('Автор')}
             </small>
           </div>
         </a>{/each}
-    </div>{:else}<p class="muted">Авторы не указаны</p>{/if}
+    </div>{:else}<p class="muted">{t('Авторы не указаны')}</p>{/if}
 {/snippet}
 {#snippet tagList()}
   {#each tagGroups as group (group.id)}
@@ -238,11 +239,11 @@
         {/each}
       </div>
     </details>
-  {:else}<span class="muted">Тегов нет</span>{/each}
+  {:else}<span class="muted">{t('Тегов нет')}</span>{/each}
 {/snippet}
 <main class="content-width entity-page">
   <div class="breadcrumbs">
-    <a href="/">Каталог</a><Icon name="chevron" size={13} />{#if data.game}<a
+    <a href="/">{t('Каталог')}</a><Icon name="chevron" size={13} />{#if data.game}<a
         href={'/?kind=mod&game=' + data.game.id}
       >
         {data.game.name}
@@ -252,37 +253,37 @@
     <div>
       <h1>{data.entity.name}</h1>
       <div class="meta-line">
-        {#if item}<span title="Скачивания">
+        {#if item}<span title={t('Скачивания')}>
             <Icon name="download" />{formatNumber(item.downloads)}
           </span>{/if}
-        {#if game}<span>{formatNumber(game.mods_count)} модов</span>{/if}{#if item?.adult}<span
-            class="tag"
-          >
-            18+
-          </span>{/if}
+        {#if game}<span>
+            {formatNumber(game.mods_count)}
+            {plural(game.mods_count ?? 0, t('мод'), t('мода'), t('модов'))}
+          </span>{/if}{#if item?.adult}<span class="tag"> 18+ </span>{/if}
       </div>
     </div>
     <div class="dates">
       {#if data.entity.created_at}<div title={dateLabel(data.entity.created_at)}>
-          Создано <strong>{dateLabel(data.entity.created_at).split(' · ')[0]}</strong>
+          {t('Создано')} <strong>{dateLabel(data.entity.created_at).split(' · ')[0]}</strong>
         </div>{/if}
       {#if item && (mod?.file_updated_at ?? item.updated_at)}<div
           title={dateLabel(mod?.file_updated_at ?? item.updated_at)}
         >
-          Обновлено <strong>
+          {t('Обновлено')}
+          <strong>
             {dateLabel(mod?.file_updated_at ?? item.updated_at).split(' · ')[0]}
           </strong>
         </div>{/if}
     </div>
     {#if canEdit}<a class="edit-link" href={'/' + data.kind + '/' + data.entity.id + '/edit'}>
-        <Icon name="edit" />Редактировать
+        <Icon name="edit" />{t('Редактировать')}
       </a>{/if}
   </div>
   <div class="detail-grid" class:pack-page={Boolean(pack)}>
     <div class="main-content">
       <div class="gallery">
         <div class="hero-stage">
-          <button class="hero-button" onclick={openGallery} aria-label="Увеличить изображение">
+          <button class="hero-button" onclick={openGallery} aria-label={t('Увеличить изображение')}>
             <img
               class="hero"
               src={images[activeImage]?.url ?? data.card.logo}
@@ -294,7 +295,7 @@
             <button
               type="button"
               class="hero-arrow previous"
-              aria-label="Предыдущее изображение"
+              aria-label={t('Предыдущее изображение')}
               onclick={() => selectImage(activeImage - 1)}
             >
               <Icon name="chevron" size={22} />
@@ -302,7 +303,7 @@
             <button
               type="button"
               class="hero-arrow next"
-              aria-label="Следующее изображение"
+              aria-label={t('Следующее изображение')}
               onclick={() => selectImage(activeImage + 1)}
             >
               <Icon name="chevron" size={22} />
@@ -312,7 +313,7 @@
         {#if images.length > 1}<div class="thumbnails" bind:this={thumbnails}>
             {#each images as image, index (image.id)}<button
                 class:active={index === activeImage}
-                aria-label={'Изображение ' + (index + 1)}
+                aria-label={t('Изображение ') + (index + 1)}
                 aria-pressed={index === activeImage}
                 onclick={() => selectImage(index)}
               >
@@ -323,7 +324,7 @@
       {#if !pack}<div class="mobile-actions">{@render actions(true)}</div>{/if}
       {#if pack}<section class="panel pack-list" id="pack-contents">
           <div class="split-heading">
-            <h2>Состав модпака</h2>
+            <h2>{t('Состав модпака')}</h2>
             <button
               onclick={() =>
                 (selected =
@@ -331,11 +332,11 @@
                     ? []
                     : data.packMods.map((card) => card.id))}
             >
-              {selected.length === data.packMods.length ? 'Снять выбор' : 'Выбрать все'}
+              {selected.length === data.packMods.length ? t('Снять выбор') : t('Выбрать все')}
             </button>
           </div>
           <div class="pack-summary">
-            <span>Выбрано {selected.length} из {data.packMods.length}</span><strong>
+            <span>{t('Выбрано {0} из {1}', selected.length, data.packMods.length)}</span><strong>
               {formatSize(selectedArchiveSize)}
             </strong>
           </div>
@@ -345,8 +346,8 @@
             onclick={downloadSelected}
           >
             <Icon name="download" />{downloading
-              ? 'Запрошено ' + downloadProgress?.started + ' из ' + downloadProgress?.total
-              : 'Скачать выбранные (' + selected.length + ')'}
+              ? t('Запрошено {0} из {1}', downloadProgress?.started, downloadProgress?.total)
+              : t('Скачать выбранные ({0})', selected.length)}
           </button>
           {#each data.packMods as card (card.id)}<label class="pack-row">
               <input
@@ -358,17 +359,19 @@
               </span>
             </label>{/each}
           {#if data.packEntries.length > data.packMods.length}<p class="muted">
-              Недоступно модов: {data.packEntries.length - data.packMods.length}
+              {t('Недоступно модов:')}
+              {data.packEntries.length - data.packMods.length}
             </p>{/if}
           {#if downloadProgress}<p class="muted" role="status">
-              Запрошено {downloadProgress.started} из {downloadProgress.total}. Если браузер
-              блокирует несколько скачиваний, разрешите их или скачайте архивы со страниц модов.
+              {t('Запрошено {0} из {1}', downloadProgress.started, downloadProgress.total)}{t(
+                '. Если браузер блокирует несколько скачиваний, разрешите их или скачайте архивы со страниц модов.',
+              )}
             </p>{/if}
         </section>{/if}
       <section class="description-panel">
-        <h2>Описание</h2>
+        <h2>{t('Описание')}</h2>
         <div class="description">
-          {@html data.description || data.shortHtml || '<p>Описание отсутствует.</p>'}
+          {@html data.description || data.shortHtml || t('<p>Описание отсутствует.</p>')}
         </div>
       </section>
     </div>
@@ -376,8 +379,8 @@
     <aside class="right-column">
       <div class="desktop-actions">{@render actions()}</div>
       <section class="panel details" id="entity-information">
-        <div class="mobile-tabs" role="navigation" aria-label="Информация">
-          {#each [['tags', 'Теги'], ['authors', 'Авторы'], ...(mod ? [['dependencies', 'Зависимости' + (mandatoryDependencies ? ' (' + mandatoryDependencies + ')' : '')], ['conflicts', 'Конфликты'], ['plugins', 'Плагины']] : []), ...(sourceLinks.length ? [['links', 'Ссылки']] : [])] as [key, label]}<button
+        <div class="mobile-tabs" role="navigation" aria-label={t('Информация')}>
+          {#each [['tags', t('Теги')], ['authors', t('Авторы')], ...(mod ? [['dependencies', t('Зависимости') + (mandatoryDependencies ? ' (' + mandatoryDependencies + ')' : '')], ['conflicts', t('Конфликты')], ['plugins', t('Плагины')]] : []), ...(sourceLinks.length ? [['links', t('Ссылки')]] : [])] as [key, label]}<button
               class:active={activeTab === key}
               aria-pressed={activeTab === key}
               onclick={() => (activeTab = key)}
@@ -386,16 +389,18 @@
             </button>{/each}
         </div>
         <div class:active={activeTab === 'tags'} class="info-section">
-          <h3>Теги</h3>
+          <h3>{t('Теги')}</h3>
           {#key data.kind + ':' + data.entity.id}{@render tagList()}{/key}
         </div>
         <div class:active={activeTab === 'authors'} class="info-section">
-          <h3>Авторы</h3>
+          <h3>{t('Авторы')}</h3>
           {@render authorRows()}
         </div>
         {#if mod}
           <div class:active={activeTab === 'dependencies'} class="info-section">
-            <h3>Зависимости <span>{mod.dependencies?.count ?? data.dependencies.length}</span></h3>
+            <h3>
+              {t('Зависимости')} <span>{mod.dependencies?.count ?? data.dependencies.length}</span>
+            </h3>
             {@render relationRows(
               data.dependencies,
               'dependencies',
@@ -403,7 +408,7 @@
             )}
           </div>
           <div class:active={activeTab === 'conflicts'} class="info-section">
-            <h3>Конфликты <span>{mod.conflicts?.count ?? data.conflicts.length}</span></h3>
+            <h3>{t('Конфликты')} <span>{mod.conflicts?.count ?? data.conflicts.length}</span></h3>
             {@render relationRows(
               data.conflicts,
               'conflicts',
@@ -411,7 +416,7 @@
             )}
           </div>
           <div class:active={activeTab === 'plugins'} class="info-section">
-            <h3>Плагины <span>{data.pluginsTotal}</span></h3>
+            <h3>{t('Плагины')} <span>{data.pluginsTotal}</span></h3>
             {@render relationRows(
               data.plugins,
               'plugins',
@@ -419,12 +424,13 @@
                 class="all-plugins"
                 href={'/?kind=mod&game=' + mod.game_id + '&dependencies=' + mod.id}
               >
-                Все плагины <Icon name="chevron" size={16} />
+                {t('Все плагины')}
+                <Icon name="chevron" size={16} />
               </a>{/if}
           </div>
         {/if}
         {#if sourceLinks.length}<div class:active={activeTab === 'links'} class="info-section">
-            <h3>Ссылки</h3>
+            <h3>{t('Ссылки')}</h3>
             {#each sourceLinks as link (link.url)}<a
                 class="source"
                 href={link.url}
@@ -442,19 +448,19 @@
   {#if item}
     <div class="rating">
       <div>
-        <h3>Рейтинг</h3>
-        {#if count > 0}<strong>{rating}%</strong> <span>положительных</span><small>
+        <h3>{t('Рейтинг')}</h3>
+        {#if count > 0}<strong>{rating}%</strong> <span>{t('положительных')}</span><small>
             {formatNumber(count)}
-            {plural(count, 'оценка', 'оценки', 'оценок')}
+            {plural(count, t('оценка'), t('оценки'), t('оценок'))}
           </small>
-        {:else}<small>Нет оценок</small>{/if}
+        {:else}<small>{t('Нет оценок')}</small>{/if}
       </div>
       <div class="vote-buttons">
         <button
           class:active={selectedVote === 1}
           aria-pressed={selectedVote === 1}
-          title="Нравится"
-          aria-label="Нравится"
+          title={t('Нравится')}
+          aria-label={t('Нравится')}
           disabled={!data.canVote || voting}
           onclick={() => vote(1)}
         >
@@ -462,8 +468,8 @@
         </button><button
           class:active={selectedVote === -1}
           aria-pressed={selectedVote === -1}
-          title="Не нравится"
-          aria-label="Не нравится"
+          title={t('Не нравится')}
+          aria-label={t('Не нравится')}
           disabled={!data.canVote || voting}
           onclick={() => vote(-1)}
         >
@@ -474,7 +480,7 @@
     {#if count > 0}<div class="rating-bar"><span style:width={rating + '%'}></span></div>{/if}
     {#if !session.authenticated}<a class="login-hint" href="/login">
         <Icon name="user" size={19} />
-        <span><strong>Войдите</strong>, чтобы поставить оценку</span>
+        <span><strong>{t('Войдите')}</strong>{t(', чтобы поставить оценку')}</span>
         <Icon name="chevron" size={16} />
       </a>{/if}
   {/if}
@@ -482,40 +488,40 @@
 {#snippet actions(mobile = false)}
   <section class="panel action-panel">
     {#if mod}
-      <h2>Скачать мод</h2>
+      <h2>{t('Скачать мод')}</h2>
       {#if downloadAllowed}<a
           class="primary download"
           href={'/mod/' + mod.id + '/download'}
           data-sveltekit-reload
           onclick={() => track('mod_download_click', { mod_id: String(mod!.id) })}
         >
-          <Icon name="download" size={21} /><span>Скачать архив</span><strong class="download-size">
+          <Icon name="download" size={21} /><span>{t('Скачать архив')}</span><strong
+            class="download-size"
+          >
             {formatSize(mod.size_direct)}
           </strong>
         </a>{:else}<button class="primary download" disabled>
-          <Icon name="download" />Скачивание недоступно
+          <Icon name="download" />{t('Скачивание недоступно')}
         </button>{/if}
       {#if mandatoryDependencies}<button class="dependency-shortcut" onclick={goDependencies}>
-          <Icon name="conflict" />Обязательные зависимости: {mandatoryDependencies}<Icon
-            name="chevron"
-            size={16}
-          />
+          <Icon name="conflict" />{t('Обязательные зависимости:')}
+          {mandatoryDependencies}<Icon name="chevron" size={16} />
         </button>{/if}
       <div class="download-sizes">
         <div>
-          <small><Icon name="torrent" size={15} />Через торрент</small>
+          <small><Icon name="torrent" size={15} />{t('Через торрент')}</small>
           <strong>{formatSize(mod.size_torrent)}</strong>
         </div>
         <div>
-          <small><Icon name="package" size={15} />После распаковки</small>
+          <small><Icon name="package" size={15} />{t('После распаковки')}</small>
           <strong>{formatSize(mod.size_unpacked)}</strong>
         </div>
       </div>
     {:else if pack}<a class="primary download" href="#pack-contents">
-        Выбрать моды ({data.packMods.length})<Icon name="chevron" />
+        {t('Выбрать моды (')}{data.packMods.length})<Icon name="chevron" />
       </a>
     {:else if game}<a class="primary download" href={'/?kind=mod&game=' + game.id}>
-        Моды игры<Icon name="chevron" />
+        {t('Моды игры')}<Icon name="chevron" />
       </a>{/if}
     {#if !mobile}{@render ratingSection()}{/if}
     {#if message}<p class="error-text">{message}</p>{/if}

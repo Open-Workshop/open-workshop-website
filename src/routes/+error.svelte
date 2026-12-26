@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useLanguage } from '#lib/i18n/context.ts';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import type { Session } from '#lib/api/types.ts';
@@ -7,27 +8,28 @@
   import StatusMessage from '#lib/ui/status/StatusMessage.svelte';
 
   let status = $derived(page.status);
+  const { t } = useLanguage();
   let denied = $derived(status === 403 || status === 401);
   let guest = $derived(denied && !(page.data.session as Session | undefined)?.authenticated);
   let title = $derived(
     status === 404
-      ? 'Страница не найдена'
+      ? t('Страница не найдена')
       : denied
-        ? 'Доступ ограничен'
+        ? t('Доступ ограничен')
         : status >= 500
-          ? 'Ошибка сервера'
-          : 'Не удалось открыть страницу',
+          ? t('Ошибка сервера')
+          : t('Не удалось открыть страницу'),
   );
   let description = $derived(
     status === 404
-      ? 'Возможно, ссылка устарела или страницу удалили.'
+      ? t('Возможно, ссылка устарела или страницу удалили.')
       : denied
         ? guest
-          ? 'Войдите в аккаунт с доступом к этой странице.'
-          : 'У вашего аккаунта нет прав на просмотр этой страницы.'
+          ? t('Войдите в аккаунт с доступом к этой странице.')
+          : t('У вашего аккаунта нет прав на просмотр этой страницы.')
         : status >= 500
-          ? 'Не удалось загрузить страницу. Попробуйте ещё раз.'
-          : page.error?.message || 'Проверьте адрес страницы.',
+          ? t('Не удалось загрузить страницу. Попробуйте ещё раз.')
+          : page.error?.message || t('Проверьте адрес страницы.'),
   );
 
   function goBack() {
@@ -46,23 +48,23 @@
   <StatusMessage {title} {description} {status}>
     {#snippet actions()}
       {#if guest}
-        <a href="/login" class="primary"><Icon name="login" />Войти</a>
+        <a href="/login" class="primary"><Icon name="login" />{t('Войти')}</a>
       {:else if status >= 500}
         <a
           href={page.url.pathname + page.url.search + page.url.hash}
           data-sveltekit-reload
           class="primary"
         >
-          <Icon name="retry" />Повторить
+          <Icon name="retry" />{t('Повторить')}
         </a>
       {/if}
       {#if status < 500 || page.url.pathname !== '/' || page.url.search}
         <a href="/" class:primary={!guest && status < 500}>
-          <Icon name="grid" size={16} />В каталог
+          <Icon name="grid" size={16} />{t('В каталог')}
         </a>
       {/if}
       {#if !guest && status < 500}
-        <button type="button" onclick={goBack}><Icon name="arrow-left" />Назад</button>
+        <button type="button" onclick={goBack}><Icon name="arrow-left" />{t('Назад')}</button>
       {/if}
     {/snippet}
   </StatusMessage>
