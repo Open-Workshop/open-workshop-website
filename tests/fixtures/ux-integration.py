@@ -1,5 +1,5 @@
 import os
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 base = os.environ.get('OW_SITE_ORIGIN', 'http://127.0.0.1:6671')
 
@@ -38,7 +38,7 @@ with sync_playwright() as pw:
         if save_language.is_enabled():
             save_language.click()
         else:
-            page.keyboard.press('Escape')
+            page.mouse.click(4, 4)
         page.evaluate('window.scrollBy(0, -120)')
         page.wait_for_function("""() =>
             document.querySelector('.site-footer .links').getBoundingClientRect().top >= innerHeight - 1
@@ -128,20 +128,20 @@ with sync_playwright() as pw:
         if mobile:
             page.locator('.sheet-dialog[open]').wait_for()
             page.keyboard.press('Escape')
-            assert page.locator('.sheet-dialog[open]').count() == 0
+            page.locator('.sheet-dialog[open]').wait_for(state='hidden')
             page.locator('.filter-button').click()
             page.locator('.sheet-dialog[open]').wait_for()
             assert page.locator('.sheet-dialog[open]').bounding_box()['y'] >= 0
             page.keyboard.press('Escape')
 
-        page.goto(base + '/mod/3')
+        page.goto(base + '/mod/3', wait_until='networkidle')
         assert footer.get_attribute('data-catalog') is None
         assert page.evaluate("!document.documentElement.style.getPropertyValue('--catalog-footer-space')")
         original_image = page.locator('.hero').get_attribute('src')
         page.get_by_role('button', name='Следующее изображение', exact=True).click()
-        assert page.locator('.hero').get_attribute('src') != original_image
+        expect(page.locator('.hero')).not_to_have_attribute('src', original_image)
         page.get_by_role('button', name='Предыдущее изображение', exact=True).click()
-        assert page.locator('.hero').get_attribute('src') == original_image
+        expect(page.locator('.hero')).to_have_attribute('src', original_image)
         page.locator('.hero-button').click()
         viewer = page.locator('.pswp--open')
         viewer.wait_for()
@@ -169,10 +169,11 @@ with sync_playwright() as pw:
         assert page.get_by_role('textbox', name='Название').input_value() == ''
         assert page.get_by_role('textbox', name='Краткое описание').locator('.cm-placeholder').is_visible()
 
-        page.goto(base + '/modpack/1')
+        page.goto(base + '/modpack/1', wait_until='networkidle')
         checks = page.locator('.pack-row input')
         count = checks.count()
         checks.first.uncheck()
+        expect(page.locator('.pack-summary span')).to_have_text(f'Выбрано {count - 1} из {count}')
         page.locator('.pack-row a').first.click()
         page.wait_for_url('**/mod/*')
         page.go_back()
