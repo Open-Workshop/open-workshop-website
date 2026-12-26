@@ -1812,6 +1812,10 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(endpoint, "user")
         self.assertEqual(values["user_id"], 3)
 
+    def test_game_edit_creates_shared_genres(self) -> None:
+        script = (ROOT / "website/assets/scripts/pages/game-edit.js").read_text(encoding="utf-8")
+        self.assertIn("{ [fieldName]: item.name, language: 'all' }", script)
+
     def test_game_edit_patch_uses_game_id_path_param(self) -> None:
         script = (ROOT / "website/assets/scripts/pages/game-edit.js").read_text(encoding="utf-8")
         self.assertIn(

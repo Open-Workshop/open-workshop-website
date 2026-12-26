@@ -216,7 +216,7 @@
         progress.setStep(stepKey, 'active', `${label} ${index}/${total}`);
       }
 
-      const payload = { [fieldName]: item.name };
+      const payload = { [fieldName]: item.name, language: 'all' };
       const response = await sendJson(endpoint, payload);
       const createdId = parseCreatedEntityId(response.data, item.name);
 
