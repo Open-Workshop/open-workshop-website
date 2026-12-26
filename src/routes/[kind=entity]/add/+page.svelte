@@ -3,4 +3,4 @@
   let { data } = $props();
 </script>
 
-{#key data.kind}<EntityAdd {data} />{/key}
+{#key data.kind + ':' + data.initialGame?.id}<EntityAdd {data} />{/key}

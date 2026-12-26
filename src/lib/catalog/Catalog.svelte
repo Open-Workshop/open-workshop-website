@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { CatalogCard, CatalogKind, M } from '#lib/api/types.ts';
+  import type { CatalogCard, CatalogKind, M, Session } from '#lib/api/types.ts';
+  import EmptyCatalog from './EmptyCatalog.svelte';
   import { formatNumber } from '#lib/format.ts';
   import { page } from '$app/state';
   import { goto, snapshot } from '$app/navigation';
@@ -27,7 +28,9 @@
   import type { fetchCatalog, fetchCatalogFilters } from '#lib/server/catalog.server.ts';
   type Data = Awaited<ReturnType<typeof fetchCatalog>> &
     Awaited<ReturnType<typeof fetchCatalogFilters>>;
-  let { data }: { data: Data & { config: PublicConfig; catalogMode: 'grid' | 'table' } } = $props();
+  let {
+    data,
+  }: { data: Data & { config: PublicConfig; session: Session; catalogMode: 'grid' | 'table' } } = $props();
   let activeFilters = $derived(
     data.query.tags.length +
       data.query.excludedTags.length +
@@ -728,7 +731,7 @@
     aria-busy={isNavigating}
     class:loading={isNavigating}
   >
-    {#if data.query.name}<div class="list-meta">
+    {#if data.query.name && (list.length || pagination.has_next)}<div class="list-meta">
         <span>
           {formatNumber(data.query.independent ? list.length : pagination.total)}
           {data.query.independent && pagination.has_next
@@ -743,7 +746,9 @@
           Поиск: {data.query.name}
         </span>
       </div>{/if}
-    {#if mode === 'grid'}
+    {#if !list.length && !pagination.has_next}
+      <EmptyCatalog {data} {navigate} resetHref={resetLink(true)} />
+    {:else if mode === 'grid'}
       <div class="masonry" use:measureColumns>
         {#each list as card, index (card.id)}
           <article
@@ -837,19 +842,6 @@
           </div>{/each}
       </div>
     {/if}
-    {#if !list.length && !isNavigating && !pagination.has_next}<div class="empty stack">
-        <strong>Ничего не найдено</strong>
-        {#if data.query.name}<div class="empty-links">
-            {#each [['mod', 'Искать в модах'], ['modpack', 'Искать в модпаках'], ['game', 'Искать в играх']] as [kind, label]}{#if kind !== data.query.kind}<a
-                  href={kindLink(kind as CatalogKind)}
-                >
-                  {label}
-                </a>{/if}{/each}
-          </div>{/if}
-        <a href={resetLink(true)}>
-          {data.query.name ? 'Очистить поиск и фильтры' : 'Сбросить фильтры'}
-        </a>
-      </div>{/if}
     {#if pagination.has_next}<div class="pagination" use:autoLoad={pagination.page}>
         <a
           class="load-more"
@@ -862,7 +854,7 @@
           {loadingMore ? 'Загрузка…' : 'Загрузить ещё'}
         </a>{#if loadError}<span class="error-text">{loadError}</span>{/if}
       </div>{/if}
-    {#if data.pagination.has_previous}<div class="pagination">
+    {#if data.pagination.has_previous && list.length}<div class="pagination">
         <a href={pageLink(data.pagination.page - 1)}>← Предыдущая страница</a>
       </div>{/if}
   </main>
@@ -1084,28 +1076,6 @@
     width: 15px;
     height: 15px;
     flex: none;
-  }
-  .catalog-main .empty.stack {
-    align-items: center;
-  }
-  .catalog-main .empty.stack > a {
-    display: inline-flex;
-    padding: 8px 14px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-  }
-  .catalog-main .empty.stack > a:hover {
-    background: var(--control);
-  }
-  .empty-links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    justify-content: center;
-  }
-  .empty-links a {
-    padding: 5px 8px;
-    color: var(--focus);
   }
   .catalog-main.loading {
     opacity: 0.6;

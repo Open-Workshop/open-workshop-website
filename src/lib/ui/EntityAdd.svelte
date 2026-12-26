@@ -5,11 +5,12 @@
   import { managerClient, checked } from '#lib/api/browser.ts';
   import { uploadFile } from '#lib/api/upload.ts';
   import { goto, beforeNavigate } from '$app/navigation';
+  import { untrack } from 'svelte';
   import type { PageData } from '../../routes/[kind=entity]/add/$types';
   let { data }: { data: PageData } = $props();
   let name = $state('');
   let description = $state('');
-  let game = $state<{ id: number; name: string } | null>(null);
+  let game = $state<{ id: number; name: string } | null>(untrack(() => data.initialGame));
   let type = $state<'game' | 'app'>('game');
   let adult = $state(false);
   let file = $state<File | null>(null);
@@ -21,7 +22,18 @@
   let fieldsLocked = $derived(busy || createdId !== null);
   let completed = false;
   beforeNavigate((navigation) => {
-    if (completed || !(name || description || game || file || adult || type !== 'game' || busy))
+    if (
+      completed ||
+      !(
+        name ||
+        description ||
+        game?.id !== data.initialGame?.id ||
+        file ||
+        adult ||
+        type !== 'game' ||
+        busy
+      )
+    )
       return;
     if (
       navigation.type === 'leave' ||

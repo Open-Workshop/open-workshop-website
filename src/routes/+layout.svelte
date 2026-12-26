@@ -89,6 +89,10 @@
     flex: 1 0 auto;
     min-width: 0;
   }
+  .page-content:has(> :global(.error-page)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
   .login-message {
     position: fixed;
     z-index: 40;

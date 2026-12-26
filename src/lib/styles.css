@@ -18,6 +18,7 @@
   --focus: #b9c9e9;
   --link: #9abff4;
   --link-hover: #c2dcff;
+  --status-scene-delay: 0.5s;
   font-family: 'PT Sans', sans-serif;
   font-size: 15px;
   line-height: 1.45;
