@@ -1,16 +1,6 @@
 import { error } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
-import type {
-  CatalogKind,
-  Entity,
-  Mod,
-  Modpack,
-  Resource,
-  ProfileGeneral,
-  CatalogCard,
-} from '#lib/api/types.ts';
-import { fallbackAvatar } from '#lib/config.ts';
-import { publicConfig } from './config.server';
+import type { CatalogKind, Entity, Mod, Modpack, Resource, CatalogCard } from '#lib/api/types.ts';
 import { requestClients, unwrap } from './upstream.server';
 import { toCard } from './catalog.server';
 import { renderDescription } from './description.server';
@@ -155,20 +145,7 @@ export async function loadEntity(event: RequestEvent, kind: CatalogKind, id: num
     resourceList?.items.filter((r): r is Resource => typeof r !== 'string') ??
     []
   ).sort((a, b) => a.sort_order - b.sort_order);
-  const authors = authorResults.flatMap((response) => {
-    const general = response.data?.general;
-    if (!general) return [];
-    return [
-      {
-        ...general,
-        avatar_url: !general.avatar_url
-          ? fallbackAvatar
-          : general.avatar_url.startsWith('local')
-            ? publicConfig().manager + '/profiles/' + general.id + '/avatar'
-            : general.avatar_url,
-      },
-    ];
-  });
+  const authors = authorResults.flatMap((response) => response.data?.general ?? []);
   const session = await event.locals.getSession();
   const vote = session.id
     ? unwrap(

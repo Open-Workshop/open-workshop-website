@@ -17,4 +17,3 @@ export interface PublicConfig {
 }
 
 export const fallbackImage = '/assets/images/image-not-found.webp';
-export const fallbackAvatar = '/assets/images/no-avatar.jpg';

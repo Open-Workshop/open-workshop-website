@@ -5,6 +5,7 @@
   import type { Session, Mod, Modpack, Game, CatalogCard } from '#lib/api/types.ts';
   import { managerClient, checked } from '#lib/api/browser.ts';
   import Icon from './Icon.svelte';
+  import Avatar from './Avatar.svelte';
   import { track } from '#lib/analytics.ts';
   import { groupTags } from '#lib/tag-groups.ts';
   import { snapshot } from '$app/navigation';
@@ -210,7 +211,7 @@
 {#snippet authorRows()}
   {#if data.authors.length}<div class="authors">
       {#each data.authors as author (author.id)}<a href={'/user/' + author.id}>
-          <img src={author.avatar_url} alt="" />
+          <Avatar profile={author} manager={config.manager} size={39} />
           <div>
             <strong>{author.username}</strong><small>
               {data.entity.authors?.[String(author.id)]?.owner ? t('Владелец') : t('Автор')}
@@ -906,12 +907,6 @@
     gap: 9px;
     align-items: center;
     min-width: 0;
-  }
-  .authors img {
-    width: 39px;
-    height: 39px;
-    border-radius: 4px;
-    object-fit: cover;
   }
   .authors small,
   .relations small {

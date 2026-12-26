@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="384" height="384" viewBox="0 0 384 384">
+  <defs>
+    <clipPath id="clip0">
+      <rect width="384" height="384"/>
+    </clipPath>
+    <linearGradient id="grad1" x1="0" y1="0.5" x2="1" y2="0.5" gradientUnits="objectBoundingBox" gradientTransform="matrix(0 1 -1 0 1 0)">
+      <stop offset="0%" stop-color="#1F2938"/>
+      <stop offset="100%" stop-color="#121822"/>
+    </linearGradient>
+    <linearGradient id="grad2" x1="0" y1="0.5" x2="1" y2="0.5" gradientUnits="objectBoundingBox" gradientTransform="matrix(0 1 -1 0 1 0)">
+      <stop offset="0%" stop-color="#C2DCFF"/>
+      <stop offset="100%" stop-color="#80B1F6"/>
+    </linearGradient>
+    <linearGradient id="grad3" x1="0" y1="0.5" x2="1" y2="0.5" gradientUnits="objectBoundingBox" gradientTransform="matrix(0 1 -1 0 1 0)">
+      <stop offset="0%" stop-color="#36567E"/>
+      <stop offset="100%" stop-color="#82B2F2"/>
+    </linearGradient>
+    <linearGradient id="grad4" x1="0" y1="0.5" x2="1" y2="0.5" gradientUnits="objectBoundingBox" gradientTransform="matrix(0 1 -1 0 1 0)">
+      <stop offset="0%" stop-color="#385375"/>
+      <stop offset="100%" stop-color="#4D6F9B"/>
+    </linearGradient>
+  </defs>
+  <g>
+    <rect width="384" height="384" fill="url(#grad1)"/>
+    <g clip-path="url(#clip0)">
+      <g transform="translate(34, 32)">
+        <ellipse cx="158" cy="158" rx="158" ry="158" fill="url(#grad2)"/>
+      </g>
+      <path d="M0 369C6.67 349 22 333.67 46 323L127 283L245 265L336 306C358 316 374 332.67 384 356L384 384L0 384L0 369Z" fill="#1D2D44"/>
+      <path d="M118 291L90 230C88 224.67 90 222.33 96 223L143 228L234 216L284 202C291.33 200 294 202.33 292 209L259 266L191 349L118 291Z" fill="#0F1725"/>
+      <path d="M123 159L255 139L252 184C250.67 211.33 239 237 217 261C208.33 270.33 199 273 189 269L168 257C151.33 245 140.33 228 135 206L123 159Z" fill="#0F1725"/>
+      <path d="M255 167L254 191C252 218.33 240.33 242.33 219 263C209 273 199 275 189 269L168 257L186 254C193.33 252.67 199 248.67 203 242L219 215L199 202L238 169L255 167Z" fill="url(#grad3)"/>
+      <path d="M102 174L116 95C118 82.33 125.33 76.33 138 77L180 80C184.67 80.67 190.67 79.33 198 76L225 65C238.33 59.67 247.67 63.67 253 77L284 152L102 174Z" fill="#0F1725"/>
+      <path d="M106.5 145C160.17 147.67 215.17 140 271.5 122L280 142C223.33 164 164.33 172 103 166L106.5 145Z" fill="url(#grad4)"/>
+      <path d="M66 169C102 169.67 141 167 183 161C231.67 154.33 274.67 143 312 127C324 122 329 132 320 142C296.67 171.33 257 191 201 201C145.67 210.33 99.67 204 63 182C54 177 55 169 66 169Z" fill="#0F1725"/>
+      <path d="M0 369C6.67 349 22 333.67 46 323L116 288L191 352L162 384L0 384L0 369Z" fill="#263A58"/>
+      <path d="M90 230C88.67 226.67 89 224.67 91 224L207 334L191 352L116 288L90 230Z" fill="#364F71"/>
+      <path d="M292 205C292.67 205.67 292.67 207 292 209L270 276L162 384L149 384L292 205Z" fill="#44638B"/>
+    </g>
+  </g>
+</svg>

@@ -4,7 +4,9 @@
   import { onDestroy } from 'svelte';
   import type { PublicConfig } from '#lib/config.ts';
   import { managerClient, checked } from '#lib/api/browser.ts';
-  import { fallbackImage, fallbackAvatar } from '#lib/config.ts';
+  import { fallbackImage } from '#lib/config.ts';
+  import type { AvatarProfile } from '#lib/avatar.ts';
+  import Avatar from './Avatar.svelte';
   import type { CatalogKind, Resource, M } from '#lib/api/types.ts';
   const { t } = useLanguage();
   let {
@@ -26,7 +28,13 @@
   } = $props();
   let placeholder = $derived(hint ?? t('Поиск'));
   let query = $state('');
-  type Picked = { id: number; name: string; logo?: string; group?: M['TagRead']['group'] };
+  type Picked = {
+    id: number;
+    name: string;
+    logo?: string;
+    profile?: AvatarProfile;
+    group?: M['TagRead']['group'];
+  };
   let results = $state<Picked[]>([]);
   function withLogo(
     items: { id: number; name: string; resources?: Resource[] | null }[],
@@ -166,7 +174,7 @@
             response?.items.map((item) => ({
               id: item.id,
               name: item.username,
-              logo: config.manager + '/profiles/' + item.id + '/avatar',
+              profile: item,
             })) ?? [];
         }
         if (generation === current) results = next.filter((item) => !excludedIds.includes(item.id));
@@ -229,13 +237,16 @@
             onpointerdown={(e) => e.preventDefault()}
             onclick={() => choose(result)}
           >
-            {#if result.logo}<img
+            {#if result.profile}<Avatar
+                profile={result.profile}
+                manager={config.manager}
+                size={30}
+              />{:else if result.logo}<img
                 src={result.logo}
                 alt=""
                 onerror={(e) => {
-                  const fallback = kind === 'profile' ? fallbackAvatar : fallbackImage;
-                  if (e.currentTarget.getAttribute('src') !== fallback)
-                    e.currentTarget.setAttribute('src', fallback);
+                  if (e.currentTarget.getAttribute('src') !== fallbackImage)
+                    e.currentTarget.setAttribute('src', fallbackImage);
                 }}
               />{/if}<span>{result.name}</span><small>
               {kind === 'tag' ? result.group?.name || t('Основные') : '#' + result.id}

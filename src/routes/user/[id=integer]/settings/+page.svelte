@@ -1,6 +1,7 @@
 <script lang="ts">
   import { useLanguage } from '#lib/i18n/context.ts';
   import FilePicker from '#lib/ui/FilePicker.svelte';
+  import Avatar from '#lib/ui/Avatar.svelte';
   import { managerClient, checked } from '#lib/api/browser.ts';
   import { uploadFile } from '#lib/api/upload.ts';
   import { track } from '#lib/analytics.ts';
@@ -211,14 +212,16 @@
       {#if tab === 'profile'}<section class="panel stack">
           <h2>{t('Профиль')}</h2>
           <div class="avatar-row">
-            <img src={p.avatar_url} alt="" />
+            <Avatar profile={p} manager={data.config.manager} size={96} mobileSize={72} />
             <div class="stack">
               {#if edit.avatar.value}<FilePicker
                   label={t('Новый аватар')}
                   accept="image/*"
                   bind:file={avatar}
                   disabled={busy}
-                /><button disabled={busy} onclick={removeAvatar}>{t('Удалить аватар')}</button>{/if}
+                />{#if p.avatar_url}<button disabled={busy} onclick={removeAvatar}>
+                    {t('Удалить аватар')}
+                  </button>{/if}{/if}
             </div>
           </div>
           <label class="form-field">
@@ -369,12 +372,6 @@
     align-items: center;
     gap: 12px;
   }
-  .avatar-row img {
-    width: 96px;
-    height: 96px;
-    object-fit: cover;
-    border-radius: 4px;
-  }
   .avatar-row > div,
   .provider > div {
     flex: 1;
@@ -426,10 +423,6 @@
     .avatar-row,
     .provider {
       flex-wrap: wrap;
-    }
-    .avatar-row img {
-      width: 72px;
-      height: 72px;
     }
   }
 </style>

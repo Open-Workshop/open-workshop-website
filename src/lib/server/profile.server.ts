@@ -1,9 +1,6 @@
 import { translate } from '#lib/i18n/messages.ts';
 import { error } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
-import type { M } from '#lib/api/types.ts';
-import { fallbackAvatar } from '#lib/config.ts';
-import { publicConfig } from './config.server';
 import { requestClients, unwrap } from './upstream.server';
 import { renderDescription } from './description.server';
 
@@ -24,14 +21,7 @@ export async function loadProfile(event: RequestEvent, user_id: number, settings
     await manager.GET('/profiles/{user_id}', { params: { path: { user_id }, query: { include } } }),
   );
   if (!profile.general) error(404, translate(event.locals.language, 'Профиль не найден'));
-  const general = {
-    ...profile.general,
-    avatar_url: !profile.general.avatar_url
-      ? fallbackAvatar
-      : profile.general.avatar_url.startsWith('local')
-        ? publicConfig().manager + '/profiles/' + user_id + '/avatar'
-        : profile.general.avatar_url,
-  };
+  const general = profile.general;
   return {
     profile: { ...profile, general },
     permission,

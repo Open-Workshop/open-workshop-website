@@ -1,8 +1,6 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import type { Session } from '#lib/api/types.ts';
 import { requestClients, unwrap } from './upstream.server';
-import { publicConfig } from './config.server';
-import { fallbackAvatar } from '#lib/config.ts';
 import { trace } from '@opentelemetry/api';
 
 export async function loadSession(event: RequestEvent): Promise<Session> {
@@ -38,19 +36,10 @@ export async function loadSession(event: RequestEvent): Promise<Session> {
         result.value.data?.add?.value === true
       );
     }
-    let general =
+    const general =
       profile.status === 'fulfilled' && profile.value.response.ok
         ? (profile.value.data?.general ?? null)
         : null;
-    if (general)
-      general = {
-        ...general,
-        avatar_url: !general.avatar_url
-          ? fallbackAvatar
-          : general.avatar_url.startsWith('local')
-            ? `${publicConfig().manager}/profiles/${id}/avatar`
-            : general.avatar_url,
-      };
     return {
       authenticated: true,
       known: true,

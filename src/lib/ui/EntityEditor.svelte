@@ -17,7 +17,9 @@
   import EntityPicker from './EntityPicker.svelte';
   import GameTagsEditor from './GameTagsEditor.svelte';
   import Icon from './Icon.svelte';
-  import { fallbackImage, fallbackAvatar } from '#lib/config.ts';
+  import { fallbackImage } from '#lib/config.ts';
+  import type { AvatarProfile } from '#lib/avatar.ts';
+  import Avatar from './Avatar.svelte';
   import { track } from '#lib/analytics.ts';
   import { groupTags } from '#lib/tag-groups.ts';
   const { t, formatSize, dateLabel, plural } = useLanguage();
@@ -77,7 +79,7 @@
   let deps = $state<(Related & { optional: boolean })[]>([]);
   let conflicts = $state<Related[]>([]);
   let packMods = $state<(Related & { auto_added: boolean })[]>([]);
-  let authors = $state<(Related & { owner: boolean })[]>([]);
+  let authors = $state<{ id: number; name: string; profile?: AvatarProfile; owner: boolean }[]>([]);
   let originalKey = $state('');
   let editorRevision = $state(0);
   let tagsBusy = $state(false);
@@ -263,12 +265,15 @@
       ...related(data.packMods, entry.mod_id),
       auto_added: entry.auto_added,
     }));
-    authors = Object.entries(data.entity.authors ?? {}).map(([id, author]) => ({
-      id: Number(id),
-      name: data.authors.find((a) => a.id === Number(id))?.username ?? t('Пользователь #{0}', id),
-      logo: data.authors.find((a) => a.id === Number(id))?.avatar_url,
-      owner: Boolean(author.owner),
-    }));
+    authors = Object.entries(data.entity.authors ?? {}).map(([id, author]) => {
+      const profile = data.authors.find((a) => a.id === Number(id));
+      return {
+        id: Number(id),
+        name: profile?.username ?? t('Пользователь #{0}', id),
+        profile,
+        owner: Boolean(author.owner),
+      };
+    });
     baseline = untrack(draft);
   });
   async function run(action: () => Promise<void>, success: string) {
@@ -913,17 +918,15 @@
   }
 </script>
 
-{#snippet relatedImage(logo: string | undefined, avatar = false)}
+{#snippet relatedImage(logo: string | undefined)}
   <img
     class="relation-image"
-    class:avatar
-    src={logo || (avatar ? fallbackAvatar : fallbackImage)}
+    src={logo || fallbackImage}
     alt=""
     loading="lazy"
     onerror={(event) => {
-      const fallback = avatar ? fallbackAvatar : fallbackImage;
-      if (event.currentTarget.getAttribute('src') !== fallback)
-        event.currentTarget.setAttribute('src', fallback);
+      if (event.currentTarget.getAttribute('src') !== fallbackImage)
+        event.currentTarget.setAttribute('src', fallbackImage);
     }}
   />
 {/snippet}
@@ -1376,7 +1379,11 @@
               />
               {#each authors as author (author.id)}<div class="relation">
                   <a href={'/user/' + author.id}>
-                    {@render relatedImage(author.logo, true)}<span>{author.name}</span>
+                    <Avatar
+                      profile={author.profile}
+                      manager={data.config.manager}
+                      size={36}
+                    /><span>{author.name}</span>
                   </a><label class="check">
                     <input type="checkbox" bind:checked={author.owner} />{t('Владелец')}
                   </label><button
@@ -1668,10 +1675,6 @@
     border-radius: 3px;
     background: var(--background);
     flex: none;
-  }
-  .relation-image.avatar {
-    width: 36px;
-    border-radius: 50%;
   }
   .relation button {
     padding: 6px 9px;

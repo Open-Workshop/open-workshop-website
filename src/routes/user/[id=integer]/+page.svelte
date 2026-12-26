@@ -3,6 +3,7 @@
   import { managerClient, checked } from '#lib/api/browser.ts';
   import type { CatalogCard } from '#lib/api/types.ts';
   import Icon from '#lib/ui/Icon.svelte';
+  import Avatar from '#lib/ui/Avatar.svelte';
   import PreviewCard from '#lib/catalog/PreviewCard.svelte';
   const { t, formatNumber, dateLabel, plural } = useLanguage();
   let { data } = $props();
@@ -72,7 +73,7 @@
   </div>
   <div class="profile-top">
     <div class="identity">
-      <img src={p.avatar_url} alt="" />
+      <Avatar profile={p} manager={data.config.manager} size={126} mobileSize={92} framed />
       <div>
         <h1>{p.username}</h1>
         <p class="muted">{p.grade}</p>
@@ -166,13 +167,6 @@
     justify-content: space-between;
     margin-bottom: 20px;
   }
-  .identity img {
-    width: 126px;
-    height: 126px;
-    object-fit: cover;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-  }
   .identity small {
     color: var(--muted);
   }
@@ -239,10 +233,6 @@
     .profile-top {
       align-items: flex-start;
       flex-wrap: wrap;
-    }
-    .identity img {
-      width: 92px;
-      height: 92px;
     }
     .profile-grid {
       grid-template-columns: minmax(0, 1fr);

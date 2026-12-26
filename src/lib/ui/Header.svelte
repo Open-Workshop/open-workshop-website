@@ -7,7 +7,7 @@
   import { catalogKind } from '#lib/catalog/query.ts';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
-  import { fallbackAvatar } from '#lib/config.ts';
+  import Avatar from './Avatar.svelte';
   import { logoutAnalytics } from '#lib/analytics.ts';
   const { t } = useLanguage();
   let { session, config }: { session: Session; config: PublicConfig } = $props();
@@ -139,9 +139,11 @@
       aria-expanded={menu}
       onclick={() => (menu = !menu)}
     >
-      {#if session.authenticated}<img
-          src={session.profile?.avatar_url || fallbackAvatar}
-          alt=""
+      {#if session.authenticated}<Avatar
+          profile={session.profile}
+          manager={config.manager}
+          size={26}
+          mobileSize={24}
         /><span class="desktop-label account-arrow" class:expanded={menu}>
           <Icon name="chevron" size={14} />
         </span>
@@ -152,7 +154,7 @@
       <div class="account-menu" role="navigation" aria-label={t('Аккаунт')}>
         {#if session.authenticated && session.id}
           <a href={'/user/' + session.id}>
-            <img src={session.profile?.avatar_url || fallbackAvatar} alt="" /><strong>
+            <Avatar profile={session.profile} manager={config.manager} size={29} /><strong>
               {session.profile?.username ?? t('Профиль')}
             </strong>
           </a>
@@ -279,18 +281,6 @@
   }
   .account-toggle[aria-expanded='true'] {
     background: var(--control);
-  }
-  .account-toggle img {
-    width: 26px;
-    height: 26px;
-    object-fit: cover;
-    border-radius: 4px;
-  }
-  .account-menu img {
-    width: 29px;
-    height: 29px;
-    object-fit: cover;
-    border-radius: 4px;
   }
   .desktop-label {
     display: flex;
@@ -446,10 +436,6 @@
       top: 100%;
       max-height: 65dvh;
       overflow: auto;
-    }
-    .account-toggle img {
-      width: 24px;
-      height: 24px;
     }
   }
 </style>
