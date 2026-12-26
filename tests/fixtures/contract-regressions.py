@@ -1,6 +1,7 @@
 """Browser regression checks with mock-api.mjs and OW_ISSUE_FIXTURE=1."""
 
 import os
+import re
 from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
@@ -39,7 +40,7 @@ with sync_playwright() as pw:
 
     fixture_api = os.environ.get("OW_FIXTURE_ORIGIN", "http://127.0.0.1:6672")
     assert page.request.put(fixture_api + "/profiles/17/rating", data={"value": -1}).ok
-    assert page.goto(base + "/user/17").status == 200
+    assert page.goto(base + "/user/17", wait_until="networkidle").status == 200
     up = page.get_by_role("button", name="Like", exact=True)
     down = page.get_by_role("button", name="Dislike", exact=True)
     expect(down).to_have_attribute("aria-pressed", "true")
@@ -48,10 +49,23 @@ with sync_playwright() as pw:
     expect(up).to_have_attribute("aria-pressed", "true")
     expect(page.get_by_text("100%", exact=True)).to_be_visible()
     expect(page.get_by_text("92%", exact=True)).to_be_visible()
-    page.reload()
+    page.reload(wait_until="networkidle")
     expect(up).to_have_attribute("aria-pressed", "true")
     expect(page.get_by_text("92%", exact=True)).to_be_visible()
     expect(page.get_by_text("100%", exact=True)).to_be_visible()
+
+    assert page.goto(base + "/mod/3", wait_until="networkidle").ok
+    rating = page.locator(".entity-rating")
+    dislike = rating.get_by_role("button", name="Dislike", exact=True)
+    dislike.click()
+    expect(dislike).to_have_attribute("aria-pressed", "true")
+    expect(dislike).to_have_class(re.compile(r"\bnegative\b"))
+    page.set_viewport_size({"width": 390, "height": 844})
+    expect(dislike).to_be_visible()
+    expect(dislike).to_have_attribute("aria-pressed", "true")
+    dislike.click()
+    expect(dislike).to_have_attribute("aria-pressed", "false")
+    page.set_viewport_size({"width": 1440, "height": 900})
 
     page.locator(".account-toggle").click()
     page.get_by_role("link", name="Manage genres").click()

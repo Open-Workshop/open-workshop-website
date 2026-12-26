@@ -5,6 +5,7 @@
   import type { Session, Mod, Modpack, Game, CatalogCard } from '#lib/api/types.ts';
   import { managerClient, checked } from '#lib/api/browser.ts';
   import Icon from './Icon.svelte';
+  import VoteControl from './VoteControl.svelte';
   import Avatar from './Avatar.svelte';
   import { track } from '#lib/analytics.ts';
   import { groupTags, localizedName } from '#lib/tag-groups.ts';
@@ -65,16 +66,9 @@
   }
   let activeTab = $state('tags');
   let selected = $state<number[]>([]);
-  let selectedVote = $state<number | null>(null);
-  let newRating = $state<number | null>(null);
-  let newCount = $state<number | null>(null);
-  let rating = $derived(newRating ?? item?.rating ?? 0);
-  let count = $derived(newCount ?? item?.votes_count ?? 0);
-  let message = $state('');
   let downloadProgress = $state<{ started: number; total: number } | null>(null);
   let downloading = $state(false);
   let downloadGeneration = 0;
-  let voting = $state(false);
   let previousEntity = '';
   snapshot({
     capture: () => ({ selected: $state.snapshot(selected), activeImage, activeTab }),
@@ -94,14 +88,10 @@
       selected = data.packMods.map((card) => card.id);
       activeImage = 0;
       activeTab = 'tags';
-      message = '';
       downloadProgress = null;
       downloading = false;
       downloadGeneration++;
     }
-    selectedVote = item?.current_vote ?? null;
-    newRating = null;
-    newCount = null;
   });
   let images = $derived(
     data.resources
@@ -128,37 +118,22 @@
   function toggle(id: number) {
     selected = selected.includes(id) ? selected.filter((v) => v !== id) : [...selected, id];
   }
-  async function vote(value: -1 | 1) {
-    if (!data.canVote || voting || !item) return;
-    voting = true;
-    message = '';
-    const key = data.kind + ':' + data.entity.id;
-    const body = { value: (selectedVote === value ? 0 : value) as -1 | 0 | 1 };
-    try {
-      const client = managerClient(config);
-      const response = mod
-        ? checked(
-            await client.PUT('/mods/{mod_id}/rating', {
-              params: { path: { mod_id: mod.id } },
-              body,
-            }),
-          )
-        : checked(
-            await client.PUT('/modpacks/{modpack_id}/rating', {
-              params: { path: { modpack_id: pack!.id } },
-              body,
-            }),
-          );
-      if (key !== data.kind + ':' + data.entity.id) return;
-      selectedVote = body.value;
-      if (response && 'rating' in response) newRating = Number(response.rating);
-      if (response && 'votes_count' in response) newCount = Number(response.votes_count);
-    } catch (cause) {
-      if (key === data.kind + ':' + data.entity.id)
-        message = cause instanceof Error ? cause.message : t('Ошибка сохранения');
-    } finally {
-      voting = false;
-    }
+  async function vote(value: -1 | 0 | 1) {
+    const client = managerClient(config);
+    if (mod)
+      return checked(
+        await client.PUT('/mods/{mod_id}/rating', {
+          params: { path: { mod_id: mod.id } },
+          body: { value },
+        }),
+      );
+    if (pack)
+      return checked(
+        await client.PUT('/modpacks/{modpack_id}/rating', {
+          params: { path: { modpack_id: pack.id } },
+          body: { value },
+        }),
+      );
   }
   async function downloadSelected() {
     if (downloading || !selected.length) return;
@@ -322,7 +297,7 @@
               </button>{/each}
           </div>{/if}
       </div>
-      {#if !pack}<div class="mobile-actions">{@render actions(true)}</div>{/if}
+      {#if !pack}<div class="mobile-actions">{@render actions()}</div>{/if}
       {#if pack}<section class="panel pack-list" id="pack-contents">
           <div class="split-heading">
             <h2>{t('Состав модпака')}</h2>
@@ -376,9 +351,11 @@
         </div>
       </section>
     </div>
-    {#if item}<div class="mobile-rating panel action-panel">{@render ratingSection()}</div>{/if}
     <aside class="right-column">
       <div class="desktop-actions">{@render actions()}</div>
+      {#if item}<section class="panel action-panel entity-rating">
+          {@render ratingSection()}
+        </section>{/if}
       <section class="panel details" id="entity-information">
         {#if game?.genres?.length}
           <div class="info-section genres">
@@ -459,46 +436,36 @@
 </main>
 {#snippet ratingSection()}
   {#if item}
-    <div class="rating">
-      <div>
-        <h3>{t('Рейтинг')}</h3>
-        {#if count > 0}<strong>{rating}%</strong> <span>{t('положительных')}</span><small>
-            {formatNumber(count)}
-            {plural(count, t('оценка'), t('оценки'), t('оценок'))}
-          </small>
-        {:else}<small>{t('Нет оценок')}</small>{/if}
-      </div>
-      <div class="vote-buttons">
-        <button
-          class:active={selectedVote === 1}
-          aria-pressed={selectedVote === 1}
-          title={t('Нравится')}
-          aria-label={t('Нравится')}
-          disabled={!data.canVote || voting}
-          onclick={() => vote(1)}
-        >
-          <Icon name="up" />
-        </button><button
-          class:active={selectedVote === -1}
-          aria-pressed={selectedVote === -1}
-          title={t('Не нравится')}
-          aria-label={t('Не нравится')}
-          disabled={!data.canVote || voting}
-          onclick={() => vote(-1)}
-        >
-          <Icon name="down" />
-        </button>
-      </div>
-    </div>
-    {#if count > 0}<div class="rating-bar"><span style:width={rating + '%'}></span></div>{/if}
-    {#if !session.authenticated}<a class="login-hint" href="/login">
-        <Icon name="user" size={19} />
-        <span><strong>{t('Войдите')}</strong>{t(', чтобы поставить оценку')}</span>
-        <Icon name="chevron" size={16} />
-      </a>{/if}
+    <VoteControl
+      target={data.kind + ':' + item.id}
+      currentVote={item.current_vote}
+      rating={item.rating}
+      count={item.votes_count}
+      allowed={data.canVote}
+      onVote={vote}
+    >
+      {#snippet summary(rating, count)}
+        <div class="rating">
+          <h3>{t('Рейтинг')}</h3>
+          {#if count > 0}<strong>{rating}%</strong> <span>{t('положительных')}</span><small>
+              {formatNumber(count)}
+              {plural(count, t('оценка'), t('оценки'), t('оценок'))}
+            </small>
+          {:else}<small>{t('Нет оценок')}</small>{/if}
+        </div>
+      {/snippet}
+      {#snippet after(rating, count)}
+        {#if count > 0}<div class="rating-bar"><span style:width={rating + '%'}></span></div>{/if}
+        {#if !session.authenticated}<a class="login-hint" href="/login">
+            <Icon name="user" size={19} />
+            <span><strong>{t('Войдите')}</strong>{t(', чтобы поставить оценку')}</span>
+            <Icon name="chevron" size={16} />
+          </a>{/if}
+      {/snippet}
+    </VoteControl>
   {/if}
 {/snippet}
-{#snippet actions(mobile = false)}
+{#snippet actions()}
   <section class="panel action-panel">
     {#if mod}
       <h2>{t('Скачать мод')}</h2>
@@ -536,8 +503,6 @@
     {:else if game}<a class="primary download" href={'/?kind=mod&game=' + game.id}>
         {t('Моды игры')}<Icon name="chevron" />
       </a>{/if}
-    {#if !mobile}{@render ratingSection()}{/if}
-    {#if message}<p class="error-text">{message}</p>{/if}
   </section>
 {/snippet}
 
@@ -590,9 +555,6 @@
   }
   :global(.pswp__button:hover:enabled) {
     background: #ffffff20;
-  }
-  .action-panel.mobile-rating {
-    display: none;
   }
   .dependency-shortcut {
     display: flex;
@@ -725,7 +687,8 @@
     .right-column .info-section:first-of-type {
       border-top: 1px solid var(--border);
     }
-    .right-column .rating {
+    .right-column .entity-rating {
+      margin-top: 8px;
       padding-top: 12px;
       border-top: 1px solid var(--border);
     }
@@ -793,12 +756,6 @@
     flex: 1;
     text-align: left;
   }
-  .rating {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    justify-content: space-between;
-  }
   .rating strong {
     font-size: 24px;
     color: var(--success);
@@ -810,23 +767,6 @@
   .rating span {
     font-size: 13px;
     color: var(--secondary);
-  }
-  .vote-buttons {
-    display: flex;
-    gap: 6px;
-  }
-  .vote-buttons button {
-    width: 42px;
-    height: 37px;
-    padding: 0;
-  }
-  .vote-buttons .active {
-    border-color: var(--success);
-    color: var(--success);
-  }
-  .vote-buttons button.active:last-child {
-    border-color: var(--danger);
-    color: var(--danger);
   }
   .pack-download {
     margin-top: 12px;
@@ -1037,13 +977,8 @@
     .pack-page .gallery {
       order: 2;
     }
-    .action-panel.mobile-rating {
-      display: grid;
+    .entity-rating {
       order: 5;
-    }
-    .mobile-rating .rating {
-      padding: 0;
-      border: 0;
     }
 
     .description-panel {

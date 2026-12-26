@@ -20,7 +20,7 @@ with sync_playwright() as pw:
         page.set_default_timeout(6000)
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
-        assert page.goto(profile).status == 200
+        assert page.goto(profile, wait_until="networkidle").status == 200
         mod = page.locator('.profile-cards .card-button[href="/mod/3"]')
         pack = page.locator('.profile-cards .card-button[href^="/modpack/"]').first
         overlay = page.locator('.sheet-dialog[open]' if mobile else '.inline-preview')
@@ -33,6 +33,8 @@ with sync_playwright() as pw:
                 card.click()
             expect(page).to_have_url(profile)
             expect(overlay).to_have_count(1)
+            if mobile:
+                expect(overlay.locator(".metrics.preview")).to_be_visible()
             expect(card).to_have_attribute('aria-expanded', 'true')
             expect(details).to_have_attribute('href', href)
             expect(details).to_be_in_viewport()
@@ -55,7 +57,7 @@ with sync_playwright() as pw:
             mod.tap()
         details.click()
         expect(page).to_have_url(base + '/mod/3')
-        assert page.goto(base + '/?kind=mod&game=2').status == 200
+        assert page.goto(base + '/?kind=mod&game=2', wait_until='networkidle').status == 200
         for selector in ('.masonry .card-button', '.catalog-table .row-toggle'):
             if 'table' in selector:
                 page.locator('.view-switch button').last.click()

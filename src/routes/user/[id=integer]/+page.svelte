@@ -4,50 +4,27 @@
   import type { CatalogCard } from '#lib/api/types.ts';
   import Icon from '#lib/ui/Icon.svelte';
   import Avatar from '#lib/ui/Avatar.svelte';
+  import VoteControl from '#lib/ui/VoteControl.svelte';
   import PreviewCard from '#lib/catalog/PreviewCard.svelte';
   const { t, formatNumber, dateLabel, plural } = useLanguage();
   let { data } = $props();
   let p = $derived(data.profile.general);
-  let rating = $state<number | null>(null);
-  let votes = $state<number | null>(null);
-  let message = $state('');
-  let voting = $state(false);
-  let selectedVote = $state<number | null>(null);
   let profileRating = $derived(data.profile.rating);
   let selected = $state<CatalogCard | null>(null);
   $effect(() => {
-    profileRating;
+    p.id;
     selected = null;
-    rating = null;
-    votes = null;
-    message = '';
-    selectedVote = profileRating?.current_vote ?? null;
   });
   let canEdit = $derived(
     data.mine || Object.values(data.permission.edit).some((right) => right.value),
   );
-  async function vote(value: 1 | -1) {
-    if (voting || !data.permission.vote_for_reputation.value) return;
-    voting = true;
-    message = '';
-    const target = p.id;
-    const next = selectedVote === value ? 0 : value;
-    try {
-      const result = checked(
-        await managerClient(data.config).PUT('/profiles/{user_id}/rating', {
-          params: { path: { user_id: p.id } },
-          body: { value: next },
-        }),
-      );
-      if (p.id !== target) return;
-      selectedVote = next;
-      rating = result?.rating ?? null;
-      votes = result?.votes_count ?? null;
-    } catch (cause) {
-      if (p.id === target) message = cause instanceof Error ? cause.message : t('Ошибка');
-    } finally {
-      voting = false;
-    }
+  async function vote(value: -1 | 0 | 1) {
+    return checked(
+      await managerClient(data.config).PUT('/profiles/{user_id}/rating', {
+        params: { path: { user_id: p.id } },
+        body: { value },
+      }),
+    );
   }
 </script>
 
@@ -113,33 +90,25 @@
         </span>
       </div>
       {#if profileRating}
-        <h3>{t('Репутация')}</h3>
-        <div class="stat">
-          <strong class="success-text">{rating ?? profileRating.rating}%</strong><span>
-            {formatNumber(votes ?? profileRating.votes_count)}
-            {plural(votes ?? profileRating.votes_count ?? 0, t('голос'), t('голоса'), t('голосов'))}
-          </span>
-        </div>
-        <div class="vote-buttons">
-          <button
-            disabled={!data.permission.vote_for_reputation.value || voting}
-            aria-pressed={selectedVote === 1}
-            class:active={selectedVote === 1}
-            onclick={() => vote(1)}
-            aria-label={t('Нравится')}
-          >
-            <Icon name="up" />
-          </button><button
-            disabled={!data.permission.vote_for_reputation.value || voting}
-            aria-pressed={selectedVote === -1}
-            class:active={selectedVote === -1}
-            onclick={() => vote(-1)}
-            aria-label={t('Не нравится')}
-          >
-            <Icon name="down" />
-          </button>
-        </div>
-        {#if message}<p class="error-text">{message}</p>{/if}
+        <VoteControl
+          target={'profile:' + p.id}
+          currentVote={profileRating.current_vote}
+          rating={profileRating.rating}
+          count={profileRating.votes_count}
+          allowed={data.permission.vote_for_reputation.value}
+          onVote={vote}
+          wide
+        >
+          {#snippet summary(rating, votes)}
+            <h3>{t('Репутация')}</h3>
+            <div class="stat">
+              <strong class="success-text">{rating}%</strong><span>
+                {formatNumber(votes)}
+                {plural(votes, t('голос'), t('голоса'), t('голосов'))}
+              </span>
+            </div>
+          {/snippet}
+        </VoteControl>
       {/if}
     </aside>
     <div class="stack">
@@ -211,10 +180,6 @@
     outline: 1px solid var(--focus);
     outline-offset: -1px;
   }
-  .vote-buttons button.active {
-    border-color: var(--focus);
-    background: var(--control);
-  }
   .stat {
     display: flex;
     align-items: center;
@@ -226,13 +191,6 @@
   }
   .stat span {
     color: var(--muted);
-  }
-  .vote-buttons {
-    display: flex;
-    gap: 8px;
-  }
-  .vote-buttons button {
-    flex: 1;
   }
   hr {
     border: 0;

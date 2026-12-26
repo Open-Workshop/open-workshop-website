@@ -1,9 +1,9 @@
 <script lang="ts">
   import { useLanguage } from '#lib/i18n/context.ts';
   import type { CatalogCard } from '#lib/api/types.ts';
-  import Icon from '#lib/ui/Icon.svelte';
+  import CardMetrics from './CardMetrics.svelte';
   import type { Snippet } from 'svelte';
-  const { t, formatNumber, formatSize } = useLanguage();
+  const { t } = useLanguage();
   let {
     card,
     mobile = false,
@@ -14,15 +14,7 @@
 <div class="preview-content" class:inline={!mobile}>
   {#if mobile}<div>
       <h2>{card.name}</h2>
-      <div class="preview-meta">
-        <span>
-          <Icon name="download" />{formatNumber(card.downloads)}
-        </span>{#if card.kind === 'mod'}<span>
-            <Icon name="archive" />{formatSize(card.sizeDirect)}
-          </span><span><Icon name="package" />{formatSize(card.sizeUnpacked)}</span><span>
-            <Icon name="torrent" />{formatSize(card.sizeTorrent)}
-          </span>{/if}
-      </div>
+      <CardMetrics {card} preview />
     </div>{/if}
   <div class="description">{@html card.shortHtml || t('<p>Описание отсутствует.</p>')}</div>
   {#if actions}
@@ -45,18 +37,6 @@
       opacity: 1;
       transform: none;
     }
-  }
-  .preview-meta {
-    display: flex;
-    gap: 9px;
-    flex-wrap: wrap;
-    color: var(--muted);
-    font-size: 12px;
-  }
-  .preview-meta span {
-    display: flex;
-    align-items: center;
-    gap: 4px;
   }
   .preview-content .description {
     max-height: 340px;

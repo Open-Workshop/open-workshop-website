@@ -7,7 +7,8 @@
     card,
     table = false,
     compact = false,
-  }: { card: CatalogCard; table?: boolean; compact?: boolean } = $props();
+    preview = false,
+  }: { card: CatalogCard; table?: boolean; compact?: boolean; preview?: boolean } = $props();
 </script>
 
 {#if table}
@@ -27,7 +28,7 @@
     {:else}<span>{card.rating ?? 0}%</span>{/if}
   </div>
 {:else}
-  <div class="metrics">
+  <div class="metrics" class:preview>
     <span title={t('Скачивания')}>
       <Icon name="download" size={14} />{formatNumber(card.downloads)}
     </span>
@@ -36,6 +37,9 @@
         </span>{/if}<span title={t('Размер прямого скачивания')}>
         <Icon name="archive" size={13} />{formatSize(card.sizeDirect)}
       </span>
+      {#if preview}<span title={t('Через торрент')}>
+          <Icon name="torrent" size={13} />{formatSize(card.sizeTorrent)}
+        </span>{/if}
     {:else if card.kind === 'game'}<span>
         {formatNumber(card.modsCount)}
         {plural(card.modsCount ?? 0, t('мод'), t('мода'), t('модов'))}
@@ -54,6 +58,10 @@
     color: var(--muted);
     gap: 5px;
     flex-wrap: wrap;
+  }
+  .metrics.preview {
+    justify-content: flex-start;
+    gap: 5px 9px;
   }
   .metrics span,
   .table-metrics span {
