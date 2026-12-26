@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ModalDialog from './ModalDialog.svelte';
   import { tick } from 'svelte';
   import { invalidateAll } from '$app/navigation';
   import { useLanguage } from '#lib/i18n/context.ts';
@@ -63,7 +64,7 @@
       .sort((a, b) => (!a.id ? -1 : !b.id ? 1 : a.title.localeCompare(b.title)));
   });
 
-  let dialog: HTMLDialogElement;
+  let dialog = $state<HTMLDialogElement>(null!);
   let editing = $state<Group>();
   let kind = $state<Kind>('tag');
   let merging = $state(false);
@@ -301,13 +302,7 @@
   </fieldset>
 </section>
 
-<dialog
-  bind:this={dialog}
-  aria-label={title}
-  oncancel={(event) => {
-    if (busy) event.preventDefault();
-  }}
->
+<ModalDialog class="tag-dialog" bind:element={dialog} autoOpen={false} aria-label={title} {busy}>
   <form
     class="stack"
     onsubmit={(e) => {
@@ -414,7 +409,7 @@
       </footer>
     </fieldset>
   </form>
-</dialog>
+</ModalDialog>
 
 <style>
   .tag-editor {
@@ -468,7 +463,7 @@
   summary small {
     margin-inline-start: 5px;
   }
-  dialog {
+  :global(.tag-dialog) {
     background: var(--surface);
     color: var(--text);
     border: 1px solid var(--border);
@@ -477,9 +472,6 @@
     max-height: 92dvh;
     padding: 20px;
     overscroll-behavior: contain;
-  }
-  dialog::backdrop {
-    background: #000a;
   }
   header {
     justify-content: space-between;
@@ -526,7 +518,7 @@
     }
   }
   @media (max-width: 490px) {
-    dialog {
+    :global(.tag-dialog) {
       padding: 14px;
     }
     .lang-field {

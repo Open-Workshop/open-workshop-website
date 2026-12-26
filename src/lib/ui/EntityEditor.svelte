@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ModalDialog from './ModalDialog.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
   import FilePicker from '#lib/ui/FilePicker.svelte';
   import MediaGallery from '#lib/ui/MediaGallery.svelte';
@@ -111,10 +112,6 @@
   let mediaUrl = $state('');
   let mediaType = $state('screenshot');
   let addMediaOpen = $state(false);
-  function openMediaDialog(node: HTMLDialogElement) {
-    node.showModal();
-    return { destroy: () => node.close() };
-  }
   function closeMediaDialog() {
     if (busy) return;
     addMediaOpen = false;
@@ -125,10 +122,6 @@
     errorMessage = false;
   }
   let deleteConfirm = $state(false);
-  let deleteDialog = $state<HTMLDialogElement>();
-  $effect(() => {
-    if (deleteConfirm && deleteDialog && !deleteDialog.open) deleteDialog.showModal();
-  });
   let moderatorUser = $state<{ id: number; name: string } | null>(null);
   let moderatorSet = $state<number | null>(null);
   let moderatorOverride = $state('');
@@ -1468,14 +1461,11 @@
   >
     {#snippet actions()}{@render previewActions()}{/snippet}
   </CatalogPreviewOverlay>{/if}
-{#if canManageMedia && addMediaOpen}<dialog
+{#if canManageMedia && addMediaOpen}<ModalDialog
     class="media-dialog"
     aria-labelledby="media-dialog-title"
-    use:openMediaDialog
-    oncancel={(event) => {
-      event.preventDefault();
-      closeMediaDialog();
-    }}
+    {busy}
+    onDismiss={closeMediaDialog}
   >
     <section class="panel stack media-add">
       <div class="media-dialog-heading">
@@ -1531,15 +1521,12 @@
         </button>
       </div>
     </section>
-  </dialog>{/if}
-{#if deleteConfirm}<dialog
+  </ModalDialog>{/if}
+{#if deleteConfirm}<ModalDialog
     class="modal"
-    bind:this={deleteDialog}
     aria-label={t('Подтверждение удаления')}
-    oncancel={() => (deleteConfirm = false)}
-    onclick={(event) => {
-      if (event.target === event.currentTarget && !busy) deleteConfirm = false;
-    }}
+    {busy}
+    onDismiss={() => (deleteConfirm = false)}
   >
     <div class="panel stack">
       <h2>{t('Удалить')} {data.entity.name}?</h2>
@@ -1554,7 +1541,7 @@
         </button>
       </div>
     </div>
-  </dialog>{/if}
+  </ModalDialog>{/if}
 
 <style>
   .cancel-button {
@@ -1698,17 +1685,17 @@
   .danger {
     color: var(--danger);
   }
-  .modal {
+  :global(.modal) {
     border: 0;
     background: transparent;
     color: inherit;
     width: min(440px, 94%);
     padding: 0;
   }
-  .modal::backdrop {
+  :global(.modal::backdrop) {
     background: #0009;
   }
-  .modal .panel {
+  :global(.modal) .panel {
     max-width: 440px;
   }
   @media (max-width: 744px) {
@@ -2025,7 +2012,7 @@
     margin-bottom: 4px !important;
   }
 
-  .media-dialog {
+  :global(.media-dialog) {
     width: min(520px, calc(100% - 24px));
     max-height: calc(100dvh - 24px);
     border: 0;
@@ -2033,24 +2020,21 @@
     padding: 0;
     color: var(--text);
   }
-  .media-dialog::backdrop {
-    background: #000a;
-  }
   .media-add {
     margin: 0;
     padding: 18px;
     background: var(--surface);
   }
-  .media-dialog-heading {
+  :global(.media-dialog-heading) {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 8px;
   }
-  .media-dialog-heading h2 {
+  :global(.media-dialog-heading) h2 {
     margin: 0;
   }
-  .media-dialog-heading button {
+  :global(.media-dialog-heading) button {
     padding: 6px;
     flex: none;
   }

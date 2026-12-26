@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ModalDialog from './ModalDialog.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
   import { toHtml } from '#lib/description-codec.js';
   import Icon from './Icon.svelte';
@@ -141,7 +142,6 @@
   let index = $derived(active ? all.indexOf(active) : -1);
   let content: HTMLDivElement;
   let source = $state<HTMLElement>();
-  let dialog: HTMLDialogElement;
   let closeButton: HTMLButtonElement;
   let copyRequest = 0;
   function choose(next: string) {
@@ -157,11 +157,6 @@
   function navigate(next: Example) {
     query = '';
     choose(next.name);
-  }
-  function show(node: HTMLDialogElement) {
-    node.showModal();
-    closeButton?.focus({ preventScroll: true });
-    return { destroy: () => node.close() };
   }
   async function copyExample() {
     if (!active) return;
@@ -206,18 +201,11 @@
   {:else}<Icon name={icon} size={17} />{/if}
 {/snippet}
 
-<dialog
-  bind:this={dialog}
-  use:show
+<ModalDialog
   class="guide-dialog"
   aria-label={t('Гайд по форматированию')}
-  oncancel={(event) => {
-    event.preventDefault();
-    onClose();
-  }}
-  onclick={(event) => {
-    if (event.target === dialog) onClose();
-  }}
+  onShow={() => closeButton?.focus({ preventScroll: true })}
+  onDismiss={onClose}
 >
   <section class="guide-panel">
     <header>
@@ -342,10 +330,10 @@
       <span>{t('Отмена')} <kbd>Ctrl+Z</kbd></span><span>{t('Повтор')} <kbd>Ctrl+Shift+Z</kbd></span>
     </footer>
   </section>
-</dialog>
+</ModalDialog>
 
 <style>
-  .guide-dialog {
+  :global(.guide-dialog) {
     width: min(810px, calc(100% - 24px));
     max-height: calc(100dvh / 1.2 - 24px);
     border: 0;
@@ -353,9 +341,6 @@
     background: transparent;
     color: var(--text);
     overflow: hidden;
-  }
-  .guide-dialog::backdrop {
-    background: #000a;
   }
   .guide-panel {
     display: flex;

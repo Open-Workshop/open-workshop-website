@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ModalDialog from './ModalDialog.svelte';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { tick } from 'svelte';
@@ -15,7 +16,7 @@
       (value) => new URL(value).origin,
     ),
   );
-  let dialog: HTMLDialogElement;
+  let dialog = $state<HTMLDialogElement>(null!);
   let destination = $state<URL>();
   let newTab = $state(false);
   let match = $state<Mod | null>(null);
@@ -75,8 +76,11 @@
 
 <svelte:window onclickcapture={intercept} onauxclickcapture={intercept} />
 
-<dialog
-  bind:this={dialog}
+<ModalDialog
+  class="external-dialog"
+  bind:element={dialog}
+  autoOpen={false}
+  onDismiss={close}
   aria-labelledby="external-title"
   aria-describedby="external-notice"
   onclose={() => {
@@ -84,9 +88,6 @@
       request?.abort();
       destination = undefined;
     }
-  }}
-  onclick={(event) => {
-    if (event.target === dialog) close();
   }}
 >
   {#if destination}
@@ -154,10 +155,10 @@
       </footer>
     </section>
   {/if}
-</dialog>
+</ModalDialog>
 
 <style>
-  dialog {
+  :global(.external-dialog) {
     width: min(410px, calc(100% - 24px));
     max-height: calc(100dvh / 1.2 - 24px);
     padding: 0;
@@ -166,9 +167,6 @@
     border: 1px solid var(--line);
     border-radius: 7px;
     box-shadow: 0 16px 48px #0006;
-  }
-  dialog::backdrop {
-    background: #000a;
   }
   section {
     padding: 16px;

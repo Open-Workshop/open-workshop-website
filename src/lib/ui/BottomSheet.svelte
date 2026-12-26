@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ModalDialog from './ModalDialog.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
   import { onMount, untrack, type Snippet } from 'svelte';
   import Icon from './Icon.svelte';
@@ -19,7 +20,7 @@
     footer?: Snippet<[() => void]>;
   } = $props();
 
-  let dialog: HTMLDialogElement;
+  let dialog = $state<HTMLDialogElement>(null!);
   const { t } = useLanguage();
   let content: HTMLElement;
   let controls: HTMLElement;
@@ -110,7 +111,6 @@
   }
 
   onMount(() => {
-    dialog.showModal();
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(controls);
@@ -130,22 +130,12 @@
   });
 </script>
 
-<dialog
-  class="sheet-dialog"
-  class:dragging
-  class:ready
-  class:closing
-  bind:this={dialog}
+<ModalDialog
+  class={['sheet-dialog', { dragging, ready, closing }]}
+  bind:element={dialog}
   aria-label={label}
-  style:height={`${height}px`}
-  oncancel={(event) => {
-    if (event.defaultPrevented) return;
-    event.preventDefault();
-    finishClose();
-  }}
-  onclick={(event) => {
-    if (event.target === dialog) dismiss();
-  }}
+  style={`height: ${height}px`}
+  onDismiss={dismiss}
 >
   <div class="sheet">
     <header class="sheet-controls" bind:this={controls}>
@@ -182,10 +172,10 @@
         {@render footer(dismiss)}
       </footer>{/if}
   </div>
-</dialog>
+</ModalDialog>
 
 <style>
-  .sheet-dialog {
+  :global(.sheet-dialog) {
     position: fixed;
     inset: auto 0 0;
     width: 100%;
@@ -199,14 +189,14 @@
     color: inherit;
     overflow: hidden;
   }
-  .sheet-dialog.ready:not(.dragging) {
+  :global(.sheet-dialog.ready:not(.dragging)) {
     transition: height 220ms cubic-bezier(0.22, 0.61, 0.36, 1);
   }
-  .sheet-dialog::backdrop {
+  :global(.sheet-dialog::backdrop) {
     background: #0009;
     transition: background-color 220ms ease;
   }
-  .sheet-dialog.closing::backdrop {
+  :global(.sheet-dialog.closing::backdrop) {
     background: transparent;
   }
   .sheet {
@@ -239,7 +229,7 @@
   .sheet-grip:hover:enabled {
     background: transparent;
   }
-  .dragging .sheet-grip {
+  :global(.dragging) .sheet-grip {
     cursor: grabbing;
   }
   .sheet-grip span {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ModalDialog from './ModalDialog.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
   import { onMount, tick, untrack } from 'svelte';
   import { Compartment, EditorState, Transaction } from '@codemirror/state';
@@ -113,10 +114,6 @@
     insertionUrl = '';
     insertionError = '';
     rows = columns = 2;
-  }
-  function showDialog(node: HTMLDialogElement) {
-    node.showModal();
-    return { destroy: () => node.close() };
   }
   async function closeInsertion() {
     insertion = null;
@@ -407,14 +404,10 @@
   </div>
 </div>
 
-{#if insertion}<dialog
+{#if insertion}<ModalDialog
     class="format-dialog"
-    use:showDialog
     aria-label={dialogTitle}
-    oncancel={(event) => {
-      event.preventDefault();
-      closeInsertion();
-    }}
+    onDismiss={closeInsertion}
     onkeydown={(event) => {
       if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
         event.preventDefault();
@@ -462,7 +455,7 @@
         <button type="button" class="primary" onclick={applyInsertion}>{t('Вставить')}</button>
       </div>
     </section>
-  </dialog>{/if}
+  </ModalDialog>{/if}
 
 {#if guideOpen}<FormatGuide onClose={() => (guideOpen = false)} />{/if}
 
@@ -672,17 +665,14 @@
     max-height: 540px;
     overflow: auto;
   }
-  .format-dialog {
+  :global(.format-dialog) {
     width: min(440px, calc(100% - 24px));
     padding: 0;
     color: var(--text);
     background: transparent;
     border: 0;
   }
-  .format-dialog::backdrop {
-    background: #000a;
-  }
-  .format-dialog .panel h2 {
+  :global(.format-dialog) .panel h2 {
     margin: 0;
   }
   .table-size {
