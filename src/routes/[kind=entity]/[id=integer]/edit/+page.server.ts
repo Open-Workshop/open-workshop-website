@@ -22,16 +22,24 @@ export const load: PageServerLoad = async (event) => {
         if (!response.pagination.has_next) return items;
       }
     }
+    async function allModerators(game_id: number) {
+      const items = [];
+      for (let page = 0; ; page++) {
+        const result = await manager.GET('/games/{game_id}/mod-moderators', {
+          params: { path: { game_id }, query: { page_size: 50, page } },
+        });
+        if (result.response.status === 401 || result.response.status === 403) return null;
+        const response = unwrap(result);
+        items.push(...response.items);
+        if (!response.pagination.has_next) return items;
+      }
+    }
     const [groups, moderators, rightsSets] = await Promise.all([
       kind === 'game' && 'tags' in entity.permissions.edit && entity.permissions.edit.tags.value
         ? allGroups(id)
         : [],
       kind === 'game' && entity.permissions.edit.authors.value
-        ? manager
-            .GET('/games/{game_id}/mod-moderators', {
-              params: { path: { game_id: id }, query: { page_size: 50 } },
-            })
-            .then(unwrap)
+        ? allModerators(id)
         : null,
       kind === 'game' && entity.permissions.edit.authors.value
         ? manager.GET('/rights-sets').then((result) => (result.response.ok ? result.data : null))
@@ -40,8 +48,9 @@ export const load: PageServerLoad = async (event) => {
     return {
       ...entity,
       groups,
-      moderators: moderators?.items ?? [],
-      rightsSets: rightsSets?.items ?? [],
+      canManageModerators: moderators !== null,
+      moderators: moderators ?? [],
+      rightsSets: moderators ? rightsSets?.items ?? [] : [],
     };
   } catch (cause) {
     failUpstream(cause);

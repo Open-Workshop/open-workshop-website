@@ -34,6 +34,11 @@ with sync_playwright() as pw:
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         footer.locator('.toggle').click()
         page.get_by_role('menuitemradio', name='Русский').click()
+        save_language = page.locator('.language-save')
+        if save_language.is_enabled():
+            save_language.click()
+        else:
+            page.keyboard.press('Escape')
         page.evaluate('window.scrollBy(0, -120)')
         page.wait_for_function("""() =>
             document.querySelector('.site-footer .links').getBoundingClientRect().top >= innerHeight - 1

@@ -1,20 +1,26 @@
 <script lang="ts">
   import { useLanguage } from '#lib/i18n/context.ts';
-  import { languages, languageTag, languageName } from '#lib/i18n/locale.ts';
+  import { languages, languageTag, languageName, type Language } from '#lib/i18n/locale.ts';
   import Icon from './Icon.svelte';
   import LanguageFlag from './LanguageFlag.svelte';
   const { current, choose, t } = useLanguage();
+  let draft = $state<Language>();
 </script>
 
 <aside aria-label={t('Язык интерфейса')} class="language-notice">
   <strong><LanguageFlag code={current()} width={24} />{t('Продолжить на русском?')}</strong>
   <div class="choices">
-    <button class="primary" type="button" onclick={() => choose(current(), 'notice')}>
-      <Icon name="check" size={15} />{t('Да')}
+    <button class="primary" type="button" onclick={() => choose(draft ?? current(), 'notice')}>
+      <Icon name="check" size={15} />{draft ? t('Сохранить') : t('Да')}
     </button>
     {#each languages as code}
       {#if code !== current()}
-        <button type="button" lang={languageTag[code]} onclick={() => choose(code, 'notice')}>
+        <button
+          type="button"
+          lang={languageTag[code]}
+          aria-pressed={draft === code}
+          onclick={() => (draft = draft === code ? undefined : code)}
+        >
           <LanguageFlag {code} width={18} />{languageName[code]}
         </button>
       {/if}
@@ -54,6 +60,10 @@
     color: var(--link-hover);
     border-color: #42454e;
     background: transparent;
+  }
+  button[aria-pressed='true'] {
+    border-color: var(--link);
+    background: var(--control);
   }
   button:not(.primary):hover {
     background: var(--control);

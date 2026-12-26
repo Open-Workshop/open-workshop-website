@@ -227,6 +227,11 @@ with sync_playwright() as pw:
     for locale, group_title, genre in [('English', 'Versions', 'strategy'), ('简体中文', '版本', '策略'), ('Русский', 'Версии', 'Стратегия')]:
         page.locator('footer .language button.toggle').click()
         page.get_by_role('menuitemradio', name=locale).click()
+        save_language = page.locator('.language-save')
+        if save_language.is_enabled():
+            save_language.click()
+        else:
+            page.keyboard.press('Escape')
         page.locator('.tag-group summary').filter(has_text=group_title).wait_for()
         assert 'game=2&tags=3' in page.locator('.tag-group a').filter(has_text='1.6').get_attribute('href')
         genre_link = page.locator('.genres a').filter(has_text=genre)
@@ -242,6 +247,11 @@ with sync_playwright() as pw:
     for locale, genre in [('简体中文', '策略'), ('English', 'strategy'), ('Русский', 'Стратегия')]:
         page.locator('.site-footer .toggle').click()
         page.get_by_role('menuitemradio', name=locale).click()
+        save_language = page.locator('.language-save')
+        if save_language.is_enabled():
+            save_language.click()
+        else:
+            page.keyboard.press('Escape')
         assert page.get_by_role('checkbox', name=genre, exact=True).is_checked()
         assert 'genres=1' in page.url
     page.remove_listener('request', track_genres)

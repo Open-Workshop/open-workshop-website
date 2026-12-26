@@ -333,10 +333,12 @@ export const translations = {
   'Найти пользователя': ['Find a user', '搜索用户'],
   Владелец: ['Owner', '所有者'],
   'Модераторы модов игры': ['Game mod moderators', '游戏模组管理员'],
-  'Права модераторов применяются сразу.': [
-    'Moderator permissions take effect immediately.',
-    '管理员权限立即生效。',
+  'Права модераторов вступят в силу после сохранения.': [
+    'Moderator permissions take effect after saving.',
+    '保存后管理员权限才会生效。',
   ],
+  'Удалить модератора': ['Remove moderator', '移除管理员'],
+  'Применить к черновику': ['Apply to draft', '应用到草稿'],
   'Пользователь #': ['User #', '用户 #'],
   Изменить: ['Edit', '编辑'],
   'Выбрать модератора': ['Choose a moderator', '选择管理员'],
@@ -837,6 +839,7 @@ export const translations = {
   Права: ['Permissions', '权限'],
   'Удаление аккаунта': ['Delete account', '删除账户'],
   'Новый аватар': ['New avatar', '新头像'],
+  'Отменить удаление': ['Undo removal', '撤销移除'],
   'Удалить аватар': ['Remove avatar', '移除头像'],
   'Имя пользователя': ['Username', '用户名'],
   'О себе': ['Bio', '个人简介'],
@@ -867,8 +870,6 @@ export const translations = {
     'Check the username and bio length.',
     '请检查用户名和简介长度。',
   ],
-  'Удалить текущий аватар?': ['Remove your current avatar?', '要移除当前头像吗？'],
-  'Аватар удалён': ['Avatar removed', '头像已移除'],
   'Пароли не совпадают или слишком короткие': [
     'Passwords don’t match or are too short',
     '两次输入的密码不一致或密码过短',

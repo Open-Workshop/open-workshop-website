@@ -123,9 +123,26 @@
     errorMessage = false;
   }
   let deleteConfirm = $state(false);
+  type Moderator = Omit<PageData['moderators'][number], 'rights_set_id'> & {
+    rights_set_id: number | null;
+  };
+  let moderators = $state<Moderator[]>([]);
   let moderatorUser = $state<{ id: number; name: string } | null>(null);
   let moderatorSet = $state<number | null>(null);
   let moderatorOverride = $state('');
+  let moderatorPending = $derived.by(() => {
+    if (!moderatorUser || !game || !data.canManageModerators) return null;
+    const user_id = moderatorUser.id;
+    const current = moderators.find((entry) => entry.user_id === user_id);
+    const permissions_override = moderatorOverride.trim() || null;
+    if (
+      current &&
+      current.rights_set_id === moderatorSet &&
+      current.permissions_override === permissions_override
+    )
+      return null;
+    return { ...current, game_id: game.id, user_id, rights_set_id: moderatorSet, permissions_override };
+  });
   let graphConflicts = $state<string[]>([]);
   let graphChecked = $state(false);
   let graphMessage = $state('');
@@ -200,6 +217,11 @@
       conflicts: conflicts.map((c) => c.id),
       packMods: packMods.map(({ id, auto_added }) => ({ id, auto_added })),
       authors: authors.map(({ id, owner }) => ({ id, owner })),
+      moderators: moderators.map(({ user_id, rights_set_id, permissions_override }) => ({
+        user_id,
+        rights_set_id,
+        permissions_override,
+      })),
     };
   }
   let mediaDirty = $derived(
@@ -208,7 +230,10 @@
   );
   let dirty = $derived(
     Boolean(baseline) &&
-      (JSON.stringify(draft()) !== JSON.stringify(baseline) || archive !== null || mediaDirty),
+      (JSON.stringify(draft()) !== JSON.stringify(baseline) ||
+        archive !== null ||
+        mediaDirty ||
+        moderatorPending !== null),
   );
   let pendingMedia = $derived(mediaFile !== null || mediaUrl.trim() !== '');
   beforeNavigate((navigation) => {
@@ -263,6 +288,11 @@
       ...author,
       name: author.profile?.username ?? t('Пользователь #{0}', author.id),
     }));
+    moderators = data.moderators.map((moderator) => ({
+      ...moderator,
+      permissions_override: moderator.permissions_override ?? null,
+    }));
+    resetModerator();
     baseline = untrack(draft);
   });
   async function run(action: () => Promise<void>, success: string) {
@@ -292,6 +322,7 @@
       errorMessage = true;
       return;
     }
+    if (moderatorPending) stageModerator();
     await run(async () => {
       const id = data.entity.id;
       if (canManageMedia && mediaDirty) {
@@ -522,6 +553,42 @@
                 }),
               );
           }
+      }
+      if (game && data.canManageModerators) {
+        const saved = new Map(data.moderators.map((moderator) => [moderator.user_id, moderator]));
+        const previous = new Map(
+          original.moderators.map((moderator) => [moderator.user_id, moderator]),
+        );
+        for (const moderator of moderators) {
+          const { user_id, rights_set_id, permissions_override } = moderator;
+          const before = previous.get(user_id);
+          const stored = saved.get(user_id);
+          if (
+            before?.rights_set_id === rights_set_id &&
+            before?.permissions_override === permissions_override
+          )
+            continue;
+          if (
+            stored?.rights_set_id === rights_set_id &&
+            (stored.permissions_override ?? null) === permissions_override
+          )
+            continue;
+          checked(
+            await client.PUT('/games/{game_id}/mod-moderators/{user_id}', {
+              params: { path: { game_id: id, user_id } },
+              body: { rights_set_id, permissions_override },
+            }),
+          );
+        }
+        for (const user_id of previous.keys()) {
+          if (!saved.has(user_id) || moderators.some((moderator) => moderator.user_id === user_id))
+            continue;
+          checked(
+            await client.DELETE('/games/{game_id}/mod-moderators/{user_id}', {
+              params: { path: { game_id: id, user_id } },
+            }),
+          );
+        }
       }
       if (archive && mod && allowed('new_version')) {
         await uploadFile(
@@ -878,32 +945,18 @@
           t(' Не включены зависимости: ') + excluded.map((node) => node.mod_name).join(', ') + '.';
     }, '');
   }
-  async function setModerator() {
-    if (!moderatorUser) return;
-    const user_id = moderatorUser.id;
-    await run(async () => {
-      checked(
-        await client.PUT('/games/{game_id}/mod-moderators/{user_id}', {
-          params: { path: { game_id: data.entity.id, user_id } },
-          body: { rights_set_id: moderatorSet, permissions_override: moderatorOverride || null },
-        }),
-      );
-      moderatorUser = null;
-      moderatorSet = null;
-      moderatorOverride = '';
-      await invalidateAll();
-    }, t('Права модератора обновлены'));
+  function resetModerator() {
+    moderatorUser = null;
+    moderatorSet = null;
+    moderatorOverride = '';
   }
-  async function removeModerator(user_id: number) {
-    if (!confirm(t('Удалить модератора игры?'))) return;
-    await run(async () => {
-      checked(
-        await client.DELETE('/games/{game_id}/mod-moderators/{user_id}', {
-          params: { path: { game_id: data.entity.id, user_id } },
-        }),
-      );
-      await invalidateAll();
-    }, t('Модератор удалён'));
+  function stageModerator() {
+    const moderator = moderatorPending;
+    if (!moderator || busy) return;
+    moderators = moderators.some((entry) => entry.user_id === moderator.user_id)
+      ? moderators.map((entry) => (entry.user_id === moderator.user_id ? moderator : entry))
+      : [...moderators, moderator];
+    resetModerator();
   }
 </script>
 
@@ -1382,14 +1435,14 @@
                   </button>
                 </div>{/each}
             </section>{/if}
-          {#if game && allowed('authors')}<section class="panel stack">
+          {#if game && data.canManageModerators}<section class="panel stack">
               <h2>{t('Модераторы модов игры')}</h2>
-              <p class="muted">{t('Права модераторов применяются сразу.')}</p>
-              {#each data.moderators as moderator (moderator.user_id)}<div class="relation">
+              <p class="muted">{t('Права модераторов вступят в силу после сохранения.')}</p>
+              {#each moderators as moderator (moderator.user_id)}<div class="relation">
                   <a href={'/user/' + moderator.user_id}>
                     {t('Пользователь #')}{moderator.user_id} · {data.rightsSets.find(
                       (set) => set.id === moderator.rights_set_id,
-                    )?.name ?? moderator.rights_set_id}
+                    )?.name ?? moderator.rights_set_id ?? t('По умолчанию')}
                   </a><button
                     onclick={() => {
                       moderatorUser = { id: moderator.user_id, name: '#' + moderator.user_id };
@@ -1399,20 +1452,27 @@
                   >
                     {t('Изменить')}
                   </button><button
-                    onclick={() => removeModerator(moderator.user_id)}
+                    aria-label={t('Удалить модератора') + ' #' + moderator.user_id}
+                    onclick={() => {
+                      moderators = moderators.filter(
+                        (entry) => entry.user_id !== moderator.user_id,
+                      );
+                      if (moderatorUser?.id === moderator.user_id) resetModerator();
+                    }}
                     disabled={busy}
                   >
                     ×
                   </button>
                 </div>{/each}{#if moderatorUser}<p>
-                  {moderatorUser.name} <button onclick={() => (moderatorUser = null)}>×</button>
+                  {moderatorUser.name} <button onclick={resetModerator}>×</button>
                 </p>{:else}<EntityPicker
                   config={data.config}
                   kind="profile"
                   placeholder={t('Выбрать модератора')}
+                  excludedIds={moderators.map((entry) => entry.user_id)}
                   onselect={(v) => (moderatorUser = v)}
                 />{/if}<label class="form-field">
-                <span>{t('Набор прав')}</span><select bind:value={moderatorSet}>
+                <span>{t('Набор прав')}</span><select bind:value={moderatorSet} disabled={!moderatorUser || busy}>
                   <option value={null}>
                     {t('По умолчанию')}
                   </option>{#each data.rightsSets as set}<option value={set.id}>
@@ -1422,9 +1482,10 @@
               </label><label class="form-field">
                 <span>{t('Индивидуальные права')}</span><textarea
                   rows="3"
-                  bind:value={moderatorOverride}></textarea>
-              </label><button onclick={setModerator} disabled={!moderatorUser || busy}>
-                {t('Сохранить модератора')}
+                  bind:value={moderatorOverride}
+                  disabled={!moderatorUser || busy}></textarea>
+              </label><button onclick={stageModerator} disabled={!moderatorPending || busy}>
+                {t('Применить к черновику')}
               </button>
             </section>{/if}
         {/if}

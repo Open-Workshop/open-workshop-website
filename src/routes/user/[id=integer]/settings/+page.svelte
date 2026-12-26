@@ -20,6 +20,7 @@
   let password = $state('');
   let passwordRepeat = $state('');
   let avatar = $state<File | null>(null);
+  let avatarRemoved = $state(false);
   let rightsId = $state<number | null>(null);
   let rightsOverride = $state('');
   let admin = $state(false);
@@ -37,7 +38,8 @@
         about !== (p.about ?? '') ||
         grade !== (p.grade ?? '') ||
         muteUntil !== (p.mute_until?.slice(0, 16) ?? '') ||
-        avatar !== null),
+        avatar !== null ||
+        avatarRemoved),
   );
   let rightsDirty = $derived(
     initialized > 0 &&
@@ -55,6 +57,7 @@
     if (initialized === p.id) return;
     initialized = p.id;
     avatar = null;
+    avatarRemoved = false;
     password = '';
     passwordRepeat = '';
     deleting = false;
@@ -95,19 +98,21 @@
       return;
     }
     return run(async () => {
-      checked(
-        await client.PATCH('/profiles/{user_id}', {
-          params: { path: { user_id: p.id } },
-          body: {
-            ...(edit.nickname.value ? { username } : {}),
-            ...(edit.description.value ? { about } : {}),
-            ...(edit.grade.value ? { grade } : {}),
-            ...(edit.mute.value
-              ? { mute_until: muteUntil ? new Date(muteUntil).toISOString() : null }
-              : {}),
-          },
-        }),
-      );
+      const body = {
+        ...(edit.nickname.value && username !== p.username ? { username } : {}),
+        ...(edit.description.value && about !== (p.about ?? '') ? { about } : {}),
+        ...(edit.grade.value && grade !== (p.grade ?? '') ? { grade } : {}),
+        ...(edit.mute.value && muteUntil !== (p.mute_until?.slice(0, 16) ?? '')
+          ? { mute_until: muteUntil ? new Date(muteUntil).toISOString() : null }
+          : {}),
+      };
+      if (Object.keys(body).length)
+        checked(
+          await client.PATCH('/profiles/{user_id}', {
+            params: { path: { user_id: p.id } },
+            body,
+          }),
+        );
       if (avatar && edit.avatar.value) {
         await uploadFile(
           data.config,
@@ -119,6 +124,12 @@
           },
         );
         avatar = null;
+      } else if (avatarRemoved && edit.avatar.value) {
+        const response = await client.DELETE('/profiles/{user_id}/avatar', {
+          params: { path: { user_id: p.id } },
+        });
+        if (response.response.status !== 404) checked(response);
+        avatarRemoved = false;
       }
       track('profile_updated', {
         section: 'profile',
@@ -126,15 +137,6 @@
         scope: data.mine ? 'self' : 'other',
       });
     });
-  }
-  function removeAvatar() {
-    if (!confirm(t('Удалить текущий аватар?'))) return;
-    return run(async () => {
-      checked(
-        await client.DELETE('/profiles/{user_id}/avatar', { params: { path: { user_id: p.id } } }),
-      );
-      avatar = null;
-    }, t('Аватар удалён'));
   }
   function savePassword() {
     return run(async () => {
@@ -210,15 +212,27 @@
       {#if tab === 'profile'}<section class="panel stack">
           <h2>{t('Профиль')}</h2>
           <div class="avatar-row">
-            <Avatar profile={p} manager={data.config.manager} size={96} mobileSize={72} />
+            <Avatar
+              profile={avatarRemoved ? { ...p, avatar_url: null } : p}
+              manager={data.config.manager}
+              size={96}
+              mobileSize={72}
+            />
             <div class="stack">
               {#if edit.avatar.value}<FilePicker
                   label={t('Новый аватар')}
                   accept="image/*"
                   bind:file={avatar}
-                  disabled={busy}
-                />{#if p.avatar_url}<button disabled={busy} onclick={removeAvatar}>
-                    {t('Удалить аватар')}
+                  disabled={busy || avatarRemoved}
+                />{#if p.avatar_url}<button
+                    type="button"
+                    disabled={busy}
+                    onclick={() => {
+                      avatarRemoved = !avatarRemoved;
+                      if (avatarRemoved) avatar = null;
+                    }}
+                  >
+                    {avatarRemoved ? t('Отменить удаление') : t('Удалить аватар')}
                   </button>{/if}{/if}
             </div>
           </div>

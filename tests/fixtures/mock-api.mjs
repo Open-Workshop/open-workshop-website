@@ -72,7 +72,7 @@ const user = {
   id: 17,
   username: 'Workshop author',
   about: '[b]RimWorld[/b] mod author.',
-  avatar_url: '',
+  avatar_url: process.env.OW_ISSUE_FIXTURE === '1' ? logo(3) : '',
   grade: 'Моддер',
   comments: 23,
   author_mods: 5,
@@ -122,6 +122,7 @@ if (process.env.OW_ISSUE_FIXTURE === '1') {
 
 let nextId = 9000000;
 let profileVote = -1;
+let moderators = [];
 const uploads = new Map();
 const uploadedFiles = new Map();
 const games = [game];
@@ -579,7 +580,35 @@ const server = createServer(async (req, res) => {
   }
   if (path === '/rights-sets')
     return send(list([{ id: 1, name: 'Default', permissions: '', is_default: true }], url));
-  if (/^\/games\/\d+\/mod-moderators$/.test(path)) return send(list([], url));
+  if (/^\/games\/\d+\/mod-moderators$/.test(path))
+    return send(
+      list(
+        moderators.filter((item) => item.game_id === Number(path.split('/')[2])),
+        url,
+      ),
+    );
+  if (/^\/games\/\d+\/mod-moderators\/\d+$/.test(path)) {
+    if (!auth) return send({}, 403);
+    const [, , game, , user] = path.split('/');
+    const game_id = Number(game);
+    const user_id = Number(user);
+    moderators = moderators.filter((item) => item.game_id !== game_id || item.user_id !== user_id);
+    if (req.method === 'PUT')
+      moderators.push({
+        game_id,
+        user_id,
+        rights_set_id: body.rights_set_id ?? 1,
+        permissions_override: body.permissions_override,
+      });
+    res.writeHead(204).end();
+    return;
+  }
+  if (path === '/profiles/17/avatar' && req.method === 'DELETE') {
+    if (!auth) return send({}, 403);
+    user.avatar_url = '';
+    res.writeHead(204).end();
+    return;
+  }
   if (path === '/profiles') return send(list([user], url));
   if (/^\/profiles\/\d+$/.test(path)) {
     if (req.method === 'PATCH') Object.assign(user, body);
