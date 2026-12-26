@@ -7,7 +7,7 @@
   import Icon from './Icon.svelte';
   import Avatar from './Avatar.svelte';
   import { track } from '#lib/analytics.ts';
-  import { groupTags } from '#lib/tag-groups.ts';
+  import { groupTags, localizedName } from '#lib/tag-groups.ts';
   import { snapshot } from '$app/navigation';
   import { onDestroy } from 'svelte';
   import { createImageViewer } from './image-viewer';
@@ -380,6 +380,18 @@
     <aside class="right-column">
       <div class="desktop-actions">{@render actions()}</div>
       <section class="panel details" id="entity-information">
+        {#if game?.genres?.length}
+          <div class="info-section genres">
+            <h3>{t('Жанры')}</h3>
+            <div class="chips">
+              {#each game.genres as genre (genre.id)}
+                <a class="tag" href={'/?kind=game&genres=' + genre.id}>
+                  {localizedName(genre, language())}
+                </a>
+              {/each}
+            </div>
+          </div>
+        {/if}
         <div class="mobile-tabs" role="navigation" aria-label={t('Информация')}>
           {#each [['tags', t('Теги')], ['authors', t('Авторы')], ...(mod ? [['dependencies', t('Зависимости') + (mandatoryDependencies ? ' (' + mandatoryDependencies + ')' : '')], ['conflicts', t('Конфликты')], ['plugins', t('Плагины')]] : []), ...(sourceLinks.length ? [['links', t('Ссылки')]] : [])] as [key, label]}<button
               class:active={activeTab === key}
@@ -1130,6 +1142,7 @@
     .info-section {
       display: none;
     }
+    .info-section.genres,
     .info-section.active {
       display: grid;
     }

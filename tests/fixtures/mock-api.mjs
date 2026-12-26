@@ -19,8 +19,13 @@ const resource = (id, owner_type = 'mods') => ({
   sort_order: 0,
   url: logo(id),
 });
+const genres = [
+  { id: 1, name: 'strategy', language: 'en', translations: { ru: 'Стратегия', zh: '策略' } },
+  { id: 2, name: 'simulation', language: 'en', translations: { ru: 'Симулятор', zh: '模拟' } },
+];
 const game = {
   ...source.detail.game,
+  genres: [genres[0]],
   id: 2,
   name: 'RimWorld',
   type: 'game',
@@ -520,16 +525,19 @@ const server = createServer(async (req, res) => {
   }
   if (path === '/transfer/prepare') return send({ retry_interval_ms: 100 });
   if (path === '/profiles/99') return send({ detail: 'Profile unavailable' }, 404);
-  if (path === '/genres')
+  if (path === '/genres') {
+    const term = url.searchParams.get('name')?.toLowerCase() ?? '';
     return send(
       list(
-        [
-          { id: 1, name: 'Стратегия' },
-          { id: 2, name: 'Симулятор' },
-        ],
+        genres.filter((genre) =>
+          [genre.name, ...Object.values(genre.translations)].some((name) =>
+            name.toLowerCase().includes(term),
+          ),
+        ),
         url,
       ),
     );
+  }
   if (path === '/rights-sets')
     return send(list([{ id: 1, name: 'Default', permissions: '', is_default: true }], url));
   if (/^\/games\/\d+\/mod-moderators$/.test(path)) return send(list([], url));

@@ -224,13 +224,24 @@ with sync_playwright() as pw:
     assert version.is_visible()
     assert 'game=2&tags=3' in version.get_attribute('href')
     assert main_tags.get_by_role('link', name='1.6', exact=True).count() == 0
-    for locale, group_title in [('English', 'Versions'), ('简体中文', '版本'), ('Русский', 'Версии')]:
+    for locale, group_title, genre in [('English', 'Versions', 'strategy'), ('简体中文', '版本', '策略'), ('Русский', 'Версии', 'Стратегия')]:
         page.locator('footer .language button.toggle').click()
         page.get_by_role('menuitemradio', name=locale).click()
         page.locator('.tag-group summary').filter(has_text=group_title).wait_for()
         assert 'game=2&tags=3' in page.locator('.tag-group a').filter(has_text='1.6').get_attribute('href')
+        genre_link = page.locator('.genres a').filter(has_text=genre)
+        assert genre_link.get_attribute('href') == '/?kind=game&genres=1'
+    genre_link.click()
+    page.wait_for_url('**/?kind=game&genres=1')
+    assert page.get_by_role('checkbox', name='Стратегия').is_checked()
     assert page.goto(base + "/game/2/edit").status == 200
     page.locator(".cm-content").wait_for(state="attached")
+    page.get_by_role("button", name="Параметры", exact=True).click()
+    assert page.locator("button.tag").filter(has_text="Стратегия").is_visible()
+    page.get_by_placeholder("Добавить жанр").fill("模拟")
+    page.get_by_role("option").filter(has_text="Симулятор").click()
+    assert page.locator("button.tag").filter(has_text="Симулятор").is_visible()
+    page.locator("button.tag").filter(has_text="Симулятор").click()
     page.get_by_role("button", name="Теги игры").click()
     page.get_by_role("heading", name="Теги игры").wait_for()
     page.get_by_role("button",name="Тег",exact=True).click()

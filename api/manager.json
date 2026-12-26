@@ -34,6 +34,29 @@
               "type": "integer",
               "title": "Game Id"
             }
+          },
+          {
+            "name": "x-tag-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Display genres, tags and groups in this language if translated.",
+              "title": "X-Tag-Language"
+            },
+            "description": "Display genres, tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -158,10 +181,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Display tags and groups in this language if translated.",
+              "description": "Display genres, tags and groups in this language if translated.",
               "title": "X-Tag-Language"
             },
-            "description": "Display tags and groups in this language if translated."
+            "description": "Display genres, tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -257,10 +280,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Display tags and groups in this language if translated.",
+              "description": "Display genres, tags and groups in this language if translated.",
               "title": "X-Tag-Language"
             },
-            "description": "Display tags and groups in this language if translated."
+            "description": "Display genres, tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -339,6 +362,29 @@
               "title": "Only Ids"
             },
             "description": "Return only genre IDs instead of full genre objects."
+          },
+          {
+            "name": "x-tag-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Display genres, tags and groups in this language if translated.",
+              "title": "X-Tag-Language"
+            },
+            "description": "Display genres, tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -546,10 +592,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Display tags and groups in this language if translated.",
+              "description": "Display genres, tags and groups in this language if translated.",
               "title": "X-Tag-Language"
             },
-            "description": "Display tags and groups in this language if translated."
+            "description": "Display genres, tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -894,10 +940,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Display tags and groups in this language if translated.",
+              "description": "Display genres, tags and groups in this language if translated.",
               "title": "X-Tag-Language"
             },
-            "description": "Display tags and groups in this language if translated."
+            "description": "Display genres, tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -2420,10 +2466,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Display tags and groups in this language if translated.",
+              "description": "Display genres, tags and groups in this language if translated.",
               "title": "X-Tag-Language"
             },
-            "description": "Display tags and groups in this language if translated."
+            "description": "Display genres, tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -3124,10 +3170,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Display tags and groups in this language if translated.",
+              "description": "Display genres, tags and groups in this language if translated.",
               "title": "X-Tag-Language"
             },
-            "description": "Display tags and groups in this language if translated."
+            "description": "Display genres, tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -3232,10 +3278,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Display tags and groups in this language if translated.",
+              "description": "Display genres, tags and groups in this language if translated.",
               "title": "X-Tag-Language"
             },
-            "description": "Display tags and groups in this language if translated."
+            "description": "Display genres, tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -5115,10 +5161,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Display tags and groups in this language if translated.",
+              "description": "Display genres, tags and groups in this language if translated.",
               "title": "X-Tag-Language"
             },
-            "description": "Display tags and groups in this language if translated."
+            "description": "Display genres, tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -6479,10 +6525,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Display tags and groups in this language if translated.",
+              "description": "Display genres, tags and groups in this language if translated.",
               "title": "X-Tag-Language"
             },
-            "description": "Display tags and groups in this language if translated."
+            "description": "Display genres, tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -7130,10 +7176,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Display tags and groups in this language if translated.",
+              "description": "Display genres, tags and groups in this language if translated.",
               "title": "X-Tag-Language"
             },
-            "description": "Display tags and groups in this language if translated."
+            "description": "Display genres, tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -8686,10 +8732,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Display tags and groups in this language if translated.",
+              "description": "Display genres, tags and groups in this language if translated.",
               "title": "X-Tag-Language"
             },
-            "description": "Display tags and groups in this language if translated."
+            "description": "Display genres, tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -10208,10 +10254,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Case-insensitive substring filter for the genre name.",
+              "description": "Case-insensitive substring filter across all names and translations.",
               "title": "Name"
             },
-            "description": "Case-insensitive substring filter for the genre name."
+            "description": "Case-insensitive substring filter across all names and translations."
           },
           {
             "name": "ids",
@@ -10226,6 +10272,29 @@
               "title": "Ids"
             },
             "description": "Limit results to these genre IDs."
+          },
+          {
+            "name": "x-tag-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Display genres, tags and groups in this language if translated.",
+              "title": "X-Tag-Language"
+            },
+            "description": "Display genres, tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -10388,6 +10457,115 @@
               }
             }
           },
+          "409": {
+            "description": "A source name or translation conflicts with another genre.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "URI that identifies the problem type.",
+                      "title": "Type"
+                    },
+                    "title": {
+                      "description": "Short human-readable summary.",
+                      "title": "Title",
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "HTTP status code for the problem response.",
+                      "maximum": 599,
+                      "minimum": 100,
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "description": "Human-readable explanation.",
+                      "title": "Detail",
+                      "type": "string"
+                    },
+                    "instance": {
+                      "description": "URI that identifies this specific occurrence.",
+                      "title": "Instance",
+                      "type": "string"
+                    },
+                    "code": {
+                      "description": "Stable machine-readable error code.",
+                      "title": "Code",
+                      "type": "string"
+                    },
+                    "context": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": true,
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Extra structured context for troubleshooting.",
+                      "title": "Context"
+                    },
+                    "trace_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Tracing identifier.",
+                      "title": "Trace Id"
+                    },
+                    "request_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Request identifier.",
+                      "title": "Request Id"
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "status",
+                    "detail",
+                    "instance",
+                    "code"
+                  ],
+                  "title": "ProblemDetails",
+                  "type": "object"
+                },
+                "example": {
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "This genre name is already in use for this language.",
+                  "instance": "",
+                  "code": "GENRE_NAME_CONFLICT"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -10418,6 +10596,29 @@
               "type": "integer",
               "title": "Genre Id"
             }
+          },
+          {
+            "name": "x-tag-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Display genres, tags and groups in this language if translated.",
+              "title": "X-Tag-Language"
+            },
+            "description": "Display genres, tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -10557,7 +10758,7 @@
           "Genre"
         ],
         "summary": "Update genre",
-        "description": "Updates the genre name. Admin privileges are required.",
+        "description": "Updates the genre name or translations. Admin privileges are required.",
         "operationId": "patch_genre_genres__genre_id__patch",
         "parameters": [
           {
@@ -10800,6 +11001,115 @@
                   "detail": "Genre not found.",
                   "instance": "",
                   "code": "GENRE_NOT_FOUND"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A source name or translation conflicts with another genre.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "URI that identifies the problem type.",
+                      "title": "Type"
+                    },
+                    "title": {
+                      "description": "Short human-readable summary.",
+                      "title": "Title",
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "HTTP status code for the problem response.",
+                      "maximum": 599,
+                      "minimum": 100,
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "description": "Human-readable explanation.",
+                      "title": "Detail",
+                      "type": "string"
+                    },
+                    "instance": {
+                      "description": "URI that identifies this specific occurrence.",
+                      "title": "Instance",
+                      "type": "string"
+                    },
+                    "code": {
+                      "description": "Stable machine-readable error code.",
+                      "title": "Code",
+                      "type": "string"
+                    },
+                    "context": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": true,
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Extra structured context for troubleshooting.",
+                      "title": "Context"
+                    },
+                    "trace_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Tracing identifier.",
+                      "title": "Trace Id"
+                    },
+                    "request_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Request identifier.",
+                      "title": "Request Id"
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "status",
+                    "detail",
+                    "instance",
+                    "code"
+                  ],
+                  "title": "ProblemDetails",
+                  "type": "object"
+                },
+                "example": {
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "This genre name is already in use for this language.",
+                  "instance": "",
+                  "code": "GENRE_NAME_CONFLICT"
                 }
               },
               "application/json": {
@@ -11210,10 +11520,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Display tags and groups in this language if translated.",
+              "description": "Display genres, tags and groups in this language if translated.",
               "title": "X-Tag-Language"
             },
-            "description": "Display tags and groups in this language if translated."
+            "description": "Display genres, tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -12466,10 +12776,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Display tags and groups in this language if translated.",
+              "description": "Display genres, tags and groups in this language if translated.",
               "title": "X-Tag-Language"
             },
-            "description": "Display tags and groups in this language if translated."
+            "description": "Display genres, tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -13654,10 +13964,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Display tags and groups in this language if translated.",
+              "description": "Display genres, tags and groups in this language if translated.",
               "title": "X-Tag-Language"
             },
-            "description": "Display tags and groups in this language if translated."
+            "description": "Display genres, tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -13978,10 +14288,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Display tags and groups in this language if translated.",
+              "description": "Display genres, tags and groups in this language if translated.",
               "title": "X-Tag-Language"
             },
-            "description": "Display tags and groups in this language if translated."
+            "description": "Display genres, tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -14972,10 +15282,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Display tags and groups in this language if translated.",
+              "description": "Display genres, tags and groups in this language if translated.",
               "title": "X-Tag-Language"
             },
-            "description": "Display tags and groups in this language if translated."
+            "description": "Display genres, tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -20195,6 +20505,47 @@
       },
       "GenreCreate": {
         "properties": {
+          "translations": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 128,
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "propertyNames": {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translations",
+            "description": "Only listed languages change. Set a value to null to restore the original."
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "ru",
+              "en",
+              "zh",
+              "all"
+            ],
+            "title": "Language"
+          },
           "name": {
             "type": "string",
             "maxLength": 128,
@@ -20205,6 +20556,7 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
+          "language",
           "name"
         ],
         "title": "GenreCreate"
@@ -20232,6 +20584,55 @@
       },
       "GenrePatch": {
         "properties": {
+          "translations": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 128,
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "propertyNames": {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translations",
+            "description": "Only listed languages change. Set a value to null to restore the original."
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ru",
+                  "en",
+                  "zh",
+                  "all"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "Source language. The explicit 'all' value reserves a common name in every language."
+          },
           "name": {
             "anyOf": [
               {
@@ -20252,6 +20653,55 @@
       },
       "GenreRead": {
         "properties": {
+          "translations": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translations"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ru",
+                  "en",
+                  "zh",
+                  "all"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "original_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Name"
+          },
           "id": {
             "type": "integer",
             "title": "Id"

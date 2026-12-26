@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { selectLanguage } from '../../../src/lib/i18n/locale.ts';
 import { translations } from '../../../src/lib/i18n/translations.ts';
 import { translate } from '../../../src/lib/i18n/messages.ts';
-import { groupTags, tagName, explicitName } from '../../../src/lib/tag-groups.ts';
+import { groupTags, localizedName, explicitName } from '../../../src/lib/tag-groups.ts';
 import { filterChips } from '../../../src/lib/catalog/empty.ts';
 import { parseCatalog } from '../../../src/lib/catalog/query.ts';
 import { createFormatters } from '../../../src/lib/format.ts';
@@ -81,7 +81,7 @@ test('tag and group names switch independently, retaining every ID and the origi
     { id: 43, name: 'Мод', group, language: 'zh' },
     { id: 44, name: '1.6', group, language: 'all' },
   ] as const;
-  assert.equal(tagName(group, 'en'), 'Version');
+  assert.equal(localizedName(group, 'en'), 'Version');
   assert.equal(explicitName(tags[0], 'zh'), undefined);
   assert.equal(explicitName(tags[2], 'zh'), '1.6');
   assert.deepEqual(

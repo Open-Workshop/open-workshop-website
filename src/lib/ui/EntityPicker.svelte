@@ -8,7 +8,7 @@
   import type { AvatarProfile } from '#lib/avatar.ts';
   import Avatar from './Avatar.svelte';
   import type { CatalogKind, Resource, M } from '#lib/api/types.ts';
-  import { tagName } from '#lib/tag-groups.ts';
+  import { localizedName } from '#lib/tag-groups.ts';
   const { t, current: language } = useLanguage();
   let {
     config,
@@ -250,11 +250,11 @@
                     e.currentTarget.setAttribute('src', fallbackImage);
                 }}
               />{/if}<span>
-              {kind === 'tag' ? tagName(result, language()) : result.name}
+              {kind === 'tag' || kind === 'genre' ? localizedName(result, language()) : result.name}
             </span><small>
               {kind === 'tag'
                 ? result.group
-                  ? tagName(result.group, language())
+                  ? localizedName(result.group, language())
                   : t('Основные')
                 : '#' + result.id}
             </small>

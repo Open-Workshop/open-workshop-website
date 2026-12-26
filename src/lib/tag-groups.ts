@@ -18,7 +18,7 @@ export function explicitName(item: Named, language: Language) {
     : item.translations?.[language];
 }
 
-export function tagName(item: Named, language: Language) {
+export function localizedName(item: Named, language: Language) {
   return explicitName(item, language) ?? originalName(item);
 }
 
@@ -34,12 +34,15 @@ export function groupTags<T extends GroupedTag>(
     if (!group) {
       group = {
         id,
-        name: tag.group && language ? tagName(tag.group, language) : (tag.group?.name ?? fallback),
+        name:
+          tag.group && language
+            ? localizedName(tag.group, language)
+            : (tag.group?.name ?? fallback),
         tags: [],
       };
       groups.set(id, group);
     }
-    group.tags.push(language ? { ...tag, name: tagName(tag, language) } : tag);
+    group.tags.push(language ? { ...tag, name: localizedName(tag, language) } : tag);
   }
   return [...groups.values()].sort((a, b) => {
     if (a.id === null) return -1;

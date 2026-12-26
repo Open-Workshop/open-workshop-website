@@ -3,7 +3,7 @@
   import { invalidateAll } from '$app/navigation';
   import { useLanguage } from '#lib/i18n/context.ts';
   import { languageName, languages, type Language } from '#lib/i18n/locale.ts';
-  import { explicitName, originalName, tagName } from '#lib/tag-groups.ts';
+  import { explicitName, originalName, localizedName } from '#lib/tag-groups.ts';
   import { managerClient, checked } from '#lib/api/browser.ts';
   import type { M } from '#lib/api/types.ts';
   import type { PublicConfig } from '#lib/config.ts';
@@ -52,7 +52,7 @@
       if (!byId.has(key)) byId.set(key, []);
       byId.get(key)!.push(tag);
     }
-    const names = new Map(groups.map((g) => [g.id, tagName(g, current())]));
+    const names = new Map(groups.map((g) => [g.id, localizedName(g, current())]));
     return [...byId]
       .map(([id, items]) => ({
         id,
@@ -400,7 +400,7 @@
             <select bind:value={groupId}>
               <option value={null}>{t('Без группы')}</option>
               {#each groups as group}<option value={group.id}>
-                  {tagName(group, current())}
+                  {localizedName(group, current())}
                 </option>{/each}
             </select>
           </label>{/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { localizedName } from '#lib/tag-groups.ts';
   import { useLanguage } from '#lib/i18n/context.ts';
   import type { CatalogCard, CatalogKind, M, Session } from '#lib/api/types.ts';
   import EmptyCatalog from './EmptyCatalog.svelte';
@@ -24,7 +25,7 @@
   import type { PublicConfig } from '#lib/config.ts';
   import { fallbackImage } from '#lib/config.ts';
   import type { fetchCatalog, fetchCatalogFilters } from '#lib/server/catalog.server.ts';
-  const { t, formatNumber, plural } = useLanguage();
+  const { t, current: language, formatNumber, plural } = useLanguage();
   type Data = Awaited<ReturnType<typeof fetchCatalog>> &
     Awaited<ReturnType<typeof fetchCatalogFilters>>;
   let {
@@ -452,7 +453,7 @@
           type="checkbox"
           checked={data.query.genres.includes(genre.id)}
           onchange={() => toggleList('genres', genre.id, data.query.genres)}
-        />{genre.name}
+        />{localizedName(genre, language())}
       </label>{/each}
   {:else}
     <select

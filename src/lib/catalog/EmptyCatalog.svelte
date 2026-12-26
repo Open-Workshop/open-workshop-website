@@ -8,7 +8,7 @@
   import { filterChips } from './empty.ts';
   import type { fetchCatalogFilters } from '#lib/server/catalog.server.ts';
   import { gameFilterLink, type CatalogQuery } from './query.ts';
-  import { tagName } from '#lib/tag-groups.ts';
+  import { localizedName } from '#lib/tag-groups.ts';
   const { t, current } = useLanguage();
   let {
     data,
@@ -28,8 +28,8 @@
   let chips = $derived(
     filterChips(
       q,
-      data.tags.map((tag) => ({ id: tag.id, name: tagName(tag, current()) })),
-      data.genres,
+      data.tags.map((tag) => ({ id: tag.id, name: localizedName(tag, current()) })),
+      data.genres.map((genre) => ({ id: genre.id, name: localizedName(genre, current()) })),
       data.dependencyOptions,
       t,
     ),

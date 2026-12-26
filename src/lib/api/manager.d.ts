@@ -610,7 +610,7 @@ export interface paths {
         head?: never;
         /**
          * Update genre
-         * @description Updates the genre name. Admin privileges are required.
+         * @description Updates the genre name or translations. Admin privileges are required.
          */
         patch: operations["patch_genre_genres__genre_id__patch"];
         trace?: never;
@@ -1562,6 +1562,18 @@ export interface components {
         };
         /** GenreCreate */
         GenreCreate: {
+            /**
+             * Translations
+             * @description Only listed languages change. Set a value to null to restore the original.
+             */
+            translations?: {
+                [key: string]: string | null;
+            } | null;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "ru" | "en" | "zh" | "all";
             /** Name */
             name: string;
         };
@@ -1573,11 +1585,31 @@ export interface components {
         };
         /** GenrePatch */
         GenrePatch: {
+            /**
+             * Translations
+             * @description Only listed languages change. Set a value to null to restore the original.
+             */
+            translations?: {
+                [key: string]: string | null;
+            } | null;
+            /**
+             * Language
+             * @description Source language. The explicit 'all' value reserves a common name in every language.
+             */
+            language?: ("ru" | "en" | "zh" | "all") | null;
             /** Name */
             name?: string | null;
         };
         /** GenreRead */
         GenreRead: {
+            /** Translations */
+            translations?: {
+                [key: string]: string;
+            } | null;
+            /** Language */
+            language?: ("ru" | "en" | "zh" | "all") | null;
+            /** Original Name */
+            original_name?: string | null;
             /** Id */
             id: number;
             /** Name */
@@ -2633,7 +2665,10 @@ export interface operations {
     get_game_genres_games__game_id__genres_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Display genres, tags and groups in this language if translated. */
+                "x-tag-language"?: ("ru" | "en" | "zh") | null;
+            };
             path: {
                 game_id: number;
             };
@@ -2674,7 +2709,7 @@ export interface operations {
                 ids?: number[];
             };
             header?: {
-                /** @description Display tags and groups in this language if translated. */
+                /** @description Display genres, tags and groups in this language if translated. */
                 "x-tag-language"?: ("ru" | "en" | "zh") | null;
             };
             path: {
@@ -2715,7 +2750,7 @@ export interface operations {
                 only_ids?: boolean;
             };
             header?: {
-                /** @description Display tags and groups in this language if translated. */
+                /** @description Display genres, tags and groups in this language if translated. */
                 "x-tag-language"?: ("ru" | "en" | "zh") | null;
             };
             path?: never;
@@ -2755,7 +2790,10 @@ export interface operations {
                 /** @description Return only genre IDs instead of full genre objects. */
                 only_ids?: boolean;
             };
-            header?: never;
+            header?: {
+                /** @description Display genres, tags and groups in this language if translated. */
+                "x-tag-language"?: ("ru" | "en" | "zh") | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2808,7 +2846,7 @@ export interface operations {
                 include?: ("short_description" | "description" | "dates" | "statistics" | "genres" | "tags" | "resources" | "authors")[];
             };
             header?: {
-                /** @description Display tags and groups in this language if translated. */
+                /** @description Display genres, tags and groups in this language if translated. */
                 "x-tag-language"?: ("ru" | "en" | "zh") | null;
             };
             path?: never;
@@ -3010,7 +3048,7 @@ export interface operations {
                 include?: ("short_description" | "description" | "dates" | "statistics" | "genres" | "tags" | "resources" | "authors")[];
             };
             header?: {
-                /** @description Display tags and groups in this language if translated. */
+                /** @description Display genres, tags and groups in this language if translated. */
                 "x-tag-language"?: ("ru" | "en" | "zh") | null;
             };
             path: {
@@ -3761,7 +3799,7 @@ export interface operations {
                 include?: ("short_description" | "description" | "dates" | "game" | "tags" | "dependencies" | "conflicts" | "authors" | "resources")[];
             };
             header?: {
-                /** @description Display tags and groups in this language if translated. */
+                /** @description Display genres, tags and groups in this language if translated. */
                 "x-tag-language"?: ("ru" | "en" | "zh") | null;
             };
             path?: never;
@@ -4170,7 +4208,7 @@ export interface operations {
                 show_not_public?: boolean;
             };
             header?: {
-                /** @description Display tags and groups in this language if translated. */
+                /** @description Display genres, tags and groups in this language if translated. */
                 "x-tag-language"?: ("ru" | "en" | "zh") | null;
             };
             path?: never;
@@ -4207,7 +4245,7 @@ export interface operations {
                 include?: ("short_description" | "description" | "dates" | "game" | "tags" | "dependencies" | "conflicts" | "authors" | "resources")[];
             };
             header?: {
-                /** @description Display tags and groups in this language if translated. */
+                /** @description Display genres, tags and groups in this language if translated. */
                 "x-tag-language"?: ("ru" | "en" | "zh") | null;
             };
             path: {
@@ -5376,7 +5414,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Display tags and groups in this language if translated. */
+                /** @description Display genres, tags and groups in this language if translated. */
                 "x-tag-language"?: ("ru" | "en" | "zh") | null;
             };
             path: {
@@ -6103,7 +6141,7 @@ export interface operations {
                 include?: ("short_description" | "description" | "dates" | "game" | "tags" | "authors" | "resources")[];
             };
             header?: {
-                /** @description Display tags and groups in this language if translated. */
+                /** @description Display genres, tags and groups in this language if translated. */
                 "x-tag-language"?: ("ru" | "en" | "zh") | null;
             };
             path?: never;
@@ -6503,7 +6541,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Display tags and groups in this language if translated. */
+                /** @description Display genres, tags and groups in this language if translated. */
                 "x-tag-language"?: ("ru" | "en" | "zh") | null;
             };
             path: {
@@ -7471,7 +7509,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Display tags and groups in this language if translated. */
+                /** @description Display genres, tags and groups in this language if translated. */
                 "x-tag-language"?: ("ru" | "en" | "zh") | null;
             };
             path: {
@@ -8404,12 +8442,15 @@ export interface operations {
                 page_size?: number;
                 /** @description Zero-based page index. */
                 page?: number;
-                /** @description Case-insensitive substring filter for the genre name. */
+                /** @description Case-insensitive substring filter across all names and translations. */
                 name?: string | null;
                 /** @description Limit results to these genre IDs. */
                 ids?: number[];
             };
-            header?: never;
+            header?: {
+                /** @description Display genres, tags and groups in this language if translated. */
+                "x-tag-language"?: ("ru" | "en" | "zh") | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -8524,6 +8565,73 @@ export interface operations {
                     "application/json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description A source name or translation conflicts with another genre. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "This genre name is already in use for this language.",
+                     *       "instance": "",
+                     *       "code": "GENRE_NAME_CONFLICT"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -8538,7 +8646,10 @@ export interface operations {
     get_genre_genres__genre_id__get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Display genres, tags and groups in this language if translated. */
+                "x-tag-language"?: ("ru" | "en" | "zh") | null;
+            };
             path: {
                 genre_id: number;
             };
@@ -8954,6 +9065,73 @@ export interface operations {
                     "application/json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description A source name or translation conflicts with another genre. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "This genre name is already in use for this language.",
+                     *       "instance": "",
+                     *       "code": "GENRE_NAME_CONFLICT"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -8984,7 +9162,7 @@ export interface operations {
                 include?: ("unused" | "group")[];
             };
             header?: {
-                /** @description Display tags and groups in this language if translated. */
+                /** @description Display genres, tags and groups in this language if translated. */
                 "x-tag-language"?: ("ru" | "en" | "zh") | null;
             };
             path?: never;
@@ -9755,7 +9933,7 @@ export interface operations {
                 include?: ("unused" | "group")[];
             };
             header?: {
-                /** @description Display tags and groups in this language if translated. */
+                /** @description Display genres, tags and groups in this language if translated. */
                 "x-tag-language"?: ("ru" | "en" | "zh") | null;
             };
             path: {
@@ -10465,7 +10643,7 @@ export interface operations {
                 game_id?: number | null;
             };
             header?: {
-                /** @description Display tags and groups in this language if translated. */
+                /** @description Display genres, tags and groups in this language if translated. */
                 "x-tag-language"?: ("ru" | "en" | "zh") | null;
             };
             path?: never;
@@ -10664,7 +10842,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Display tags and groups in this language if translated. */
+                /** @description Display genres, tags and groups in this language if translated. */
                 "x-tag-language"?: ("ru" | "en" | "zh") | null;
             };
             path: {
@@ -11242,7 +11420,7 @@ export interface operations {
                 game_id?: number | null;
             };
             header?: {
-                /** @description Display tags and groups in this language if translated. */
+                /** @description Display genres, tags and groups in this language if translated. */
                 "x-tag-language"?: ("ru" | "en" | "zh") | null;
             };
             path: {

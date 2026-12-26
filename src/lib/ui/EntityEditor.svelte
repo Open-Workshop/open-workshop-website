@@ -21,7 +21,7 @@
   import type { AvatarProfile } from '#lib/avatar.ts';
   import Avatar from './Avatar.svelte';
   import { track } from '#lib/analytics.ts';
-  import { groupTags } from '#lib/tag-groups.ts';
+  import { groupTags, localizedName } from '#lib/tag-groups.ts';
   const { current: language, t, formatSize, dateLabel, plural } = useLanguage();
   let { data }: { data: PageData } = $props();
   let previewMode = $state<'table' | 'grid' | null>(null);
@@ -1275,12 +1275,12 @@
                     }}
                   />{/if}
                 <div class="chips">
-                  {#each genres as genre}<button
+                  {#each genres as genre (genre.id)}<button
                       class="tag"
                       onclick={() => (genres = genres.filter((v) => v.id !== genre.id))}
                       disabled={!allowed('genres')}
                     >
-                      {genre.name}<Icon name="close" size={13} />
+                      {localizedName(genre, language())}<Icon name="close" size={13} />
                     </button>{/each}
                 </div>
               </section>
