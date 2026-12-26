@@ -2,9 +2,8 @@
   import { useLanguage } from '#lib/i18n/context.ts';
   import type { PublicConfig } from '#lib/config.ts';
   import { onMount } from 'svelte';
-  import Icon from './Icon.svelte';
-  import { languages, languageTag, languageName, isLanguage } from '#lib/i18n/locale.ts';
-  const { t, current, choose } = useLanguage();
+  import LanguageMenu from './LanguageMenu.svelte';
+  const { t } = useLanguage();
   let { config }: { config: PublicConfig } = $props();
   let status = $state('unknown');
   let uptime = $state<number | null>(null);
@@ -27,21 +26,7 @@
   </a><a href="/legal/cookies">{t('Cookie')}</a><a href="https://github.com/Open-Workshop">
     GitHub
   </a>
-  <label class="language">
-    <Icon name="globe" size={16} />{languageName[current()]}<Icon name="expand" size={13} />
-    <select
-      aria-label={t('Язык интерфейса')}
-      value={current()}
-      onchange={(event) => {
-        const code = event.currentTarget.value;
-        if (isLanguage(code)) choose(code);
-      }}
-    >
-      {#each languages as code}
-        <option value={code} lang={languageTag[code]}>{languageName[code]}</option>
-      {/each}
-    </select>
-  </label>
+  <LanguageMenu />
   <a class="status" href={config.statusUrl}>
     <span
       class:up={status === 'up'}
@@ -73,31 +58,6 @@
   footer a {
     padding: 6px 9px;
     margin: -6px -9px;
-  }
-  .language {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    position: relative;
-    color: var(--link);
-    padding: 6px 9px;
-    margin: -6px -9px;
-    border-radius: 4px;
-  }
-  .language:hover,
-  .language:focus-within {
-    background: var(--control);
-  }
-  .language:focus-within {
-    outline: 2px solid var(--focus);
-  }
-  .language select {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    cursor: pointer;
   }
   .status {
     margin-left: auto;

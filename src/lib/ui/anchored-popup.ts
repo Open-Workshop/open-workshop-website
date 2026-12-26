@@ -4,7 +4,7 @@ export function placePopup(
     input,
     close,
     minWidth = 340,
-  }: { input: HTMLInputElement; close: () => void; minWidth?: number },
+  }: { input: HTMLInputElement | HTMLButtonElement; close: () => void; minWidth?: number },
 ) {
   node.showPopover();
   const dialog = input.closest('dialog');

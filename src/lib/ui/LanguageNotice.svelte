@@ -2,11 +2,12 @@
   import { useLanguage } from '#lib/i18n/context.ts';
   import { languages, languageTag, languageName } from '#lib/i18n/locale.ts';
   import Icon from './Icon.svelte';
+  import LanguageFlag from './LanguageFlag.svelte';
   const { current, choose, t } = useLanguage();
 </script>
 
 <aside aria-label={t('Язык интерфейса')} class="language-notice">
-  <strong><Icon name="globe" size={18} />{t('Продолжить на русском?')}</strong>
+  <strong><LanguageFlag code={current()} width={24} />{t('Продолжить на русском?')}</strong>
   <div class="choices">
     <button class="primary" type="button" onclick={() => choose(current())}>
       <Icon name="check" size={15} />{t('Да')}
@@ -14,7 +15,7 @@
     {#each languages as code}
       {#if code !== current()}
         <button type="button" lang={languageTag[code]} onclick={() => choose(code)}>
-          {languageName[code]}
+          <LanguageFlag {code} width={18} />{languageName[code]}
         </button>
       {/if}
     {/each}
@@ -38,9 +39,6 @@
     align-items: center;
     gap: 8px;
   }
-  strong :global(svg) {
-    color: var(--link);
-  }
   .choices {
     flex-wrap: wrap;
     gap: 5px;
@@ -53,7 +51,12 @@
     min-height: 34px;
   }
   button:not(.primary) {
-    color: var(--link);
+    color: var(--link-hover);
+    border-color: #42454e;
+    background: transparent;
+  }
+  button:not(.primary):hover {
+    background: var(--control);
   }
   @media (max-width: 500px) {
     .language-notice {
@@ -62,7 +65,17 @@
       font-size: 14px;
     }
     button {
-      padding-inline: 7px;
+      padding-inline: 5px;
+      font-size: 13px;
+    }
+  }
+  @media (max-width: 340px) {
+    .choices {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .primary {
+      grid-column: 1 / -1;
     }
   }
   @media (prefers-reduced-motion: no-preference) {

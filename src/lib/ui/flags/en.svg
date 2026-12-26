@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="160" viewBox="0 0 240 160">
+  <defs>
+    <clipPath id="clip0">
+      <rect width="240" height="160" rx="24" ry="24"/>
+    </clipPath>
+    <linearGradient id="grad1" x1="0" y1="0.5" x2="1" y2="0.5" gradientUnits="objectBoundingBox" gradientTransform="matrix(0 1 -1 0 1 0)">
+      <stop offset="0%" stop-color="#2A539A"/>
+      <stop offset="100%" stop-color="#1A3976"/>
+    </linearGradient>
+    <linearGradient id="grad2" x1="0" y1="0.5" x2="1" y2="0.5" gradientUnits="objectBoundingBox" gradientTransform="matrix(0 1 -1 0 1 0)">
+      <stop offset="0%" stop-color="#EF5362"/>
+      <stop offset="100%" stop-color="#D83A4C"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#clip0)">
+    <path d="M0 0L240 0L240 160L0 160L0 0Z" fill="url(#grad1)"/>
+    <path d="M0 0L27 0L120 62L213 0L240 0L240 18L147 80L240 142L240 160L213 160L120 98L27 160L0 160L0 142L93 80L0 18L0 0Z" fill="#F4F7FF"/>
+    <path d="M0 0L120 80L102 80L0 12L0 0ZM240 160L120 80L138 80L240 148L240 160ZM0 160L120 80L102 80L0 148L0 160ZM240 0L120 80L138 80L240 12L240 0Z" fill="#E4515C"/>
+    <path d="M96 0L144 0L144 56L240 56L240 104L144 104L144 160L96 160L96 104L0 104L0 56L96 56L96 0Z" fill="#F4F7FF"/>
+    <path d="M105 0L135 0L135 65L240 65L240 95L135 95L135 160L105 160L105 95L0 95L0 65L105 65L105 0Z" fill="url(#grad2)"/>
+  </g>
+</svg>

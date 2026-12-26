@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="160" viewBox="0 0 240 160">
+  <defs>
+    <clipPath id="clip0">
+      <rect width="240" height="160" rx="24" ry="24"/>
+    </clipPath>
+    <linearGradient id="grad1" x1="0" y1="0.5" x2="1" y2="0.5" gradientUnits="objectBoundingBox" gradientTransform="matrix(0 1 -1 0 1 0)">
+      <stop offset="0%" stop-color="#ED5454"/>
+      <stop offset="100%" stop-color="#CD353C"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#clip0)">
+    <path d="M0 0L240 0L240 160L0 160L0 0Z" fill="url(#grad1)"/>
+    <path d="M43 16L48.84 33.97L67.73 33.97L52.45 45.07L58.28 63.03L43 51.93L27.72 63.03L33.55 45.07L18.27 33.97L37.16 33.97L43 16Z" fill="#FFE38C"/>
+    <path d="M74.51 20.99L78.57 15.86L74.94 10.42L81.07 12.69L85.12 7.56L84.86 14.09L90.99 16.36L84.7 18.13L84.43 24.67L80.81 19.22L74.51 20.99Z" fill="#FFE38C"/>
+    <path d="M90.14 33.58L95.91 30.5L94.76 24.06L99.47 28.59L105.24 25.51L102.38 31.4L107.1 35.93L100.62 35.03L97.77 40.92L96.62 34.48L90.14 33.58Z" fill="#FFE38C"/>
+    <path d="M90.31 54.67L96.84 54.33L98.53 48.01L100.87 54.12L107.4 53.77L102.32 57.89L104.66 63.99L99.18 60.43L94.1 64.55L95.79 58.23L90.31 54.67Z" fill="#FFE38C"/>
+    <path d="M74.96 67.4L81.08 69.69L85.15 64.57L84.87 71.1L90.99 73.39L84.69 75.14L84.41 81.67L80.8 76.22L74.5 77.97L78.57 72.85L74.96 67.4Z" fill="#FFE38C"/>
+  </g>
+</svg>
