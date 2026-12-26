@@ -36,6 +36,8 @@ export const load: PageServerLoad = async (event) => {
     ]);
     return {
       ...profile,
+      // The profile's stored author_mods can drift. Use the same public list as the cards.
+      modsTotal: mods.pagination.total,
       mods: mods.items.map((item) => toCard(item, 'mod')),
       modpacks: packs.items.map((item) => toCard(item, 'modpack')),
     };
