@@ -6,7 +6,8 @@
   import { uploadFile } from '#lib/api/upload.ts';
   import { track } from '#lib/analytics.ts';
   import { openOAuth } from '#lib/api/oauth.ts';
-  import { invalidateAll, goto, beforeNavigate } from '$app/navigation';
+  import { invalidateAll, goto } from '$app/navigation';
+  import { guardUnsavedChanges } from '#lib/ui/unsaved-changes.ts';
   import RichEditor from '#lib/ui/RichEditor.svelte';
   const { t } = useLanguage();
   let { data } = $props();
@@ -45,13 +46,10 @@
         admin !== (data.profile.rights?.admin ?? false)),
   );
   let dirty = $derived(profileDirty || rightsDirty || password !== '' || passwordRepeat !== '');
-  beforeNavigate((navigation) => {
-    if (allowLeave || (!dirty && !busy)) return;
-    if (
-      navigation.type === 'leave' ||
-      !confirm(t('Есть несохранённые изменения. Покинуть страницу?'))
-    )
-      navigation.cancel();
+  guardUnsavedChanges(() => {
+    if (allowLeave) return;
+    if (busy) return t('Операция ещё выполняется. Покинуть страницу?');
+    if (dirty) return t('Есть несохранённые изменения. Покинуть страницу?');
   });
   $effect(() => {
     if (initialized === p.id) return;

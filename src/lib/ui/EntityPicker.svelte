@@ -1,7 +1,8 @@
 <script lang="ts">
   import { useLanguage } from '#lib/i18n/context.ts';
   import { placePopup } from './anchored-popup';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
+  import { createSearchRequest } from './search-request.ts';
   import type { PublicConfig } from '#lib/config.ts';
   import { managerClient, checked } from '#lib/api/browser.ts';
   import { fallbackImage } from '#lib/config.ts';
@@ -55,8 +56,7 @@
   const uid = $props.id();
   const listId = uid + '-options';
   function close() {
-    clearTimeout(timer);
-    generation++;
+    request.cancel();
     open = false;
     pending = false;
   }
@@ -89,28 +89,28 @@
       if (!pending && !message && results[selectedIndex]) choose(results[selectedIndex]);
     }
   }
-  let generation = 0;
-  let timer: ReturnType<typeof setTimeout>;
-  onDestroy(() => {
-    clearTimeout(timer);
-    generation++;
+  const request = createSearchRequest(180);
+  onDestroy(request.cancel);
+  let scope = untrack(() => ({ kind, gameId }));
+  $effect(() => {
+    if (kind === scope.kind && gameId === scope.gameId && !disabled) return;
+    scope = { kind, gameId };
+    close();
+    query = '';
+    results = [];
   });
+
   function search() {
-    clearTimeout(timer);
     if (disabled) return;
     pending = true;
     open = true;
     selectedIndex = 0;
     results = [];
     message = '';
-    const current = ++generation;
-    timer = setTimeout(async () => {
+    request.schedule(async () => {
       if (disabled) return;
-      pending = true;
-      message = '';
-      open = true;
+      const { signal, isCurrent } = request.begin(config.requestTimeoutMs);
       const client = managerClient(config);
-      const signal = AbortSignal.timeout(config.requestTimeoutMs);
       const common = { name: query.trim() || undefined, page_size: 15 };
       try {
         let next: Picked[] = [];
@@ -178,14 +178,19 @@
               profile: item,
             })) ?? [];
         }
-        if (generation === current) results = next.filter((item) => !excludedIds.includes(item.id));
+        if (isCurrent()) results = next.filter((item) => !excludedIds.includes(item.id));
       } catch (cause) {
-        if (generation === current)
-          message = cause instanceof Error ? cause.message : t('Ошибка поиска');
+        if (isCurrent())
+          message =
+            signal.reason?.name === 'TimeoutError'
+              ? t('Поиск занял слишком много времени')
+              : cause instanceof Error
+                ? cause.message
+                : t('Ошибка поиска');
       } finally {
-        if (generation === current) pending = false;
+        if (isCurrent()) pending = false;
       }
-    }, 250);
+    });
   }
   function choose(value: Picked) {
     onselect(value);

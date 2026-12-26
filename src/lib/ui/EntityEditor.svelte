@@ -8,6 +8,7 @@
   import { managerClient, checked } from '#lib/api/browser.ts';
   import { uploadFile } from '#lib/api/upload.ts';
   import { goto, beforeNavigate } from '$app/navigation';
+  import { guardUnsavedChanges } from './unsaved-changes.ts';
   import { page } from '$app/state';
   import { onMount, onDestroy, untrack } from 'svelte';
   import CatalogCardView from '#lib/catalog/CatalogCard.svelte';
@@ -211,21 +212,21 @@
   );
   let pendingMedia = $derived(mediaFile !== null || mediaUrl.trim() !== '');
   beforeNavigate((navigation) => {
-    if (navigation.shallow && navigation.to?.url.pathname === page.url.pathname) {
-      if (busy || tagsBusy || addMediaOpen) navigation.cancel();
-      return;
-    }
-    if (allowLeave || (!dirty && !busy && !tagsBusy && !pendingMedia)) return;
     if (
-      navigation.type === 'leave' ||
-      !confirm(
-        busy || tagsBusy
-          ? t('Операция ещё выполняется. Покинуть страницу?')
-          : t('Есть несохранённые изменения. Покинуть страницу?'),
-      )
+      navigation.shallow &&
+      navigation.to?.url.pathname === page.url.pathname &&
+      (busy || tagsBusy || addMediaOpen)
     )
       navigation.cancel();
   });
+  guardUnsavedChanges(
+    () => {
+      if (allowLeave) return;
+      if (busy || tagsBusy) return t('Операция ещё выполняется. Покинуть страницу?');
+      if (dirty || pendingMedia) return t('Есть несохранённые изменения. Покинуть страницу?');
+    },
+    (navigation) => navigation.shallow && navigation.to?.url.pathname === page.url.pathname,
+  );
   $effect(() => {
     const key = data.kind + ':' + data.entity.id;
     if (originalKey === key) return;

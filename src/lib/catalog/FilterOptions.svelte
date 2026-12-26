@@ -5,6 +5,7 @@
   import type { M } from '#lib/api/types.ts';
   import { fallbackImage } from '#lib/config.ts';
   import { placePopup } from '#lib/ui/anchored-popup.ts';
+  import { createSearchRequest } from '#lib/ui/search-request.ts';
   import Icon from '#lib/ui/Icon.svelte';
   import { groupTags } from '#lib/tag-groups.ts';
   const { current: language, t } = useLanguage();
@@ -47,9 +48,7 @@
   let input = $state<HTMLInputElement>(null!);
   const uid = $props.id();
   const popupId = uid + '-results';
-  let generation = 0;
-  let timer: ReturnType<typeof setTimeout>;
-  let request: AbortController | undefined;
+  const request = createSearchRequest(180);
   let rows = $derived(
     browsing
       ? [
@@ -60,18 +59,18 @@
       : entries,
   );
   let groups = $derived(groupTags(rows, t('Основные'), language()));
-  function cancel() {
-    clearTimeout(timer);
-    request?.abort();
-    generation++;
+  onDestroy(request.cancel);
+  function closePopup() {
+    request.cancel();
+    loading = false;
+    open = false;
   }
-  onDestroy(cancel);
   let scope = untrack(() => kind + ':' + (gameId ?? ''));
   $effect(() => {
     const next = kind + ':' + (gameId ?? '');
     if (scope === next) return;
     scope = next;
-    cancel();
+    request.cancel();
     browse = null;
     query = '';
     entries = [];
@@ -81,46 +80,41 @@
     open = false;
   });
   function search() {
-    cancel();
+    request.cancel();
     entries = [];
     hasNext = false;
     failed = '';
     loading = Boolean(query.trim());
     open = kind === 'mod' && loading;
     if (!loading) return;
-    timer = setTimeout(() => void load(0), 180);
+    request.schedule(() => void load(0));
   }
   function outside(event: PointerEvent) {
-    if (open && !root?.contains(event.target as Node)) open = false;
+    if (open && !root?.contains(event.target as Node)) closePopup();
   }
   function focusout(event: FocusEvent) {
-    if (open && event.relatedTarget && !root?.contains(event.relatedTarget as Node)) open = false;
+    if (open && event.relatedTarget && !root?.contains(event.relatedTarget as Node)) closePopup();
   }
   function keydown(event: KeyboardEvent) {
     if (event.key === 'Escape' && open && root?.contains(event.target as Node)) {
       event.preventDefault();
       event.stopPropagation();
       input.focus();
-      open = false;
+      closePopup();
     }
   }
   async function load(page: number) {
-    request?.abort();
-    const controller = new AbortController();
-    request = controller;
-    const current = ++generation;
+    const { signal, isCurrent } = request.begin(config.requestTimeoutMs);
     const browseMode = browsing;
     loading = true;
     failed = '';
     const params = new URLSearchParams({ kind, name: query.trim(), page: String(page) });
     if (gameId) params.set('game', String(gameId));
     try {
-      const response = await fetch('/api/catalog/options?' + params, {
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(config.requestTimeoutMs)]),
-      });
+      const response = await fetch('/api/catalog/options?' + params, { signal });
       if (!response.ok) throw new Error(t('Не удалось выполнить поиск'));
       const data = (await response.json()) as { items: Entry[]; hasNext: boolean };
-      if (current !== generation) return;
+      if (!isCurrent()) return;
       if (browseMode) {
         browse = {
           entries: [...(browse?.entries ?? []), ...data.items],
@@ -138,13 +132,14 @@
       resultPage = page;
       hasNext = data.hasNext;
     } catch (cause) {
-      if (current === generation)
+      if (isCurrent())
         failed =
-          cause instanceof Error && cause.name === 'TimeoutError'
+          signal.reason?.name === 'TimeoutError' ||
+          (cause instanceof Error && cause.name === 'TimeoutError')
             ? t('Поиск занял слишком много времени')
             : t('Не удалось выполнить поиск');
     } finally {
-      if (current === generation) loading = false;
+      if (isCurrent()) loading = false;
     }
   }
 </script>
@@ -207,7 +202,10 @@
     bind:this={input}
     oninput={search}
     onfocus={() => {
-      if (kind === 'mod' && query.trim()) open = true;
+      if (kind === 'mod' && query.trim()) {
+        open = true;
+        if (!entries.length && !failed) search();
+      }
     }}
     aria-controls={kind === 'mod' && open ? popupId : undefined}
   />
@@ -216,7 +214,7 @@
       class="option-popup"
       id={popupId}
       popover="manual"
-      use:placePopup={{ input, close: () => (open = false) }}
+      use:placePopup={{ input, close: closePopup }}
       role="region"
       aria-label={t('Результаты поиска модов')}
     >

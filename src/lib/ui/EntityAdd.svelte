@@ -5,7 +5,8 @@
   import RichEditor from '#lib/ui/RichEditor.svelte';
   import { managerClient, checked } from '#lib/api/browser.ts';
   import { uploadFile } from '#lib/api/upload.ts';
-  import { goto, beforeNavigate } from '$app/navigation';
+  import { goto } from '$app/navigation';
+  import { guardUnsavedChanges } from './unsaved-changes.ts';
   import { untrack } from 'svelte';
   import type { PageData } from '../../routes/[kind=entity]/add/$types';
   const { t } = useLanguage();
@@ -23,25 +24,18 @@
   let createdId = $state<number | null>(null);
   let fieldsLocked = $derived(busy || createdId !== null);
   let completed = false;
-  beforeNavigate((navigation) => {
+  guardUnsavedChanges(() => {
+    if (completed) return;
+    if (busy) return t('Операция ещё выполняется. Покинуть страницу?');
     if (
-      completed ||
-      !(
-        name ||
-        description ||
-        game?.id !== data.initialGame?.id ||
-        file ||
-        adult ||
-        type !== 'game' ||
-        busy
-      )
+      name ||
+      description ||
+      game?.id !== data.initialGame?.id ||
+      file ||
+      adult ||
+      type !== 'game'
     )
-      return;
-    if (
-      navigation.type === 'leave' ||
-      !confirm(t('Введённые данные ещё не сохранены. Покинуть страницу?'))
-    )
-      navigation.cancel();
+      return t('Есть несохранённые изменения. Покинуть страницу?');
   });
   let label = $derived(
     data.kind === 'game'
