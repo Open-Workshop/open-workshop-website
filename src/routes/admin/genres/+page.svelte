@@ -8,6 +8,7 @@
   import { explicitName, localizedName, originalName } from '#lib/tag-groups.ts';
   import Icon from '#lib/ui/Icon.svelte';
   import LanguageFlag from '#lib/ui/LanguageFlag.svelte';
+  import LocalizedNamesTable from '#lib/ui/LocalizedNamesTable.svelte';
 
   type Genre = M['GenreRead'];
   type Source = Language | 'all';
@@ -27,7 +28,7 @@
     ),
   );
 
-  async function edit(genre: Genre | null) {
+  async function edit(genre: Genre | null, language?: Language) {
     editing = genre;
     source = genre?.language ?? current();
     names = {
@@ -39,7 +40,8 @@
     failure = '';
     listFailure = '';
     await tick();
-    formElement?.querySelector<HTMLInputElement>('input[required]')?.focus();
+    const focus = source === 'all' ? source : (language ?? source);
+    formElement?.querySelector<HTMLInputElement>('[data-lang="' + focus + '"]')?.focus();
   }
 
   function changeSource(next: Source) {
@@ -136,6 +138,7 @@
             <span class="language"><LanguageFlag {code} />{languageName[code]}</span>
           {/if}
           <input
+            data-lang={code}
             required={code === source}
             maxlength="128"
             bind:value={names[code]}
@@ -161,93 +164,55 @@
 
   {#if listFailure}<p class="error-text" role="alert">{listFailure}</p>{/if}
   {#if genres.length}
-    <ul class="panel">
-      {#each genres as genre (genre.id)}
-        <li>
-          <div class="labels">
-            <strong>{localizedName(genre, current())}</strong>
-            <div class="names">
-              {#if genre.language === 'all'}
-                <small class="muted">{t('Общее для всех языков')}</small>
-              {:else}
-                {#each languages as code}
-                  {@const name = explicitName(genre, code)}
-                  {#if name}<small class="language" title={languageName[code]}>
-                      <LanguageFlag {code} />{name}
-                    </small>{/if}
-                {/each}
-              {/if}
-            </div>
-          </div>
-          <div class="actions">
-            {#if data.genreRights.edit}
-              <button
-                type="button"
-                onclick={() => edit(genre)}
-                disabled={busy || editing !== undefined}
-              >
-                <Icon name="edit" />{t('Редактировать')}
-              </button>
-            {/if}
-            {#if data.genreRights.delete}
-              <button
-                type="button"
-                class="error-text"
-                onclick={() => remove(genre)}
-                disabled={busy}
-              >
-                {t('Удалить')}
-              </button>
-            {/if}
-          </div>
-        </li>
-      {/each}
-    </ul>
+    <fieldset class="genres-table" disabled={busy || editing !== undefined}>
+      <LocalizedNamesTable
+        label={t('Жанр')}
+        items={genres}
+        onEdit={data.genreRights.edit ? edit : undefined}
+        actions={data.genreRights.delete ? deleteAction : undefined}
+      />
+    </fieldset>
   {:else}
     <p class="muted">{t('Пока ничего нет')}</p>
   {/if}
 </main>
+
+{#snippet deleteAction(genre: Genre)}
+  <button
+    type="button"
+    class="error-text"
+    aria-label={t('Удалить жанр') + ' · ' + localizedName(genre, current())}
+    onclick={() => remove(genre)}
+  >
+    <Icon name="trash" size={16} />
+  </button>
+{/snippet}
 
 <style>
   .genre-admin {
     width: min(940px, calc(100% - 32px));
     margin: 32px auto;
   }
+  .genres-table {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+  }
   header,
-  li,
   .actions,
-  .names,
   .language {
     display: flex;
     align-items: center;
     gap: 10px;
   }
-  header,
-  li {
+  header {
     justify-content: space-between;
+    flex-wrap: wrap;
   }
   h1,
   h2 {
     margin: 0;
-  }
-  ul {
-    list-style: none;
-    margin: 0;
-    padding-block: 0;
-  }
-  li {
-    padding-block: 14px;
-  }
-  li + li {
-    border-top: 1px solid var(--border);
-  }
-  .labels {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .names {
-    flex-wrap: wrap;
-    margin-top: 5px;
   }
   .language {
     gap: 6px;
@@ -255,14 +220,5 @@
   .actions {
     justify-content: end;
     flex-wrap: wrap;
-  }
-  header {
-    flex-wrap: wrap;
-  }
-  @media (max-width: 580px) {
-    li {
-      align-items: start;
-      flex-direction: column;
-    }
   }
 </style>

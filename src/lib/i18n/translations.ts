@@ -306,6 +306,8 @@ export const translations = {
   'Тип продукта': ['Product type', '产品类型'],
   'Добавить жанр': ['Add genre', '添加类型'],
   'Доступ запрещён': ['Access denied', '拒绝访问'],
+  Жанр: ['Genre', '类型'],
+  Действия: ['Actions', '操作'],
   'Управление жанрами': ['Manage genres', '管理类型'],
   'Удалить жанр «{0}»? Он будет удалён из всех игр.': [
     'Delete “{0}”? It will be removed from all games.',

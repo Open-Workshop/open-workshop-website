@@ -9,6 +9,7 @@
   import type { PublicConfig } from '#lib/config.ts';
   import Icon from './Icon.svelte';
   import LanguageFlag from './LanguageFlag.svelte';
+  import LocalizedNamesTable from './LocalizedNamesTable.svelte';
 
   type Tag = M['TagRead'];
   type Group = M['TagGroupRead'];
@@ -240,62 +241,6 @@
   }
 </script>
 
-{#snippet table(type: Kind, items: Group[])}
-  <div class="matrix">
-    <div class="line heading">
-      <span>{type === 'tag' ? t('Тег') : t('Группа')}</span>
-      {#each languages as code}<span><LanguageFlag {code} />{languageName[code]}</span>{/each}
-    </div>
-    {#each items as item (item.id)}
-      <div class="line" class:chosen={type === 'tag' && selected.includes(item.id)}>
-        <div class="identity">
-          {#if type === 'tag'}
-            <input
-              type="checkbox"
-              aria-label={t('Выбрать ') + originalName(item)}
-              bind:group={selected}
-              value={item.id}
-            />
-          {/if}
-          <button
-            type="button"
-            class="ident"
-            onclick={() => open(type, item)}
-            aria-label={t('Изменить') + ' ' + originalName(item)}
-          >
-            <Icon name="edit" size={15} />#{item.id}
-          </button>
-        </div>
-        {#if item.language === 'all'}
-          <button type="button" class="common" onclick={() => open(type, item)}>
-            <bdi>{originalName(item)}</bdi><small>
-              <Icon name="globe" size={14} />{t('Общее для всех языков')}
-            </small>
-          </button>
-        {:else}
-          {#each languages as code}
-            {@const value = explicitName(item, code)}
-            <button
-              type="button"
-              class="cell"
-              class:empty={!value}
-              onclick={() => open(type, item, code)}
-              aria-label={languageName[code] +
-                ' · ' +
-                (value || t('Добавить перевод')) +
-                ' · #' +
-                item.id}
-            >
-              <span class="compact"><LanguageFlag {code} width={18} /></span>
-              {#if value}<bdi>{value}</bdi>{:else}<Icon name="plus" size={16} />{/if}
-            </button>
-          {/each}
-        {/if}
-      </div>
-    {/each}
-  </div>
-{/snippet}
-
 <section class="stack tag-editor">
   <h2>{t('Теги игры')}</h2>
   <fieldset disabled={busy} class="stack">
@@ -331,13 +276,23 @@
     {#if visibleGroups.length}
       <details open>
         <summary>{t('Группы тегов')} <small>{visibleGroups.length}</small></summary>
-        {@render table('group', visibleGroups)}
+        <LocalizedNamesTable
+          label={t('Группа')}
+          items={visibleGroups}
+          onEdit={(item, code) => open('group', item, code)}
+        />
       </details>
     {/if}
     {#each sections as section (section.id)}
       <details open>
         <summary>{section.title} <small>{section.items.length}</small></summary>
-        {@render table('tag', section.items)}
+        <LocalizedNamesTable
+          label={t('Тег')}
+          items={section.items}
+          selectable
+          bind:selected
+          onEdit={(item, code) => open('tag', item, code)}
+        />
       </details>
     {/each}
     {#if !sections.length && !visibleGroups.length}<p class="muted">
@@ -479,11 +434,8 @@
   .selection,
   header,
   footer,
-  .identity,
-  .heading span,
   .lang-field span,
-  .tools label,
-  .common small {
+  .tools label {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -515,65 +467,6 @@
   }
   summary small {
     margin-inline-start: 5px;
-  }
-  .matrix {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 5px;
-  }
-  .line {
-    display: grid;
-    grid-template-columns: 125px repeat(3, minmax(0, 1fr));
-    align-items: stretch;
-    border-top: 1px solid var(--line);
-    padding: 4px;
-  }
-  .line.heading {
-    border: 0;
-    background: var(--card);
-    color: var(--muted);
-    font-size: 14px;
-  }
-  .line.chosen {
-    background: color-mix(in srgb, var(--link) 8%, var(--surface));
-  }
-  .heading span,
-  .identity {
-    padding: 6px 10px;
-  }
-  .identity {
-    padding-block: 0;
-    gap: 4px;
-  }
-  .matrix button {
-    border: 0;
-    text-align: left;
-    justify-content: start;
-    padding: 9px 10px;
-    background: transparent;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .matrix button:hover {
-    background: var(--control);
-    color: var(--link-hover);
-  }
-  .matrix button.empty,
-  .matrix .ident {
-    color: var(--link);
-  }
-  .matrix .ident {
-    font-size: 14px;
-    padding-inline: 5px;
-  }
-  .common {
-    grid-column: span 3;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-  .compact {
-    display: none;
   }
   dialog {
     background: var(--surface);
@@ -630,28 +523,6 @@
     }
     .tools button {
       padding: 8px;
-    }
-    .line {
-      grid-template-columns: 1fr;
-      padding: 6px;
-    }
-    .line.heading {
-      display: none;
-    }
-    .line:nth-child(2) {
-      border-top: 0;
-    }
-    .identity {
-      padding-inline: 8px;
-    }
-    .compact {
-      display: flex;
-    }
-    .matrix button.cell {
-      gap: 12px;
-    }
-    .common {
-      grid-column: auto;
     }
   }
   @media (max-width: 490px) {
