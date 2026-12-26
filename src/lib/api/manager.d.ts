@@ -2398,6 +2398,18 @@ export interface components {
         };
         /** TagCreate */
         TagCreate: {
+            /**
+             * Translations
+             * @description Only listed languages change. Set a value to null to restore the original.
+             */
+            translations?: {
+                [key: string]: string | null;
+            } | null;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "ru" | "en" | "zh" | "all";
             /** Name */
             name: string;
             /** Game Id */
@@ -2407,6 +2419,18 @@ export interface components {
         };
         /** TagGroupCreate */
         TagGroupCreate: {
+            /**
+             * Translations
+             * @description Only listed languages change. Set a value to null to restore the original.
+             */
+            translations?: {
+                [key: string]: string | null;
+            } | null;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "ru" | "en" | "zh" | "all";
             /** Name */
             name: string;
             /** Game Id */
@@ -2420,11 +2444,31 @@ export interface components {
         };
         /** TagGroupPatch */
         TagGroupPatch: {
+            /**
+             * Translations
+             * @description Only listed languages change. Set a value to null to restore the original.
+             */
+            translations?: {
+                [key: string]: string | null;
+            } | null;
+            /**
+             * Language
+             * @description Source language. The explicit 'all' value reserves a common name in every language.
+             */
+            language?: ("ru" | "en" | "zh" | "all") | null;
             /** Name */
             name?: string | null;
         };
         /** TagGroupRead */
         TagGroupRead: {
+            /** Translations */
+            translations?: {
+                [key: string]: string;
+            } | null;
+            /** Language */
+            language?: ("ru" | "en" | "zh" | "all") | null;
+            /** Original Name */
+            original_name?: string | null;
             /** Id */
             id: number;
             /** Name */
@@ -2441,6 +2485,18 @@ export interface components {
         /** TagMerge */
         TagMerge: {
             /**
+             * Translations
+             * @description Only listed languages change. Set a value to null to restore the original.
+             */
+            translations?: {
+                [key: string]: string | null;
+            } | null;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "ru" | "en" | "zh" | "all";
+            /**
              * Tags
              * @description Tag IDs to merge into a new tag.
              */
@@ -2452,6 +2508,18 @@ export interface components {
         };
         /** TagPatch */
         TagPatch: {
+            /**
+             * Translations
+             * @description Only listed languages change. Set a value to null to restore the original.
+             */
+            translations?: {
+                [key: string]: string | null;
+            } | null;
+            /**
+             * Language
+             * @description Source language. The explicit 'all' value reserves a common name in every language.
+             */
+            language?: ("ru" | "en" | "zh" | "all") | null;
             /** Name */
             name?: string | null;
             /** Group Id */
@@ -2459,6 +2527,14 @@ export interface components {
         };
         /** TagRead */
         TagRead: {
+            /** Translations */
+            translations?: {
+                [key: string]: string;
+            } | null;
+            /** Language */
+            language?: ("ru" | "en" | "zh" | "all") | null;
+            /** Original Name */
+            original_name?: string | null;
             /** Id */
             id: number;
             /** Name */
@@ -2597,7 +2673,10 @@ export interface operations {
                 /** @description Limit results to these tag IDs. */
                 ids?: number[];
             };
-            header?: never;
+            header?: {
+                /** @description Display tags and groups in this language if translated. */
+                "x-tag-language"?: ("ru" | "en" | "zh") | null;
+            };
             path: {
                 game_id: number;
             };
@@ -2635,7 +2714,10 @@ export interface operations {
                 /** @description Return only tag IDs instead of full tag objects. */
                 only_ids?: boolean;
             };
-            header?: never;
+            header?: {
+                /** @description Display tags and groups in this language if translated. */
+                "x-tag-language"?: ("ru" | "en" | "zh") | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2725,7 +2807,10 @@ export interface operations {
                 /** @description Additional fields to include in each game object. */
                 include?: ("short_description" | "description" | "dates" | "statistics" | "genres" | "tags" | "resources" | "authors")[];
             };
-            header?: never;
+            header?: {
+                /** @description Display tags and groups in this language if translated. */
+                "x-tag-language"?: ("ru" | "en" | "zh") | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2924,7 +3009,10 @@ export interface operations {
                 /** @description Additional fields to include in the game object. */
                 include?: ("short_description" | "description" | "dates" | "statistics" | "genres" | "tags" | "resources" | "authors")[];
             };
-            header?: never;
+            header?: {
+                /** @description Display tags and groups in this language if translated. */
+                "x-tag-language"?: ("ru" | "en" | "zh") | null;
+            };
             path: {
                 game_id: number;
             };
@@ -3672,7 +3760,10 @@ export interface operations {
                 /** @description Additional fields to include in each mod object. */
                 include?: ("short_description" | "description" | "dates" | "game" | "tags" | "dependencies" | "conflicts" | "authors" | "resources")[];
             };
-            header?: never;
+            header?: {
+                /** @description Display tags and groups in this language if translated. */
+                "x-tag-language"?: ("ru" | "en" | "zh") | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4078,7 +4169,10 @@ export interface operations {
                 /** @description Include non-public mods for the selected author when access allows it and the mod remains catalog-visible. */
                 show_not_public?: boolean;
             };
-            header?: never;
+            header?: {
+                /** @description Display tags and groups in this language if translated. */
+                "x-tag-language"?: ("ru" | "en" | "zh") | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4112,7 +4206,10 @@ export interface operations {
                 /** @description Additional fields to include in the mod object. */
                 include?: ("short_description" | "description" | "dates" | "game" | "tags" | "dependencies" | "conflicts" | "authors" | "resources")[];
             };
-            header?: never;
+            header?: {
+                /** @description Display tags and groups in this language if translated. */
+                "x-tag-language"?: ("ru" | "en" | "zh") | null;
+            };
             path: {
                 mod_id: number;
             };
@@ -5278,7 +5375,10 @@ export interface operations {
     get_mod_tags_mods__mod_id__tags_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Display tags and groups in this language if translated. */
+                "x-tag-language"?: ("ru" | "en" | "zh") | null;
+            };
             path: {
                 mod_id: number;
             };
@@ -6002,7 +6102,10 @@ export interface operations {
                 /** @description Additional fields to include in each modpack object. */
                 include?: ("short_description" | "description" | "dates" | "game" | "tags" | "authors" | "resources")[];
             };
-            header?: never;
+            header?: {
+                /** @description Display tags and groups in this language if translated. */
+                "x-tag-language"?: ("ru" | "en" | "zh") | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -6399,7 +6502,10 @@ export interface operations {
     get_modpack_modpacks__modpack_id__get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Display tags and groups in this language if translated. */
+                "x-tag-language"?: ("ru" | "en" | "zh") | null;
+            };
             path: {
                 modpack_id: number;
             };
@@ -7364,7 +7470,10 @@ export interface operations {
     get_modpack_tags_modpacks__modpack_id__tags_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Display tags and groups in this language if translated. */
+                "x-tag-language"?: ("ru" | "en" | "zh") | null;
+            };
             path: {
                 modpack_id: number;
             };
@@ -8874,7 +8983,10 @@ export interface operations {
                 /** @description Additional fields to include in each tag object. */
                 include?: ("unused" | "group")[];
             };
-            header?: never;
+            header?: {
+                /** @description Display tags and groups in this language if translated. */
+                "x-tag-language"?: ("ru" | "en" | "zh") | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -9136,6 +9248,73 @@ export interface operations {
                      *       "detail": "Tag group not found.",
                      *       "instance": "",
                      *       "code": "TAG_GROUP_NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Name conflict. The context identifies the existing tag or group. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "This name is already in use for this game and language.",
+                     *       "instance": "",
+                     *       "code": "TAG_NAME_CONFLICT"
                      *     }
                      */
                     "application/problem+json": {
@@ -9491,6 +9670,73 @@ export interface operations {
                     "application/json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Name conflict. The context identifies the existing tag or group. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "This name is already in use for this game and language.",
+                     *       "instance": "",
+                     *       "code": "TAG_NAME_CONFLICT"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -9508,7 +9754,10 @@ export interface operations {
                 /** @description Additional fields to include in the tag object. */
                 include?: ("unused" | "group")[];
             };
-            header?: never;
+            header?: {
+                /** @description Display tags and groups in this language if translated. */
+                "x-tag-language"?: ("ru" | "en" | "zh") | null;
+            };
             path: {
                 tag_id: number;
             };
@@ -10125,6 +10374,73 @@ export interface operations {
                     "application/json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Name conflict. The context identifies the existing tag or group. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "This name is already in use for this game and language.",
+                     *       "instance": "",
+                     *       "code": "TAG_NAME_CONFLICT"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -10148,7 +10464,10 @@ export interface operations {
                 /** @description Filter by game ID. */
                 game_id?: number | null;
             };
-            header?: never;
+            header?: {
+                /** @description Display tags and groups in this language if translated. */
+                "x-tag-language"?: ("ru" | "en" | "zh") | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -10263,6 +10582,73 @@ export interface operations {
                     "application/json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Name conflict. The context identifies the existing tag or group. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "This name is already in use for this game and language.",
+                     *       "instance": "",
+                     *       "code": "TAG_NAME_CONFLICT"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -10277,7 +10663,10 @@ export interface operations {
     get_tag_group_tag_groups__group_id__get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Display tags and groups in this language if translated. */
+                "x-tag-language"?: ("ru" | "en" | "zh") | null;
+            };
             path: {
                 group_id: number;
             };
@@ -10760,6 +11149,73 @@ export interface operations {
                     "application/json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Name conflict. The context identifies the existing tag or group. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "This name is already in use for this game and language.",
+                     *       "instance": "",
+                     *       "code": "TAG_NAME_CONFLICT"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -10785,7 +11241,10 @@ export interface operations {
                 /** @description Filter by game ID. */
                 game_id?: number | null;
             };
-            header?: never;
+            header?: {
+                /** @description Display tags and groups in this language if translated. */
+                "x-tag-language"?: ("ru" | "en" | "zh") | null;
+            };
             path: {
                 group_id: number;
             };

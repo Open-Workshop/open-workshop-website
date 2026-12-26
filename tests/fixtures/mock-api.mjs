@@ -74,12 +74,33 @@ const user = {
   votes_count: 22,
   mute: false,
 };
-let tagList = [
-  { id: 1, name: 'Gameplay', game_id: 2 },
-  { id: 2, name: 'Interface', game_id: 2 },
-  { id: 3, name: '1.6', game_id: 2, group: { id: 1, name: 'Версии', game_id: 2 } },
+let groups = [
+  {
+    id: 1,
+    name: 'Версии',
+    language: 'ru',
+    translations: { en: 'Versions', zh: '版本' },
+    game_id: 2,
+  },
 ];
-let groups = [{ id: 1, name: 'Версии', game_id: 2 }];
+let tagList = [
+  { id: 1, name: 'Gameplay', language: 'en', translations: { zh: '玩法' }, game_id: 2 },
+  { id: 2, name: 'Interface', language: 'en', game_id: 2 },
+  { id: 3, name: '1.6', language: 'all', game_id: 2, group: groups[0] },
+];
+function updateTagNames(item, body) {
+  const language = body.language ?? item.language;
+  const translations = { ...item.translations, ...body.translations };
+  Object.assign(item, body, {
+    translations:
+      language === 'all'
+        ? {}
+        : Object.fromEntries(
+            Object.entries(translations).filter(([lang, value]) => lang !== language && value),
+          ),
+  });
+}
+
 let nextId = 9000000;
 const uploads = new Map();
 const uploadedFiles = new Map();
@@ -140,7 +161,10 @@ function list(items, url) {
         item.owner_id === Number(url.searchParams.get('owner_id'))) &&
       (!url.searchParams.has('owner_type') ||
         item.owner_type === url.searchParams.get('owner_type')) &&
-      (!search || (item.name ?? item.username ?? '').toLowerCase().includes(search)),
+      (!search ||
+        [item.name ?? item.username ?? '', ...Object.values(item.translations ?? {})].some(
+          (value) => value?.toLowerCase().includes(search),
+        )),
   );
   const sort = url.searchParams.get('sort');
   if (sort) {
@@ -396,15 +420,24 @@ const server = createServer(async (req, res) => {
     }
     return send(item);
   }
+  if (
+    ['/tags', '/tag-groups', '/tags/merge'].includes(path) &&
+    req.method === 'POST' &&
+    !body.language
+  )
+    return send({ detail: 'Language required' }, 422);
   if (path === '/tags/merge' && req.method === 'POST') {
     const items = tagList.filter((tag) => body.tags.includes(tag.id));
     if (items.length < 2) return send({ detail: 'Need at least two tags' }, 422);
     const merged = {
       id: items[0].id,
       name: body.title,
+      language: body.language,
+      translations: Object.assign({}, ...items.map((tag) => tag.translations)),
       game_id: items[0].game_id,
       group: groups.find((g) => g.id === body.group_id),
     };
+    updateTagNames(merged, { translations: body.translations });
     tagList = tagList.filter((t) => !body.tags.includes(t.id));
     tagList.push(merged);
     return send(merged);
@@ -425,12 +458,18 @@ const server = createServer(async (req, res) => {
     }
     return send(list(groups, url));
   }
+  if (/^\/tag-groups\/\d+$/.test(path)) {
+    const item = groups.find((g) => g.id === Number(path.split('/').pop()));
+    if (!item) return send({}, 404);
+    updateTagNames(item, body);
+    return send(item);
+  }
   if (/^\/tags\/\d+$/.test(path)) {
     const id = Number(path.split('/').pop());
     const item = tagList.find((t) => t.id === id);
     if (!item) return send({}, 404);
     if (req.method === 'PATCH') {
-      Object.assign(item, body);
+      updateTagNames(item, body);
       if ('group_id' in body) item.group = groups.find((g) => g.id === body.group_id);
       return send(item);
     }

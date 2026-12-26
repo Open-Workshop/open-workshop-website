@@ -11,7 +11,7 @@
   import { snapshot } from '$app/navigation';
   import { onDestroy } from 'svelte';
   import { createImageViewer } from './image-viewer';
-  const { t, formatNumber, formatSize, dateLabel, plural } = useLanguage();
+  const { current: language, t, formatNumber, formatSize, dateLabel, plural } = useLanguage();
   let {
     data,
     config,
@@ -108,7 +108,7 @@
       .filter((resource) => ['logo', 'screenshot', 'image'].includes(resource.type))
       .sort((a, b) => Number(b.type === 'logo') - Number(a.type === 'logo')),
   );
-  let tagGroups = $derived(groupTags(data.entity.tags ?? [], t('Основные')));
+  let tagGroups = $derived(groupTags(data.entity.tags ?? [], t('Основные'), language()));
   let downloadAllowed = $derived(data.canDownload);
   let mandatoryDependencies = $derived(
     mod?.dependencies?.items.filter((dep) => !dep.optional).length ?? 0,

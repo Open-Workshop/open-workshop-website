@@ -12,13 +12,20 @@ export const load: PageServerLoad = async (event) => {
     if (!Object.values(entity.permissions.edit).some((right) => right.value))
       error(403, translate(event.locals.language, 'Недостаточно прав для редактирования'));
     const { manager } = requestClients(event);
-    const gameId = kind === 'game' ? id : entity.game?.id;
+    async function allGroups(game_id: number) {
+      const items = [];
+      for (let page = 0; ; page++) {
+        const response = unwrap(
+          await manager.GET('/tag-groups', { params: { query: { game_id, page_size: 50, page } } }),
+        );
+        items.push(...response.items);
+        if (!response.pagination.has_next) return items;
+      }
+    }
     const [groups, moderators, rightsSets] = await Promise.all([
-      gameId
-        ? manager
-            .GET('/tag-groups', { params: { query: { game_id: gameId, page_size: 50 } } })
-            .then(unwrap)
-        : null,
+      kind === 'game' && 'tags' in entity.permissions.edit && entity.permissions.edit.tags.value
+        ? allGroups(id)
+        : [],
       kind === 'game' && entity.permissions.edit.authors.value
         ? manager
             .GET('/games/{game_id}/mod-moderators', {
@@ -32,7 +39,7 @@ export const load: PageServerLoad = async (event) => {
     ]);
     return {
       ...entity,
-      groups: groups?.items ?? [],
+      groups,
       moderators: moderators?.items ?? [],
       rightsSets: rightsSets?.items ?? [],
     };

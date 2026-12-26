@@ -22,7 +22,7 @@
   import Avatar from './Avatar.svelte';
   import { track } from '#lib/analytics.ts';
   import { groupTags } from '#lib/tag-groups.ts';
-  const { t, formatSize, dateLabel, plural } = useLanguage();
+  const { current: language, t, formatSize, dateLabel, plural } = useLanguage();
   let { data }: { data: PageData } = $props();
   let previewMode = $state<'table' | 'grid' | null>(null);
   let mobilePreview = $state(false);
@@ -53,7 +53,7 @@
   let gameType = $state<'game' | 'app'>('game');
   let tags = $state<M['TagRead'][]>([]);
   let genres = $state<M['GenreRead'][]>([]);
-  let tagGroups = $derived(groupTags(tags, t('Основные')));
+  let tagGroups = $derived(groupTags(tags, t('Основные'), language()));
   let resources = $state<Resource[]>(untrack(() => [...data.resources]));
   let savedResources = $state<Resource[]>([]);
   let nextLocalResourceId = -1;

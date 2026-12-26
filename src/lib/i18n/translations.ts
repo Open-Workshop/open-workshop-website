@@ -330,6 +330,31 @@ export const translations = {
   Версия: ['Version', '版本'],
   Состав: ['Contents', '内容'],
   Доступ: ['Access', '权限'],
+  'Без перевода': ['Missing translations', '缺少翻译'],
+  'Общее для всех языков': ['Same in all languages', '所有语言通用'],
+  'Язык оригинала': ['Original language', '原文语言'],
+  'Добавить перевод': ['Add translation', '添加翻译'],
+  'Группы тегов': ['Tag groups', '标签分组'],
+  'При сохранении переводы будут удалены.': [
+    'Saving will remove the translations.',
+    '保存后将删除已有翻译。',
+  ],
+  'Такое название уже есть у тега «{0}» (#{1}).': [
+    'Tag “{0}” (#{1}) already uses this name.',
+    '标签“{0}”（#{1}）已使用此名称。',
+  ],
+  'Такое название уже есть у группы «{0}» (#{1}).': [
+    'Group “{0}” (#{1}) already uses this name.',
+    '分组“{0}”（#{1}）已使用此名称。',
+  ],
+  'Сначала перенесите теги из этой группы.': [
+    'Move the tags out of this group first.',
+    '请先移出分组中的标签。',
+  ],
+  'Проверьте переводы перед объединением.': [
+    'Review the translations before merging.',
+    '合并前请核对翻译。',
+  ],
   'Теги игры': ['Game tags', '游戏标签'],
   'Операция ещё выполняется. Покинуть страницу?': [
     'An operation is still in progress. Leave this page?',

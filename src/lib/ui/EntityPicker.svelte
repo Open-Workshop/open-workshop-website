@@ -8,7 +8,8 @@
   import type { AvatarProfile } from '#lib/avatar.ts';
   import Avatar from './Avatar.svelte';
   import type { CatalogKind, Resource, M } from '#lib/api/types.ts';
-  const { t } = useLanguage();
+  import { tagName } from '#lib/tag-groups.ts';
+  const { t, current: language } = useLanguage();
   let {
     config,
     kind,
@@ -248,8 +249,14 @@
                   if (e.currentTarget.getAttribute('src') !== fallbackImage)
                     e.currentTarget.setAttribute('src', fallbackImage);
                 }}
-              />{/if}<span>{result.name}</span><small>
-              {kind === 'tag' ? result.group?.name || t('Основные') : '#' + result.id}
+              />{/if}<span>
+              {kind === 'tag' ? tagName(result, language()) : result.name}
+            </span><small>
+              {kind === 'tag'
+                ? result.group
+                  ? tagName(result.group, language())
+                  : t('Основные')
+                : '#' + result.id}
             </small>
           </button>{/each}{/if}
     </div>{/if}

@@ -7,7 +7,7 @@
   import { placePopup } from '#lib/ui/anchored-popup.ts';
   import Icon from '#lib/ui/Icon.svelte';
   import { groupTags } from '#lib/tag-groups.ts';
-  const { t } = useLanguage();
+  const { current: language, t } = useLanguage();
   type Entry = { id: number; name: string; group?: M['TagRead']['group']; logo?: string };
   type Action = {
     label: string;
@@ -45,7 +45,7 @@
   let timer: ReturnType<typeof setTimeout>;
   let request: AbortController | undefined;
   let rows = $derived(query.trim() ? entries : initial);
-  let groups = $derived(groupTags(rows, t('Основные')));
+  let groups = $derived(groupTags(rows, t('Основные'), language()));
   function cancel() {
     clearTimeout(timer);
     request?.abort();

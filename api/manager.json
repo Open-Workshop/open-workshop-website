@@ -139,6 +139,29 @@
               "title": "Ids"
             },
             "description": "Limit results to these tag IDs."
+          },
+          {
+            "name": "x-tag-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Display tags and groups in this language if translated.",
+              "title": "X-Tag-Language"
+            },
+            "description": "Display tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -215,6 +238,29 @@
               "title": "Only Ids"
             },
             "description": "Return only tag IDs instead of full tag objects."
+          },
+          {
+            "name": "x-tag-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Display tags and groups in this language if translated.",
+              "title": "X-Tag-Language"
+            },
+            "description": "Display tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -481,6 +527,29 @@
               "title": "Include"
             },
             "description": "Additional fields to include in each game object."
+          },
+          {
+            "name": "x-tag-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Display tags and groups in this language if translated.",
+              "title": "X-Tag-Language"
+            },
+            "description": "Display tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -806,6 +875,29 @@
               "title": "Include"
             },
             "description": "Additional fields to include in the game object."
+          },
+          {
+            "name": "x-tag-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Display tags and groups in this language if translated.",
+              "title": "X-Tag-Language"
+            },
+            "description": "Display tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -2309,6 +2401,29 @@
               "title": "Include"
             },
             "description": "Additional fields to include in each mod object."
+          },
+          {
+            "name": "x-tag-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Display tags and groups in this language if translated.",
+              "title": "X-Tag-Language"
+            },
+            "description": "Display tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -2990,6 +3105,29 @@
               "title": "Show Not Public"
             },
             "description": "Include non-public mods for the selected author when access allows it and the mod remains catalog-visible."
+          },
+          {
+            "name": "x-tag-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Display tags and groups in this language if translated.",
+              "title": "X-Tag-Language"
+            },
+            "description": "Display tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -3075,6 +3213,29 @@
               "title": "Include"
             },
             "description": "Additional fields to include in the mod object."
+          },
+          {
+            "name": "x-tag-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Display tags and groups in this language if translated.",
+              "title": "X-Tag-Language"
+            },
+            "description": "Display tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -4935,6 +5096,29 @@
               "type": "integer",
               "title": "Mod Id"
             }
+          },
+          {
+            "name": "x-tag-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Display tags and groups in this language if translated.",
+              "title": "X-Tag-Language"
+            },
+            "description": "Display tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -6276,6 +6460,29 @@
               "title": "Include"
             },
             "description": "Additional fields to include in each modpack object."
+          },
+          {
+            "name": "x-tag-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Display tags and groups in this language if translated.",
+              "title": "X-Tag-Language"
+            },
+            "description": "Display tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -6904,6 +7111,29 @@
               "type": "integer",
               "title": "Modpack Id"
             }
+          },
+          {
+            "name": "x-tag-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Display tags and groups in this language if translated.",
+              "title": "X-Tag-Language"
+            },
+            "description": "Display tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -8437,6 +8667,29 @@
               "type": "integer",
               "title": "Modpack Id"
             }
+          },
+          {
+            "name": "x-tag-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Display tags and groups in this language if translated.",
+              "title": "X-Tag-Language"
+            },
+            "description": "Display tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -10938,6 +11191,29 @@
               "title": "Include"
             },
             "description": "Additional fields to include in each tag object."
+          },
+          {
+            "name": "x-tag-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Display tags and groups in this language if translated.",
+              "title": "X-Tag-Language"
+            },
+            "description": "Display tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -11096,6 +11372,115 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TagRead"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Name conflict. The context identifies the existing tag or group.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "URI that identifies the problem type.",
+                      "title": "Type"
+                    },
+                    "title": {
+                      "description": "Short human-readable summary.",
+                      "title": "Title",
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "HTTP status code for the problem response.",
+                      "maximum": 599,
+                      "minimum": 100,
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "description": "Human-readable explanation.",
+                      "title": "Detail",
+                      "type": "string"
+                    },
+                    "instance": {
+                      "description": "URI that identifies this specific occurrence.",
+                      "title": "Instance",
+                      "type": "string"
+                    },
+                    "code": {
+                      "description": "Stable machine-readable error code.",
+                      "title": "Code",
+                      "type": "string"
+                    },
+                    "context": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": true,
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Extra structured context for troubleshooting.",
+                      "title": "Context"
+                    },
+                    "trace_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Tracing identifier.",
+                      "title": "Trace Id"
+                    },
+                    "request_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Request identifier.",
+                      "title": "Request Id"
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "status",
+                    "detail",
+                    "instance",
+                    "code"
+                  ],
+                  "title": "ProblemDetails",
+                  "type": "object"
+                },
+                "example": {
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "This name is already in use for this game and language.",
+                  "instance": "",
+                  "code": "TAG_NAME_CONFLICT"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -11465,6 +11850,115 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TagRead"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Name conflict. The context identifies the existing tag or group.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "properties": {
+                    "type": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "title": "Type",
+                      "description": "URI that identifies the problem type."
+                    },
+                    "title": {
+                      "type": "string",
+                      "title": "Title",
+                      "description": "Short human-readable summary."
+                    },
+                    "status": {
+                      "type": "integer",
+                      "maximum": 599.0,
+                      "minimum": 100.0,
+                      "title": "Status",
+                      "description": "HTTP status code for the problem response."
+                    },
+                    "detail": {
+                      "type": "string",
+                      "title": "Detail",
+                      "description": "Human-readable explanation."
+                    },
+                    "instance": {
+                      "type": "string",
+                      "title": "Instance",
+                      "description": "URI that identifies this specific occurrence."
+                    },
+                    "code": {
+                      "type": "string",
+                      "title": "Code",
+                      "description": "Stable machine-readable error code."
+                    },
+                    "context": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": true,
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "title": "Context",
+                      "description": "Extra structured context for troubleshooting."
+                    },
+                    "trace_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "title": "Trace Id",
+                      "description": "Tracing identifier."
+                    },
+                    "request_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "title": "Request Id",
+                      "description": "Request identifier."
+                    }
+                  },
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "title",
+                    "status",
+                    "detail",
+                    "instance",
+                    "code"
+                  ],
+                  "title": "ProblemDetails"
+                },
+                "example": {
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "This name is already in use for this game and language.",
+                  "instance": "",
+                  "code": "TAG_NAME_CONFLICT"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -11953,6 +12447,29 @@
               "title": "Include"
             },
             "description": "Additional fields to include in the tag object."
+          },
+          {
+            "name": "x-tag-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Display tags and groups in this language if translated.",
+              "title": "X-Tag-Language"
+            },
+            "description": "Display tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -12231,6 +12748,115 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TagRead"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Name conflict. The context identifies the existing tag or group.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "URI that identifies the problem type.",
+                      "title": "Type"
+                    },
+                    "title": {
+                      "description": "Short human-readable summary.",
+                      "title": "Title",
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "HTTP status code for the problem response.",
+                      "maximum": 599,
+                      "minimum": 100,
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "description": "Human-readable explanation.",
+                      "title": "Detail",
+                      "type": "string"
+                    },
+                    "instance": {
+                      "description": "URI that identifies this specific occurrence.",
+                      "title": "Instance",
+                      "type": "string"
+                    },
+                    "code": {
+                      "description": "Stable machine-readable error code.",
+                      "title": "Code",
+                      "type": "string"
+                    },
+                    "context": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": true,
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Extra structured context for troubleshooting.",
+                      "title": "Context"
+                    },
+                    "trace_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Tracing identifier.",
+                      "title": "Trace Id"
+                    },
+                    "request_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Request identifier.",
+                      "title": "Request Id"
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "status",
+                    "detail",
+                    "instance",
+                    "code"
+                  ],
+                  "title": "ProblemDetails",
+                  "type": "object"
+                },
+                "example": {
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "This name is already in use for this game and language.",
+                  "instance": "",
+                  "code": "TAG_NAME_CONFLICT"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -13009,6 +13635,29 @@
               "title": "Game Id"
             },
             "description": "Filter by game ID."
+          },
+          {
+            "name": "x-tag-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Display tags and groups in this language if translated.",
+              "title": "X-Tag-Language"
+            },
+            "description": "Display tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -13058,6 +13707,115 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TagGroupRead"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Name conflict. The context identifies the existing tag or group.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "URI that identifies the problem type.",
+                      "title": "Type"
+                    },
+                    "title": {
+                      "description": "Short human-readable summary.",
+                      "title": "Title",
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "HTTP status code for the problem response.",
+                      "maximum": 599,
+                      "minimum": 100,
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "description": "Human-readable explanation.",
+                      "title": "Detail",
+                      "type": "string"
+                    },
+                    "instance": {
+                      "description": "URI that identifies this specific occurrence.",
+                      "title": "Instance",
+                      "type": "string"
+                    },
+                    "code": {
+                      "description": "Stable machine-readable error code.",
+                      "title": "Code",
+                      "type": "string"
+                    },
+                    "context": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": true,
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Extra structured context for troubleshooting.",
+                      "title": "Context"
+                    },
+                    "trace_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Tracing identifier.",
+                      "title": "Trace Id"
+                    },
+                    "request_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Request identifier.",
+                      "title": "Request Id"
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "status",
+                    "detail",
+                    "instance",
+                    "code"
+                  ],
+                  "title": "ProblemDetails",
+                  "type": "object"
+                },
+                "example": {
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "This name is already in use for this game and language.",
+                  "instance": "",
+                  "code": "TAG_NAME_CONFLICT"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -13201,6 +13959,29 @@
               "type": "integer",
               "title": "Group Id"
             }
+          },
+          {
+            "name": "x-tag-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Display tags and groups in this language if translated.",
+              "title": "X-Tag-Language"
+            },
+            "description": "Display tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -13370,6 +14151,115 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TagGroupRead"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Name conflict. The context identifies the existing tag or group.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "URI that identifies the problem type.",
+                      "title": "Type"
+                    },
+                    "title": {
+                      "description": "Short human-readable summary.",
+                      "title": "Title",
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "HTTP status code for the problem response.",
+                      "maximum": 599,
+                      "minimum": 100,
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "description": "Human-readable explanation.",
+                      "title": "Detail",
+                      "type": "string"
+                    },
+                    "instance": {
+                      "description": "URI that identifies this specific occurrence.",
+                      "title": "Instance",
+                      "type": "string"
+                    },
+                    "code": {
+                      "description": "Stable machine-readable error code.",
+                      "title": "Code",
+                      "type": "string"
+                    },
+                    "context": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": true,
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Extra structured context for troubleshooting.",
+                      "title": "Context"
+                    },
+                    "trace_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Tracing identifier.",
+                      "title": "Trace Id"
+                    },
+                    "request_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Request identifier.",
+                      "title": "Request Id"
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "status",
+                    "detail",
+                    "instance",
+                    "code"
+                  ],
+                  "title": "ProblemDetails",
+                  "type": "object"
+                },
+                "example": {
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "This name is already in use for this game and language.",
+                  "instance": "",
+                  "code": "TAG_NAME_CONFLICT"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -14063,6 +14953,29 @@
               "title": "Game Id"
             },
             "description": "Filter by game ID."
+          },
+          {
+            "name": "x-tag-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Display tags and groups in this language if translated.",
+              "title": "X-Tag-Language"
+            },
+            "description": "Display tags and groups in this language if translated."
           }
         ],
         "responses": {
@@ -21829,6 +22742,47 @@
       },
       "TagCreate": {
         "properties": {
+          "translations": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 128,
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "propertyNames": {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translations",
+            "description": "Only listed languages change. Set a value to null to restore the original."
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "ru",
+              "en",
+              "zh",
+              "all"
+            ],
+            "title": "Language"
+          },
           "name": {
             "type": "string",
             "maxLength": 128,
@@ -21856,6 +22810,7 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
+          "language",
           "name",
           "game_id"
         ],
@@ -21863,6 +22818,47 @@
       },
       "TagGroupCreate": {
         "properties": {
+          "translations": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 128,
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "propertyNames": {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translations",
+            "description": "Only listed languages change. Set a value to null to restore the original."
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "ru",
+              "en",
+              "zh",
+              "all"
+            ],
+            "title": "Language"
+          },
           "name": {
             "type": "string",
             "maxLength": 128,
@@ -21878,6 +22874,7 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
+          "language",
           "name",
           "game_id"
         ],
@@ -21906,6 +22903,55 @@
       },
       "TagGroupPatch": {
         "properties": {
+          "translations": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 128,
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "propertyNames": {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translations",
+            "description": "Only listed languages change. Set a value to null to restore the original."
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ru",
+                  "en",
+                  "zh",
+                  "all"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "Source language. The explicit 'all' value reserves a common name in every language."
+          },
           "name": {
             "anyOf": [
               {
@@ -21926,6 +22972,55 @@
       },
       "TagGroupRead": {
         "properties": {
+          "translations": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translations"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ru",
+                  "en",
+                  "zh",
+                  "all"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "original_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Name"
+          },
           "id": {
             "type": "integer",
             "title": "Id"
@@ -21971,6 +23066,47 @@
       },
       "TagMerge": {
         "properties": {
+          "translations": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 128,
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "propertyNames": {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translations",
+            "description": "Only listed languages change. Set a value to null to restore the original."
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "ru",
+              "en",
+              "zh",
+              "all"
+            ],
+            "title": "Language"
+          },
           "tags": {
             "items": {
               "type": "integer"
@@ -22009,12 +23145,62 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
+          "language",
           "tags"
         ],
         "title": "TagMerge"
       },
       "TagPatch": {
         "properties": {
+          "translations": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 128,
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "propertyNames": {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translations",
+            "description": "Only listed languages change. Set a value to null to restore the original."
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ru",
+                  "en",
+                  "zh",
+                  "all"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "Source language. The explicit 'all' value reserves a common name in every language."
+          },
           "name": {
             "anyOf": [
               {
@@ -22047,6 +23233,55 @@
       },
       "TagRead": {
         "properties": {
+          "translations": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "ru",
+                    "en",
+                    "zh"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translations"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ru",
+                  "en",
+                  "zh",
+                  "all"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "original_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Name"
+          },
           "id": {
             "type": "integer",
             "title": "Id"

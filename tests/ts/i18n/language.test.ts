@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { selectLanguage } from '../../../src/lib/i18n/locale.ts';
 import { translations } from '../../../src/lib/i18n/translations.ts';
 import { translate } from '../../../src/lib/i18n/messages.ts';
-import { groupTags } from '../../../src/lib/tag-groups.ts';
+import { groupTags, tagName, explicitName } from '../../../src/lib/tag-groups.ts';
 import { filterChips } from '../../../src/lib/catalog/empty.ts';
 import { parseCatalog } from '../../../src/lib/catalog/query.ts';
 import { createFormatters } from '../../../src/lib/format.ts';
@@ -59,6 +59,43 @@ test('only site labels are translated, even if an API value matches a translatio
     ['Моды', 'Моды', 'Without tag Игры'],
   );
   assert.equal(translate('zh', 'Моды {0}', 'Моды $& {0}'), 'Моды $& {0} 模组');
+});
+
+test('tag and group names switch independently, retaining every ID and the original fallback', () => {
+  const group = {
+    id: 8,
+    language: 'en',
+    name: 'Версия',
+    original_name: 'Version',
+    translations: { ru: 'Версия', zh: '版本' },
+  } as const;
+  const tags = [
+    {
+      id: 42,
+      name: 'Мод',
+      original_name: 'Mod',
+      group,
+      language: 'en',
+      translations: { ru: 'Мод' },
+    },
+    { id: 43, name: 'Мод', group, language: 'zh' },
+    { id: 44, name: '1.6', group, language: 'all' },
+  ] as const;
+  assert.equal(tagName(group, 'en'), 'Version');
+  assert.equal(explicitName(tags[0], 'zh'), undefined);
+  assert.equal(explicitName(tags[2], 'zh'), '1.6');
+  assert.deepEqual(
+    groupTags(tags, 'Основные', 'ru')[0].tags.map((item) => [item.id, item.name]),
+    [
+      [42, 'Мод'],
+      [43, 'Мод'],
+      [44, '1.6'],
+    ],
+  );
+  const [chinese] = groupTags(tags, '常规', 'zh');
+  assert.equal(chinese.name, '版本');
+  assert.equal(chinese.tags[0].name, 'Mod');
+  assert.equal(tags[0].name, 'Мод');
 });
 
 test('formatting stays local to the selected language', () => {

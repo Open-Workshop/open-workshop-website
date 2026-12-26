@@ -20,6 +20,7 @@ export function checked<T>(result: {
       typeof detail === 'string'
         ? detail
         : browserText('Ошибка сервиса ({0})', result.response.status),
+      { cause: result.error },
     );
   }
   return result.data;

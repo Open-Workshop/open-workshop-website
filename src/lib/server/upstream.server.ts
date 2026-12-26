@@ -87,7 +87,7 @@ export function requestClients(event: RequestEvent) {
   return {
     manager: createClient<ManagerPaths>({
       baseUrl: settings.managerInternal,
-      headers,
+      headers: { ...headers, 'X-Tag-Language': event.locals.language },
       fetch: transport('manager'),
     }),
     access: createClient<AccessPaths>({
