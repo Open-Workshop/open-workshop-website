@@ -501,11 +501,12 @@
       if (!tagId || !title || form.dataset.tagsPendingDelete === 'true') return;
 
       const nameKey = title.toLocaleLowerCase('ru-RU');
-      const bucketKey = `${groupValue || 'no-group'}:${nameKey}`;
+      const bucketKey = `${form.dataset.tagLanguage}:${groupValue || 'no-group'}:${nameKey}`;
       let bucket = buckets.get(bucketKey);
       if (!bucket) {
         bucket = {
           ids: [],
+          language: form.dataset.tagLanguage || 'all',
           title,
           groupId: groupValue ? Number(groupValue) : null,
         };
@@ -929,6 +930,7 @@
         await requestTag(tagApi.merge, {
           data: {
             tags: group.ids,
+            language: group.language,
             group_id: group.groupId,
             title: group.title,
           },
@@ -1004,7 +1006,7 @@
     try {
       await runOperationList(changes.newGroups, 'group-create', 'Создаем группу', async function (group) {
         const result = await requestTag(groupApi.add, {
-          data: { name: group.name, game_id: Number(root.dataset.gameId) },
+          data: { name: group.name, game_id: Number(root.dataset.gameId), language: 'all' },
           fallbackError: 'Не удалось создать группу',
           parseAs: 'json',
         });
@@ -1019,6 +1021,7 @@
         await requestTag(tagApi.add, {
           data: {
             name: tag.name,
+            language: 'all',
             game_id: Number(root.dataset.gameId),
             group_id: resolveGroupIdForPayload(tag.groupValue, createdGroupIds),
           },
