@@ -3,7 +3,7 @@
   import { managerClient, checked } from '#lib/api/browser.ts';
   import type { CatalogCard } from '#lib/api/types.ts';
   import Icon from '#lib/ui/Icon.svelte';
-  import CatalogCardView from '#lib/catalog/CatalogCard.svelte';
+  import PreviewCard from '#lib/catalog/PreviewCard.svelte';
   const { t, formatNumber, dateLabel, plural } = useLanguage();
   let { data } = $props();
   let p = $derived(data.profile.general);
@@ -12,8 +12,10 @@
   let message = $state('');
   let voting = $state(false);
   let selectedVote = $state<number | null>(null);
+  let selected = $state<CatalogCard | null>(null);
   $effect(() => {
     p.id;
+    selected = null;
     rating = null;
     votes = null;
     message = '';
@@ -53,10 +55,14 @@
     href={data.config.origin + '/user/' + p.id}
   /><meta name="description" content={p.about || p.username} />
 </svelte:head>
-{#snippet cards(items: CatalogCard[], kind: 'mod' | 'modpack')}
+{#snippet cards(items: CatalogCard[])}
   <div class="profile-cards">
-    {#each items as item (item.id)}<article>
-        <CatalogCardView card={item} href={'/' + kind + '/' + item.id} />
+    {#each items as card (card.id)}
+      <article
+        data-card-id={card.id}
+        class:selected={selected?.kind === card.kind && selected.id === card.id}
+      >
+        <PreviewCard {card} bind:selected />
       </article>{:else}<p class="muted">{t('Пока ничего нет')}</p>{/each}
   </div>
 {/snippet}
@@ -133,7 +139,7 @@
             {t('Все моды →')}
           </a>
         </div>
-        {@render cards(data.mods, 'mod')}
+        {@render cards(data.mods)}
       </section>
       <section class="panel">
         <div class="split-heading">
@@ -142,7 +148,7 @@
             {t('Все модпаки →')}
           </a>
         </div>
-        {@render cards(data.modpacks, 'modpack')}
+        {@render cards(data.modpacks)}
       </section>
     </div>
   </div>
@@ -182,7 +188,7 @@
   }
   .profile-cards {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
     gap: 10px;
   }
   .profile-cards article {
@@ -190,8 +196,16 @@
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: 4px;
-    overflow: hidden;
+    position: relative;
     align-self: start;
+  }
+  .profile-cards article:hover {
+    border-color: var(--muted);
+  }
+  .profile-cards article.selected {
+    z-index: 12;
+    outline: 1px solid var(--focus);
+    outline-offset: -1px;
   }
   .vote-buttons button.active {
     border-color: var(--focus);

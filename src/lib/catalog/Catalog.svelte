@@ -19,8 +19,7 @@
     profileGamePickerReturn,
     gameFilterLink,
   } from './query';
-  import CatalogCardView from './CatalogCard.svelte';
-  import CatalogPreviewOverlay from './CatalogPreviewOverlay.svelte';
+  import PreviewCard from './PreviewCard.svelte';
   import { fetchBlurhashes, type Hash } from './blurhash-client';
   import type { PublicConfig } from '#lib/config.ts';
   import { fallbackImage } from '#lib/config.ts';
@@ -49,20 +48,14 @@
   let mode = $state<'grid' | 'table'>(untrack(() => data.catalogMode));
   let selected = $state<CatalogCard | null>(null);
   let filterOpen = $state(false);
-  let mobile = $state(false);
   let profileCatalog = $derived(
     page.url.pathname.startsWith('/user/') && Boolean(data.query.author),
   );
   let selectingGame = $derived(profileCatalog && data.query.kind === 'game');
   let filterButton: HTMLButtonElement;
-  let previewTrigger: HTMLElement | null = null;
   let isNavigating = $derived(
     Boolean(navigating.to && navigating.to.url.pathname === page.url.pathname),
   );
-  function closePreview() {
-    selected = null;
-    previewTrigger?.focus({ preventScroll: true });
-  }
   function closeFilters() {
     filterOpen = false;
     filterButton?.focus({ preventScroll: true });
@@ -283,10 +276,6 @@
     if (clearSearch) url.searchParams.delete('name');
     return url.pathname + url.search;
   }
-  function cardLink(card: CatalogCard) {
-    if (card.kind === 'game' && selectingGame) return gameFilterLink(page.url, card.id);
-    return card.kind === 'game' ? '/?kind=mod&game=' + card.id : '/' + card.kind + '/' + card.id;
-  }
   function pageLink(index: number) {
     const url = new URL(page.url.href);
     url.searchParams.set('page', String(index));
@@ -386,8 +375,7 @@
     }
     const mq = window.matchMedia('(max-width: 912px)');
     const update = () => {
-      mobile = mq.matches;
-      if (!mobile) filterOpen = false;
+      if (!mq.matches) filterOpen = false;
     };
     update();
     mq.addEventListener('change', update);
@@ -435,10 +423,6 @@
         cancelAnimationFrame(frame);
       },
     };
-  }
-  function show(card: CatalogCard, trigger?: EventTarget | null) {
-    previewTrigger = trigger instanceof HTMLElement ? trigger : null;
-    selected = selected?.id === card.id ? null : card;
   }
 </script>
 
@@ -621,41 +605,15 @@
       </details>{/if}
   {/if}
 {/snippet}
-{#snippet previewActions(card: CatalogCard)}
-  <a class="primary" href={cardLink(card)}>
-    {card.kind === 'game'
-      ? selectingGame
-        ? t('Выбрать игру')
-        : t('К каталогу игры')
-      : t('Подробнее')}<Icon name="chevron" />
-  </a>{#if card.kind === 'game'}<a class="game-detail-link" href={'/game/' + card.id}>
-      {t('Об игре')}
-      <Icon name="chevron" />
-    </a>{/if}
+{#snippet item(card: CatalogCard)}
+  <PreviewCard
+    {card}
+    {mode}
+    bind:selected
+    hash={hashes[card.logo]}
+    gameSelectionHref={selectingGame ? gameFilterLink(page.url, card.id) : undefined}
+  />
 {/snippet}
-<svelte:window
-  onpointerdown={(e) => {
-    if (
-      selected &&
-      !mobile &&
-      e.target instanceof Element &&
-      !e.target.closest('[data-card-id], .inline-preview')
-    )
-      closePreview();
-  }}
-  onfocusin={(e) => {
-    if (
-      selected &&
-      !mobile &&
-      e.target instanceof Element &&
-      !e.target.closest('[data-card-id], .inline-preview')
-    )
-      selected = null;
-  }}
-  onkeydown={(e) => {
-    if (e.key === 'Escape' && !mobile && selected && !e.defaultPrevented) closePreview();
-  }}
-/>
 <section class="catalog-header" bind:this={catalogHeader}>
   {#if selectingGame}<a class="selected-game" href={gameFilterLink(page.url)}>
       <span class="game-placeholder"><Icon name="grid" /></span><span>
@@ -768,20 +726,7 @@
             use:masonry
             class:selected={selected?.id === card.id}
           >
-            <CatalogCardView
-              {card}
-              href={cardLink(card)}
-              hash={hashes[card.logo]}
-              expanded={selected?.id === card.id}
-              selecting={selectingGame}
-              onopen={(target) => show(card, target)}
-            />
-            {#if selected?.id === card.id && !mobile}<CatalogPreviewOverlay
-                {card}
-                onClose={closePreview}
-              >
-                {#snippet actions()}{@render previewActions(card)}{/snippet}
-              </CatalogPreviewOverlay>{/if}
+            {@render item(card)}
           </article>
         {/each}
         {#each Array.from({ length: placeholders }) as _, index (index)}<article
@@ -825,22 +770,7 @@
       <div class="catalog-table">
         {#each list as card (card.id)}
           <article data-card-id={card.id} class:selected={selected?.id === card.id}>
-            <CatalogCardView
-              {card}
-              mode="table"
-              href={cardLink(card)}
-              hash={hashes[card.logo]}
-              expanded={selected?.id === card.id}
-              selecting={selectingGame}
-              onopen={(target) => show(card, target)}
-            />
-            {#if selected?.id === card.id && !mobile}<CatalogPreviewOverlay
-                {card}
-                mode="table"
-                onClose={closePreview}
-              >
-                {#snippet actions()}{@render previewActions(card)}{/snippet}
-              </CatalogPreviewOverlay>{/if}
+            {@render item(card)}
           </article>
         {/each}
         {#each Array.from({ length: placeholders }) as _, index (index)}<div
@@ -873,9 +803,6 @@
       </div>{/if}
   </main>
 </div>
-{#if mobile && selected}<CatalogPreviewOverlay card={selected} mobile onClose={closePreview}>
-    {#snippet actions()}{#if selected}{@render previewActions(selected)}{/if}{/snippet}
-  </CatalogPreviewOverlay>{/if}
 {#if filterOpen}
   <BottomSheet
     label={t('Фильтры')}
@@ -1286,14 +1213,6 @@
     cursor: not-allowed;
   }
 
-  .game-detail-link {
-    justify-self: start;
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    padding: 4px;
-    color: var(--focus);
-  }
   .pagination {
     display: flex;
     align-items: center;

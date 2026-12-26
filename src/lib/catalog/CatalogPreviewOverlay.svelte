@@ -29,15 +29,10 @@
       );
       const bottomSpace = window.innerHeight - rect.bottom;
       const topSpace = rect.top - Math.max(0, top);
-      const above = bottomSpace < 180 && topSpace > bottomSpace;
+      const zoom = Number(getComputedStyle(document.documentElement).zoom) || 1;
+      const above = bottomSpace < 220 * zoom && topSpace > bottomSpace;
       node.classList.toggle('above', above);
-      node.style.maxHeight =
-        Math.max(
-          100,
-          (above ? topSpace : bottomSpace) /
-            (Number(getComputedStyle(document.documentElement).zoom) || 1) -
-            6,
-        ) + 'px';
+      node.style.maxHeight = Math.max(100, (above ? topSpace : bottomSpace) / zoom - 6) + 'px';
     }
     measure();
     const observer = new ResizeObserver(measure);
@@ -70,6 +65,8 @@
 <style>
   .inline-preview {
     position: absolute;
+    display: flex;
+    flex-direction: column;
     overflow: auto;
     overscroll-behavior: contain;
     z-index: 13;

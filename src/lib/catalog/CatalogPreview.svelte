@@ -11,7 +11,7 @@
   }: { card: CatalogCard; mobile?: boolean; actions?: Snippet } = $props();
 </script>
 
-<div class="preview-content">
+<div class="preview-content" class:inline={!mobile}>
   {#if mobile}<div>
       <h2>{card.name}</h2>
       <div class="preview-meta">
@@ -25,7 +25,9 @@
       </div>
     </div>{/if}
   <div class="description">{@html card.shortHtml || t('<p>Описание отсутствует.</p>')}</div>
-  {@render actions?.()}
+  {#if actions}
+    <div class="preview-actions">{@render actions()}</div>
+  {/if}
 </div>
 
 <style>
@@ -60,7 +62,16 @@
     max-height: 340px;
     overflow: auto;
   }
-  .preview-content :global(.primary) {
-    justify-self: start;
+  .preview-content.inline {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .preview-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    flex-shrink: 0;
   }
 </style>
