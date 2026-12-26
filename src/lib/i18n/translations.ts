@@ -364,6 +364,7 @@ export const translations = {
   Доступ: ['Access', '权限'],
   'Без перевода': ['Missing translations', '缺少翻译'],
   'Общее для всех языков': ['Same in all languages', '所有语言通用'],
+  Оригинал: ['Original', '原文'],
   'Язык оригинала': ['Original language', '原文语言'],
   'Добавить перевод': ['Add translation', '添加翻译'],
   'Группы тегов': ['Tag groups', '标签分组'],

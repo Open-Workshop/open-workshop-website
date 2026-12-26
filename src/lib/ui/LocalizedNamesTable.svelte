@@ -30,9 +30,15 @@
   <small><Icon name="globe" size={14} />{t('Общее для всех языков')}</small>
 {/snippet}
 
-{#snippet localizedValue(code: Language, value: string | undefined, editable: boolean)}
+{#snippet localizedValue(
+  code: Language,
+  value: string | undefined,
+  editable: boolean,
+  original: boolean,
+)}
   <span class="compact"><LanguageFlag {code} width={18} /></span>
   {#if value}<bdi>{value}</bdi>{:else if editable}<Icon name="plus" size={16} />{:else}—{/if}
+  {#if original}<small class="original">{t('Оригинал')}</small>{/if}
 {/snippet}
 
 <div class="table-container">
@@ -77,6 +83,7 @@
         {:else}
           {#each languages as code}
             {@const value = explicitName(item, code)}
+            {@const original = item.language === code}
             <div class="translation" role="cell">
               {#if onEdit}
                 <button
@@ -88,11 +95,14 @@
                     ' · ' +
                     (value || t('Добавить перевод')) +
                     ' · #' +
-                    item.id}
+                    item.id +
+                    (original ? ' · ' + t('Оригинал') : '')}
                 >
-                  {@render localizedValue(code, value, true)}
+                  {@render localizedValue(code, value, true, original)}
                 </button>
-              {:else}<span class="cell">{@render localizedValue(code, value, false)}</span>{/if}
+              {:else}<span class="cell">
+                  {@render localizedValue(code, value, false, original)}
+                </span>{/if}
             </div>
           {/each}
         {/if}
@@ -192,6 +202,19 @@
   }
   .cell bdi {
     min-width: 0;
+  }
+  .cell:has(.original) {
+    flex-wrap: wrap;
+    column-gap: 8px;
+    row-gap: 4px;
+  }
+  .original {
+    border: 1px solid color-mix(in srgb, var(--link) 34%, var(--border));
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--link) 9%, transparent);
+    color: var(--link);
+    padding: 1px 5px;
+    white-space: nowrap;
   }
   .common .cell {
     flex-wrap: wrap;
