@@ -98,7 +98,7 @@
       </div>
       <hr />
       <div class="stat">
-        <strong>{formatNumber(data.modsTotal)}</strong><span>{t('Модов')}</span>
+        <strong>{formatNumber(p.author_mods)}</strong><span>{t('Модов')}</span>
       </div>
       <div class="stat">
         <strong>{formatNumber(p.comments)}</strong><span>{t('Комментариев')}</span>

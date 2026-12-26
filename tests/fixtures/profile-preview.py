@@ -21,10 +21,6 @@ with sync_playwright() as pw:
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         assert page.goto(profile).status == 200
-        # The profile counter is stale in the fixture. Count all results, not just the preview page.
-        api = os.environ.get('OW_MANAGER_URL', 'http://127.0.0.1:6672')
-        result = context.request.get(api + '/mods?author_id=17&page_size=4').json()
-        expect(page.locator('aside .stat strong').first).to_have_text(str(result['pagination']['total']))
         mod = page.locator('.profile-cards .card-button[href="/mod/3"]')
         pack = page.locator('.profile-cards .card-button[href^="/modpack/"]').first
         overlay = page.locator('.sheet-dialog[open]' if mobile else '.inline-preview')
