@@ -145,7 +145,11 @@
   }
   .notices {
     position: fixed;
-    bottom: max(12px, env(safe-area-inset-bottom));
+    --notice-edge: 12px;
+    bottom: calc(
+      max(var(--notice-edge), env(safe-area-inset-bottom)) + var(--catalog-footer-space, 0px)
+    );
+    transition: bottom 160ms ease;
     right: 12px;
     z-index: 25;
     display: grid;
@@ -177,7 +181,7 @@
   @media (max-width: 500px) {
     .notices {
       right: 8px;
-      bottom: max(8px, env(safe-area-inset-bottom));
+      --notice-edge: 8px;
       max-width: calc(100% - 16px);
       gap: 5px;
     }

@@ -18,33 +18,35 @@
   });
 </script>
 
-<footer>
-  <a href="/about">{t('О проекте')}</a><a href="/legal/site-rules">{t('Правила')}</a><a
-    href="/legal/privacy-policy"
-  >
-    {t('Конфиденциальность')}
-  </a><a href="/legal/cookies">{t('Cookie')}</a><a href="https://github.com/Open-Workshop">
-    GitHub
-  </a>
-  <LanguageMenu />
-  <a class="status" href={config.statusUrl}>
-    <span
-      class:up={status === 'up'}
-      class:down={status === 'down'}
-      class:degraded={status === 'degraded'}
-    ></span>{status === 'up'
-      ? t('Работает')
-      : status === 'down'
-        ? t('Есть сбои')
-        : status === 'degraded'
-          ? t('Обслуживание')
-          : t('Статус сервиса')}{#if uptime !== null}
-      · {uptime.toFixed(2)}%{/if}
-  </a>
+<footer class="site-footer">
+  <div class="links">
+    <a href="/about">{t('О проекте')}</a><a href="/legal/site-rules">{t('Правила')}</a><a
+      href="/legal/privacy-policy"
+    >
+      {t('Конфиденциальность')}
+    </a><a href="/legal/cookies">{t('Cookie')}</a><a href="https://github.com/Open-Workshop">
+      GitHub
+    </a>
+    <LanguageMenu />
+    <a class="status" href={config.statusUrl}>
+      <span
+        class:up={status === 'up'}
+        class:down={status === 'down'}
+        class:degraded={status === 'degraded'}
+      ></span>{status === 'up'
+        ? t('Работает')
+        : status === 'down'
+          ? t('Есть сбои')
+          : status === 'degraded'
+            ? t('Обслуживание')
+            : t('Статус сервиса')}{#if uptime !== null}
+        · {uptime.toFixed(2)}%{/if}
+    </a>
+  </div>
 </footer>
 
 <style>
-  footer {
+  .links {
     display: flex;
     gap: 12px 32px;
     flex-wrap: wrap;
@@ -54,6 +56,27 @@
     border-top: 1px solid var(--border);
     font-size: 13px;
     color: var(--muted);
+  }
+  /* Keep the same footer in the document flow, including at the end of the feed. */
+  .site-footer:global([data-catalog]) {
+    position: sticky;
+    bottom: 0;
+    z-index: 11;
+    overflow: clip;
+    pointer-events: none;
+  }
+  .site-footer:global([data-catalog]) .links {
+    margin: 0;
+    padding: 12px 24px max(12px, env(safe-area-inset-bottom));
+    background: var(--surface);
+    pointer-events: auto;
+  }
+  .site-footer:global([data-catalog-animated]) .links {
+    transition: transform 160ms ease;
+  }
+  .site-footer:global([data-catalog='hidden']) .links {
+    transform: translateY(100%);
+    pointer-events: none;
   }
   footer a {
     padding: 6px 9px;
@@ -81,11 +104,20 @@
     background: #e2c47d;
   }
   @media (max-width: 912px) {
-    footer {
+    .links {
       margin: 20px 12px 0;
       padding: 16px 0;
       gap: 12px 20px;
       flex-wrap: wrap;
+    }
+    .site-footer:global([data-catalog]) .links {
+      padding: 10px 10px max(10px, env(safe-area-inset-bottom));
+      font-size: 12px;
+      gap: 12px 14px;
+    }
+    .site-footer:global([data-catalog]) a {
+      padding-inline: 7px;
+      margin-inline: -7px;
     }
     .status {
       margin-left: 0;

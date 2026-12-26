@@ -22,6 +22,30 @@ with sync_playwright() as pw:
         page.locator('.card-button').first.wait_for()
         assert page.evaluate('getComputedStyle(document.documentElement).zoom') == '1.2'
 
+        footer = page.locator('.site-footer')
+        page.wait_for_selector('.site-footer[data-catalog="hidden"]', state='attached')
+        assert footer.count() == 1
+        page.evaluate('window.scrollTo(0, 320)')
+        page.wait_for_function("""() => {
+            const links = document.querySelector('.site-footer .links').getBoundingClientRect()
+            return links.top < innerHeight && Math.abs(links.bottom - innerHeight) <= 1
+        }""")
+        assert footer.get_attribute('data-catalog') == 'shown'
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        footer.locator('.toggle').click()
+        page.get_by_role('menuitemradio', name='Русский').click()
+        page.evaluate('window.scrollBy(0, -120)')
+        page.wait_for_function("""() =>
+            document.querySelector('.site-footer .links').getBoundingClientRect().top >= innerHeight - 1
+        """)
+        assert footer.get_attribute('data-catalog') == 'hidden'
+        page.goto(base + '/?kind=game')
+        page.locator('.card-button').first.wait_for()
+        assert footer.get_attribute('data-catalog') is None
+        assert footer.evaluate('el => getComputedStyle(el).position') == 'static'
+        page.goto(catalog)
+        page.wait_for_selector('.site-footer[data-catalog="hidden"]', state='attached')
+
         if mobile:
             page.locator('.filter-button').click()
         search = page.get_by_role('searchbox', name='Найти зависимость или конфликт', exact=True)
@@ -106,6 +130,8 @@ with sync_playwright() as pw:
             page.keyboard.press('Escape')
 
         page.goto(base + '/mod/3')
+        assert footer.get_attribute('data-catalog') is None
+        assert page.evaluate("!document.documentElement.style.getPropertyValue('--catalog-footer-space')")
         original_image = page.locator('.hero').get_attribute('src')
         page.get_by_role('button', name='Следующее изображение', exact=True).click()
         assert page.locator('.hero').get_attribute('src') != original_image

@@ -380,7 +380,7 @@
     };
     update();
     mq.addEventListener('change', update);
-    const stopScroll = scrollCatalog(catalogHeader, filterPanel, filterRail);
+    const stopScroll = scrollCatalog(catalogHeader, filterPanel, filterRail, catalogMain);
     return () => {
       mq.removeEventListener('change', update);
       stopScroll();
@@ -1019,6 +1019,9 @@
     height: 15px;
     flex: none;
   }
+  .catalog-body :global(:focus-visible) {
+    scroll-margin-bottom: var(--catalog-footer-space, 0px);
+  }
   .catalog-main.loading {
     opacity: 0.6;
   }
@@ -1026,6 +1029,7 @@
     transition: opacity 160ms ease;
   }
   .catalog-main {
+    align-self: start;
     min-width: 0;
     padding-top: 10px;
   }

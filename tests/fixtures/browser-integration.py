@@ -234,6 +234,18 @@ with sync_playwright() as pw:
     genre_link.click()
     page.wait_for_url('**/?kind=game&genres=1')
     assert page.get_by_role('checkbox', name='Стратегия').is_checked()
+    genre_requests = []
+    def track_genres(request):
+        if '/genres' in request.url or '__data.json' in request.url:
+            genre_requests.append(request.url)
+    page.on('request', track_genres)
+    for locale, genre in [('简体中文', '策略'), ('English', 'strategy'), ('Русский', 'Стратегия')]:
+        page.locator('.site-footer .toggle').click()
+        page.get_by_role('menuitemradio', name=locale).click()
+        assert page.get_by_role('checkbox', name=genre, exact=True).is_checked()
+        assert 'genres=1' in page.url
+    page.remove_listener('request', track_genres)
+    assert not genre_requests, genre_requests
     assert page.goto(base + "/game/2/edit").status == 200
     page.locator(".cm-content").wait_for(state="attached")
     page.get_by_role("button", name="Параметры", exact=True).click()
