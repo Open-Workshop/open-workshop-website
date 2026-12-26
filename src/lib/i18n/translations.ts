@@ -1,5 +1,27 @@
 // Russian source text → English, Simplified Chinese. Numbered placeholders keep data out of translations.
 export const translations = {
+  'Внешняя ссылка': ['External link', '外部链接'],
+  'Мы не проверяли содержимое этого сайта.': [
+    'We haven’t reviewed the content of this site.',
+    '我们尚未核实此网站的内容。',
+  ],
+  'Ищем мод в Open Workshop…': [
+    'Looking for this mod on Open Workshop…',
+    '正在 Open Workshop 中查找此模组…',
+  ],
+  'Не удалось проверить наличие мода.': [
+    'Couldn’t check whether this mod is available here.',
+    '无法确认本站是否有此模组。',
+  ],
+  'Этого мода пока нет в Open Workshop.': [
+    'This mod isn’t on Open Workshop yet.',
+    'Open Workshop 暂无此模组。',
+  ],
+  'Этот мод есть в Open Workshop': ['Available on Open Workshop', 'Open Workshop 已收录此模组'],
+  'Вы уже на странице этого мода.': ['You’re already viewing this mod.', '你已在此模组的页面上。'],
+  'Открыть здесь': ['Open here', '在本站打开'],
+  'Остаться на странице': ['Stay on this page', '留在此页'],
+  'Перейти на сайт': ['Visit site', '前往外部网站'],
   'Не удалось обработать запрос': ['Could not process the request', '无法处理请求'],
   'Разрешите всплывающие окна для авторизации': ['Allow pop-ups to log in', '请允许弹出窗口以登录'],
   'Время авторизации истекло': ['Login timed out', '登录超时'],

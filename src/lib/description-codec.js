@@ -31,7 +31,7 @@ function normalizeCodeBlockText(text) {
 
 function renderLink(href, label) {
   const safeHref = normalizeUrl(href);
-  const safeLabel = label || safeHref;
+  const safeLabel = label || escapeHtml(safeHref);
   if (safeHref === '') return escapeHtml(safeLabel);
   return `<a class="tag-link" href="${escapeHtml(safeHref)}">${safeLabel}</a>`;
 }
@@ -67,7 +67,7 @@ function findNextInlineMatch(text) {
   return best;
 }
 
-function inlineSyntaxToHtml(text) {
+function inlineSyntaxToHtml(text, insideLink = false) {
   let remaining = normalizeText(text);
   let html = '';
 
@@ -82,9 +82,11 @@ function inlineSyntaxToHtml(text) {
     html += escapeHtml(before);
 
     if (next.type === 'bb-url') {
-      html += renderLink(next.match[1], inlineSyntaxToHtml(next.match[2]));
+      const label = inlineSyntaxToHtml(next.match[2], true);
+      html += insideLink ? label : renderLink(next.match[1], label);
     } else if (next.type === 'md-url') {
-      html += renderLink(next.match[2], inlineSyntaxToHtml(next.match[1]));
+      const label = inlineSyntaxToHtml(next.match[1], true);
+      html += insideLink ? label : renderLink(next.match[2], label);
     } else if (next.type === 'bb-img') {
       const src = normalizeUrl(next.match[1] || next.match[2]);
       if (src) {
@@ -93,17 +95,17 @@ function inlineSyntaxToHtml(text) {
     } else if (next.type === 'bb-code' || next.type === 'md-code') {
       html += `<code>${escapeHtml(next.match[1])}</code>`;
     } else if (next.type === 'bb-bold' || next.type === 'md-bold') {
-      html += `<strong>${inlineSyntaxToHtml(next.match[1])}</strong>`;
+      html += `<strong>${inlineSyntaxToHtml(next.match[1], insideLink)}</strong>`;
     } else if (next.type === 'bb-italic') {
-      html += `<em>${inlineSyntaxToHtml(next.match[1])}</em>`;
+      html += `<em>${inlineSyntaxToHtml(next.match[1], insideLink)}</em>`;
     } else if (next.type === 'md-italic') {
-      html += `${escapeHtml(next.match[1])}<em>${inlineSyntaxToHtml(next.match[2])}</em>`;
+      html += `${escapeHtml(next.match[1])}<em>${inlineSyntaxToHtml(next.match[2], insideLink)}</em>`;
     } else if (next.type === 'bb-underline') {
-      html += `<u>${inlineSyntaxToHtml(next.match[1])}</u>`;
+      html += `<u>${inlineSyntaxToHtml(next.match[1], insideLink)}</u>`;
     } else if (next.type === 'bb-strike') {
-      html += `<s>${inlineSyntaxToHtml(next.match[1])}</s>`;
+      html += `<s>${inlineSyntaxToHtml(next.match[1], insideLink)}</s>`;
     } else if (next.type === 'bb-spoiler') {
-      html += `<span class="spoiler">${inlineSyntaxToHtml(next.match[1])}</span>`;
+      html += `<span class="spoiler">${inlineSyntaxToHtml(next.match[1], insideLink)}</span>`;
     } else if (next.type === 'raw-url') {
       let label = next.match[0];
       try {
@@ -111,7 +113,7 @@ function inlineSyntaxToHtml(text) {
       } catch (error) {
         label = next.match[0];
       }
-      html += renderLink(next.match[0], escapeHtml(label));
+      html += insideLink ? escapeHtml(label) : renderLink(next.match[0], escapeHtml(label));
     }
 
     remaining = remaining.slice(next.match.index + next.match[0].length);

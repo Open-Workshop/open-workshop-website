@@ -27,3 +27,10 @@ test('escapes literal markup in tables', () => {
   const value = toHtml('[table]\n[tr][td]<b>text</b>[/td][/tr]\n[/table]', false);
   assert.match(value, /<td>&lt;b&gt;text&lt;\/b&gt;<\/td>/);
 });
+
+test('keeps one Workshop link when its formatted label is a URL', () => {
+  const url = 'https://steamcommunity.com/sharedfiles/filedetails/?id=2205830590';
+  const html = toHtml('[url=' + url + '][b]' + url + '[/b][/url]', false);
+  assert.equal(html.split('<a ').length, 2);
+  assert.ok(html.includes('href="' + url + '"><strong>steamcommunity.com</strong></a>'));
+});

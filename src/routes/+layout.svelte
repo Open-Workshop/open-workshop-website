@@ -7,6 +7,7 @@
   import '#lib/styles.css';
   import favicon from '#lib/ui/favicon.svg?no-inline';
   import Header from '#lib/ui/Header.svelte';
+  import ExternalLinks from '#lib/ui/ExternalLinks.svelte';
   import Footer from '#lib/ui/Footer.svelte';
   import { openAuthWindow } from '#lib/api/oauth.ts';
   import { afterNavigate, invalidateAll } from '$app/navigation';
@@ -87,6 +88,7 @@
 </svelte:head>
 
 <svelte:window onclickcapture={interceptLogin} />
+<ExternalLinks config={data.config} />
 <div class="site-shell">
   {#if !popupMode}<Header config={data.config} session={data.session} />{/if}
   {#if loginMessage}<div class="notice login-message" role="alert">
