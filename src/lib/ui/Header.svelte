@@ -2,6 +2,7 @@
   import { useLanguage } from '#lib/i18n/context.ts';
   import type { PublicConfig } from '#lib/config.ts';
   import type { Session } from '#lib/api/types.ts';
+  import Brand from './Brand.svelte';
   import Icon from './Icon.svelte';
   import { slidingIndicator } from './tabs';
   import { catalogKind } from '#lib/catalog/query.ts';
@@ -83,9 +84,7 @@
 
 <svelte:window onkeydown={closeMenu} onpointerdown={outside} />
 <header class="site-header" class:compact={!inCatalog && !searchOpen}>
-  <a class="brand" href="/">
-    <img src="/assets/images/favicon.png" alt="" /><span>Open Workshop</span>
-  </a>
+  <Brand />
   <nav
     class="sliding-tabs"
     aria-label={t('Основная навигация')}
@@ -204,21 +203,6 @@
     gap: 26px;
     border-bottom: 1px solid var(--border);
     background: var(--header);
-  }
-  .brand {
-    color: var(--text);
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    font-size: 20px;
-    font-weight: 700;
-    white-space: nowrap;
-  }
-  .brand img {
-    flex: none;
-    width: 30px;
-    height: 30px;
-    border-radius: 5px;
   }
   nav {
     display: flex;
@@ -350,16 +334,8 @@
     background: var(--line);
   }
   @media (max-width: 370px) {
-    .site-header .brand {
-      gap: 5px;
-      font-size: 14px;
-    }
     header.site-header {
       column-gap: 4px;
-    }
-    .brand span {
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
   }
   @media (max-width: 912px) {
@@ -370,16 +346,6 @@
       grid-template-rows: 51px 40px;
       gap: 0 8px;
       padding: 0 12px 6px;
-    }
-    .brand {
-      grid-column: 1;
-      grid-row: 1;
-      font-size: 18px;
-      min-width: 0;
-    }
-    .brand img {
-      width: 27px;
-      height: 27px;
     }
     nav {
       display: none;
