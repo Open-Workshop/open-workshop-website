@@ -5,6 +5,7 @@
   import '@fontsource/pt-sans/400.css';
   import '@fontsource/pt-sans/700.css';
   import '#lib/styles.css';
+  import favicon from '#lib/ui/favicon.svg?no-inline';
   import Header from '#lib/ui/Header.svelte';
   import Footer from '#lib/ui/Footer.svelte';
   import { openAuthWindow } from '#lib/api/oauth.ts';
@@ -78,6 +79,12 @@
     cookies = false;
   }
 </script>
+
+<svelte:head>
+  <link rel="icon" type="image/png" sizes="180x180" href="/assets/images/favicon.png?v=c6" />
+  <link rel="icon" type="image/svg+xml" sizes="any" href={favicon} />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/images/favicon.png?v=c6" />
+</svelte:head>
 
 <svelte:window onclickcapture={interceptLogin} />
 <div class="site-shell">
