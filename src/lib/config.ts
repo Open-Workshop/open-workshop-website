@@ -16,4 +16,4 @@ export interface PublicConfig {
   modpackDownloadFrameTtlMs: number;
 }
 
-export const fallbackImage = '/assets/images/image-not-found.webp';
+export const fallbackImage = '/assets/images/image-not-found.svg';

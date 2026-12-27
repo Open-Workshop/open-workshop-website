@@ -43,7 +43,7 @@ export const GET: RequestHandler = async (event) => {
         : null;
     return json(
       {
-        mod: match ? { id: match.id, name: match.name, logo: thumbnail } : null,
+        mod: match ? { id: match.id, adult: match.adult, name: match.name, logo: thumbnail } : null,
       },
       { headers: { 'cache-control': 'private, no-store' } },
     );

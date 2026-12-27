@@ -1,3 +1,4 @@
+import { ageConfirmed } from '#lib/age.ts';
 import { error } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { CatalogKind, Entity, Mod, Modpack, Resource, CatalogCard } from '#lib/api/types.ts';
@@ -17,13 +18,13 @@ export async function modCards(event: RequestEvent, ids: number[]): Promise<Cata
         },
       }),
     );
-    cards.push(...data.items.map((mod) => toCard(mod, 'mod')));
+    cards.push(...data.items.map((mod) => toCard(mod, 'mod', event)));
   }
   const positions = new Map(ids.map((id, index) => [id, index]));
   return cards.sort((a, b) => (positions.get(a.id) ?? 0) - (positions.get(b.id) ?? 0));
 }
 
-export async function loadEntity(event: RequestEvent, kind: CatalogKind, id: number) {
+async function readEntity(event: RequestEvent, kind: CatalogKind, id: number) {
   const { manager, access } = requestClients(event);
   const permissions =
     kind === 'mod'
@@ -83,6 +84,25 @@ export async function loadEntity(event: RequestEvent, kind: CatalogKind, id: num
         },
       }),
     );
+  return { entity, permissions };
+}
+
+// Stop here before fetching related data or serializing any adult material into the page.
+export async function loadEntityPage(event: RequestEvent, kind: CatalogKind, id: number) {
+  const source = await readEntity(event, kind, id);
+  if ('adult' in source.entity && source.entity.adult && !ageConfirmed(event.cookies))
+    return { ageRequired: true as const };
+  return { ageRequired: false as const, ...(await loadEntity(event, kind, id, source)) };
+}
+
+export async function loadEntity(
+  event: RequestEvent,
+  kind: CatalogKind,
+  id: number,
+  source?: Awaited<ReturnType<typeof readEntity>>,
+) {
+  const { manager, access } = requestClients(event);
+  const { entity, permissions } = source ?? (await readEntity(event, kind, id));
   const mod = kind === 'mod' ? (entity as Mod) : null;
   const pack = kind === 'modpack' ? (entity as Modpack) : null;
   const common = entity as Mod | Modpack;
@@ -173,11 +193,11 @@ export async function loadEntity(event: RequestEvent, kind: CatalogKind, id: num
     authors,
     dependencies,
     conflicts,
-    plugins: plugins?.items.map((item) => toCard(item, 'mod')) ?? [],
+    plugins: plugins?.items.map((item) => toCard(item, 'mod', event)) ?? [],
     pluginsTotal: plugins?.pagination.total ?? 0,
     packMods: await modCards(event, packMods?.items.map((item) => item.mod_id) ?? []),
     packEntries: packMods?.items ?? [],
     game: common.game ?? game,
-    card: toCard(entity, kind, resources),
+    card: toCard(entity, kind, event, resources),
   };
 }

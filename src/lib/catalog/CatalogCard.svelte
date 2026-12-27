@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AdultBadge from '#lib/ui/AdultBadge.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
   import type { CatalogCard } from '#lib/api/types.ts';
   import { shortText } from '#lib/description-codec.js';
@@ -37,9 +38,9 @@
 {#snippet grid()}
   <CardImage src={card.logo} {hash} />
   <div class="card-body">
-    <strong>{card.name}</strong>{#if card.visibility === 1 || card.visibility === 2}<span
-        class="visibility"
-      >
+    <strong>
+      <AdultBadge adult={card.adult} />{card.name}
+    </strong>{#if card.visibility === 1 || card.visibility === 2}<span class="visibility">
         {card.visibility === 1 ? t('По ссылке') : t('Приватный')}
       </span>{/if}<CardMetrics {card} />
   </div>
@@ -49,7 +50,7 @@
     <CardImage src={card.logo} {hash} thumbnail />
   </div>
   <div class="row-title">
-    <strong>{card.name}</strong>
+    <strong><AdultBadge adult={card.adult} />{card.name}</strong>
     <div class="short">{shortText(card.shortDescription, t('Описание с изображениями'))}</div>
     {#if card.visibility === 1 || card.visibility === 2}<span class="visibility">
         {card.visibility === 1 ? t('По ссылке') : t('Приватный')}

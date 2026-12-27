@@ -60,7 +60,7 @@ with sync_playwright() as pw:
         requests.clear()
 
         profile = api + "/profiles/17"
-        assert page.request.patch(profile, data={"avatar_url": base + "/assets/images/image-not-found.webp"}).ok
+        assert page.request.patch(profile, data={"avatar_url": base + "/assets/images/image-not-found.svg"}).ok
         assert page.goto(base + "/user/17/settings", wait_until="networkidle").ok
         avatar = page.get_by_role("button", name="Remove avatar", exact=True)
         avatar.click()

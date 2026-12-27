@@ -36,8 +36,8 @@ export const load: PageServerLoad = async (event) => {
     ]);
     return {
       ...profile,
-      mods: mods.items.map((item) => toCard(item, 'mod')),
-      modpacks: packs.items.map((item) => toCard(item, 'modpack')),
+      mods: mods.items.map((item) => toCard(item, 'mod', event)),
+      modpacks: packs.items.map((item) => toCard(item, 'modpack', event)),
     };
   } catch (cause) {
     failUpstream(cause);

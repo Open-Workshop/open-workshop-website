@@ -26,6 +26,7 @@ export interface CatalogCard {
   rating: number | null;
   modsCount: number | null;
   gameId: number | null;
+  adult: boolean;
   visibility?: number | null;
 }
 export interface Collection<T> {

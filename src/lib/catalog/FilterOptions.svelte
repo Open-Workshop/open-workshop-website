@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AdultBadge from '#lib/ui/AdultBadge.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
   import { onDestroy, untrack } from 'svelte';
   import type { PublicConfig } from '#lib/config.ts';
@@ -9,7 +10,10 @@
   import Icon from '#lib/ui/Icon.svelte';
   import { groupTags } from '#lib/tag-groups.ts';
   const { current: language, t } = useLanguage();
-  type Entry = { id: number; name: string; group?: M['TagRead']['group']; logo?: string };
+  type Entry = Pick<
+    M['TagRead'],
+    'id' | 'name' | 'group' | 'original_name' | 'language' | 'translations'
+  > & { logo?: string; adult?: boolean };
   type Action = {
     label: string;
     icon: string;
@@ -23,42 +27,38 @@
     kind,
     gameId,
     initial = [],
-    initialHasNext = false,
     actions,
   }: {
     config: PublicConfig;
     kind: 'tag' | 'mod';
     gameId?: number;
     initial?: Entry[];
-    initialHasNext?: boolean;
     actions: Action[];
   } = $props();
   let query = $state('');
   let entries = $state<Entry[]>([]);
   let loading = $state(false);
   let failed = $state('');
-  let hasNext = $state(false);
-  let resultPage = $state(0);
-  let browsing = $derived(kind === 'tag' && !query.trim());
-  let browse = $state<{ entries: Entry[]; page: number; hasNext: boolean } | null>(null);
-  let canLoadMore = $derived(browsing ? (browse?.hasNext ?? initialHasNext) : hasNext);
-  let nextPage = $derived(browsing ? (browse?.page ?? 0) + 1 : entries.length ? resultPage + 1 : 0);
   let open = $state(false);
   let root: HTMLDivElement;
   let input = $state<HTMLInputElement>(null!);
   const uid = $props.id();
   const popupId = uid + '-results';
   const request = createSearchRequest(180);
-  let rows = $derived(
-    browsing
-      ? [
-          ...new Map(
-            [...initial, ...(browse?.entries ?? [])].map((entry) => [entry.id, entry]),
-          ).values(),
-        ]
-      : entries,
-  );
+  let rows = $derived.by(() => {
+    if (kind === 'mod') return entries;
+    const term = query.trim().toLowerCase();
+    return !term
+      ? initial
+      : initial.filter((tag) =>
+          [tag.name, tag.original_name, ...Object.values(tag.translations ?? {})].some((name) =>
+            name?.toLowerCase().includes(term),
+          ),
+        );
+  });
   let groups = $derived(groupTags(rows, t('Основные'), language()));
+  let expanded = $state<Record<string, boolean>>({});
+  let searching = $derived(Boolean(query.trim()));
   onDestroy(request.cancel);
   function closePopup() {
     request.cancel();
@@ -70,24 +70,23 @@
     const next = kind + ':' + (gameId ?? '');
     if (scope === next) return;
     scope = next;
+    expanded = {};
     request.cancel();
-    browse = null;
     query = '';
     entries = [];
     loading = false;
     failed = '';
-    hasNext = false;
     open = false;
   });
   function search() {
+    if (kind === 'tag') return;
     request.cancel();
     entries = [];
-    hasNext = false;
     failed = '';
     loading = Boolean(query.trim());
-    open = kind === 'mod' && loading;
+    open = loading;
     if (!loading) return;
-    request.schedule(() => void load(0));
+    request.schedule(() => void load());
   }
   function outside(event: PointerEvent) {
     if (open && !root?.contains(event.target as Node)) closePopup();
@@ -103,34 +102,17 @@
       closePopup();
     }
   }
-  async function load(page: number) {
+  async function load() {
     const { signal, isCurrent } = request.begin(config.requestTimeoutMs);
-    const browseMode = browsing;
     loading = true;
     failed = '';
-    const params = new URLSearchParams({ kind, name: query.trim(), page: String(page) });
+    const params = new URLSearchParams({ kind, name: query.trim() });
     if (gameId) params.set('game', String(gameId));
     try {
       const response = await fetch('/api/catalog/options?' + params, { signal });
       if (!response.ok) throw new Error(t('Не удалось выполнить поиск'));
-      const data = (await response.json()) as { items: Entry[]; hasNext: boolean };
-      if (!isCurrent()) return;
-      if (browseMode) {
-        browse = {
-          entries: [...(browse?.entries ?? []), ...data.items],
-          page,
-          hasNext: data.hasNext,
-        };
-        return;
-      }
-      entries = page
-        ? [
-            ...entries,
-            ...data.items.filter((item) => !entries.some((entry) => entry.id === item.id)),
-          ]
-        : data.items;
-      resultPage = page;
-      hasNext = data.hasNext;
+      const data = (await response.json()) as { items: Entry[] };
+      if (isCurrent()) entries = data.items;
     } catch (cause) {
       if (isCurrent())
         failed =
@@ -150,13 +132,12 @@
         class="option-logo"
         src={entry.logo || fallbackImage}
         alt=""
-        onload={(event) => event.currentTarget.classList.add('loaded')}
         onerror={(event) => {
           if (event.currentTarget.getAttribute('src') !== fallbackImage)
             event.currentTarget.setAttribute('src', fallbackImage);
         }}
       />{/if}
-    <span>{entry.name}</span>
+    <span><AdultBadge adult={entry.adult} />{entry.name}</span>
     <div class="option-actions">
       {#each actions as action (action.label)}
         <button
@@ -181,16 +162,11 @@
       role="alert"
     >
       {failed}
-    </small><button onclick={() => load(nextPage)}>
+    </small><button onclick={load}>
       {t('Повторить')}
     </button>{:else if query.trim() && !rows.length}<small>
       {t('Ничего не найдено')}
-    </small>{:else if kind === 'tag' && canLoadMore}<button
-      class="more"
-      onclick={() => load(nextPage)}
-    >
-      {t('Показать ещё')}
-    </button>{/if}
+    </small>{/if}
 {/snippet}
 <svelte:window onpointerdown={outside} onkeydown={keydown} />
 <div class="options" role="group" bind:this={root} onfocusout={focusout} aria-busy={loading}>
@@ -233,11 +209,23 @@
       {@render status()}
     </div>
   {:else if kind === 'tag'}
-    {#each groups as group (`${gameId}:${group.id}`)}<details open={Boolean(query.trim())}>
+    {#each groups as group (`${gameId}:${group.id}`)}
+      {@const key = String(group.id)}
+      {@const openGroup = searching || expanded[key] === true}
+      <details
+        open={openGroup}
+        ontoggle={(event) => {
+          if (!searching) expanded[key] = event.currentTarget.open;
+        }}
+      >
         <summary>
-          {group.name}
-        </summary>{#each group.tags as entry (entry.id)}{@render row(entry)}{/each}
-      </details>{/each}
+          {group.name}<small class="tag-count">{group.tags.length}</small>
+        </summary>
+        {#if openGroup}
+          {#each group.tags as entry (entry.id)}{@render row(entry)}{/each}
+        {/if}
+      </details>
+    {/each}
     {@render status()}
   {/if}
 </div>
@@ -304,14 +292,7 @@
     height: 32px;
     object-fit: contain;
     background: var(--background);
-    background-image: url('/assets/images/image-not-found.webp');
-    background-size: contain;
-    background-position: center;
-    background-repeat: no-repeat;
     border-radius: 3px;
-  }
-  .option-logo:global(.loaded) {
-    background-image: none;
   }
   .option-actions {
     display: flex;
@@ -353,7 +334,8 @@
   small {
     color: var(--muted);
   }
-  .more {
-    justify-self: start;
+  .tag-count {
+    float: right;
+    font-variant-numeric: tabular-nums;
   }
 </style>

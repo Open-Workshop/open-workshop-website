@@ -1,3 +1,4 @@
+import { ageConfirmed } from '#lib/age.ts';
 import { listGenres } from './genres.server.ts';
 import type { RequestEvent } from '@sveltejs/kit';
 import type {
@@ -14,20 +15,29 @@ import { PAGE_SIZE, parseCatalog } from '#lib/catalog/query.ts';
 import { renderDescription } from './description.server';
 import { requestClients, unwrap } from './upstream.server';
 
-export function toCard(entity: Entity, kind: CatalogKind, resources: Resource[] = []): CatalogCard {
+export function toCard(
+  entity: Entity,
+  kind: CatalogKind,
+  event: RequestEvent,
+  resources: Resource[] = [],
+): CatalogCard {
   const logo = [...(entity.resources ?? []), ...resources].find(
     (resource) => resource.type === 'logo' && resource.owner_id === entity.id,
   );
   const mod = kind === 'mod' ? (entity as M['ModRead']) : null;
   const game = kind === 'game' ? (entity as Game) : null;
   const common = entity as M['ModRead'] | M['ModpackRead'];
+  const adult = !game && common.adult === true;
+  const hidePreview = adult && !ageConfirmed(event.cookies);
+  const shortDescription = hidePreview ? '' : (entity.short_description ?? '');
   return {
+    adult,
     id: entity.id,
     kind,
     name: entity.name,
-    shortDescription: entity.short_description ?? '',
-    shortHtml: renderDescription(entity.short_description, true),
-    logo: logo?.url || fallbackImage,
+    shortDescription,
+    shortHtml: renderDescription(shortDescription, true),
+    logo: hidePreview ? fallbackImage : logo?.url || fallbackImage,
     downloads: game?.mods_downloads ?? common.downloads ?? null,
     modsCount: game?.mods_count ?? null,
     rating: common.rating ?? null,
@@ -45,6 +55,14 @@ export async function fetchCatalog(
 ) {
   const params = parseCatalog(event.url.searchParams, authorId, forcedKind);
   const { manager } = requestClients(event);
+  const pendingAdult =
+    params.kind !== 'game' && params.adult !== 0 && !ageConfirmed(event.cookies)
+      ? params.adult
+      : null;
+  if (pendingAdult !== null) {
+    params.adult = 0;
+    params.page = 0;
+  }
   const common = {
     page_size: PAGE_SIZE,
     page: params.page,
@@ -132,9 +150,10 @@ export async function fetchCatalog(
       }),
     ).items.filter((r): r is Resource => typeof r !== 'string');
   return {
-    items: result.items.map((entity) => toCard(entity, params.kind, resources)),
+    items: result.items.map((entity) => toCard(entity, params.kind, event, resources)),
     pagination: result.pagination,
     query: params,
+    pendingAdult,
   };
 }
 
@@ -146,18 +165,11 @@ export async function fetchCatalogFilters(
   const dependencyIds = [
     ...new Set([...query.dependencies, ...query.excludedDependencies, ...query.excludedConflicts]),
   ];
-  const [game, tags, genres, feed, dependencies] = await Promise.all([
+  const [game, genres, feed, dependencies] = await Promise.all([
     query.game && query.kind !== 'game'
       ? manager
           .GET('/games/{game_id}', {
-            params: { path: { game_id: query.game }, query: { include: ['resources'] } },
-          })
-          .then(unwrap)
-      : null,
-    query.kind !== 'game' && query.game
-      ? manager
-          .GET('/tags', {
-            params: { query: { game_id: query.game, page_size: 50, include: ['group'] } },
+            params: { path: { game_id: query.game }, query: { include: ['resources', 'tags'] } },
           })
           .then(unwrap)
       : null,
@@ -189,35 +201,24 @@ export async function fetchCatalogFilters(
           .then(unwrap)
       : null,
   ]);
-  // The initial filter list is deliberately bounded. Search additional tags
-  // through the scoped picker and retain selected tags outside that first page.
-  const found = tags?.items ?? [];
-  const missing = [...new Set([...query.tags, ...query.excludedTags])].filter(
-    (id) => !found.some((tag) => tag.id === id),
-  );
-  const selected =
-    missing.length && query.game
-      ? unwrap(
-          await manager.GET('/tags', {
-            params: {
-              query: { game_id: query.game, ids: missing, page_size: 50, include: ['group'] },
-            },
-          }),
-        ).items
-      : [];
   return {
-    game: game ? toCard(game, 'game') : null,
-    tags: [...found, ...selected],
-    tagsHasNext: tags?.pagination.has_next ?? false,
+    game: game ? toCard(game, 'game', event) : null,
+    tags: game?.tags ?? [],
     genres,
     feed,
-    dependencyOptions:
-      dependencies?.items.map(({ id, name, resources }) => ({
-        id,
-        name,
-        logo:
-          resources?.find((resource) => resource.type === 'logo' && resource.owner_id === id)
+    dependencyOptions: dependencies?.items.map((mod) => modOption(mod, event)) ?? [],
+  };
+}
+
+export function modOption({ id, name, resources, adult }: M['ModRead'], event: RequestEvent) {
+  return {
+    id,
+    name,
+    adult,
+    logo:
+      adult && !ageConfirmed(event.cookies)
+        ? fallbackImage
+        : resources?.find((resource) => resource.type === 'logo' && resource.owner_id === id)
             ?.url || fallbackImage,
-      })) ?? [],
   };
 }

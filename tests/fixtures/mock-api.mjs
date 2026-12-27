@@ -12,7 +12,7 @@ const logo = (id) =>
   existsSync(join(directory, 'logos', id + '.webp')) &&
   statSync(join(directory, 'logos', id + '.webp')).size > 32
     ? 'http://127.0.0.1:6672/logos/' + id + '.webp'
-    : 'http://127.0.0.1:6671/assets/images/image-not-found.webp';
+    : 'http://127.0.0.1:6671/assets/images/image-not-found.svg';
 const resource = (id, owner_type = 'mods') => ({
   id,
   owner_type,
@@ -170,8 +170,10 @@ function list(items, url) {
   ).toLowerCase();
   const ids = url.searchParams.getAll('ids').map(Number);
   const author = url.searchParams.get('author_id');
+  const adult = Number(url.searchParams.get('adult') ?? -1);
   const filtered = items.filter(
     (item) =>
+      (adult === -1 || Number(Boolean(item.adult)) === adult) &&
       (!ids.length || ids.includes(item.id)) &&
       (!author || Boolean(item.authors?.[author])) &&
       (item.public == null ||

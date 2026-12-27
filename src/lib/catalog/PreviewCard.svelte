@@ -4,6 +4,9 @@
 </script>
 
 <script lang="ts">
+  import { ageConfirmed } from '#lib/age.ts';
+  import AgeConfirmation from '#lib/ui/AgeConfirmation.svelte';
+  import { invalidateAll } from '$app/navigation';
   import { on } from 'svelte/events';
   import type { CatalogCard } from '#lib/api/types.ts';
   import type { Hash } from './blurhash-client';
@@ -30,9 +33,20 @@
       (card.kind === 'game' ? '/?kind=mod&game=' + card.id : '/' + card.kind + '/' + card.id),
   );
   let trigger: HTMLElement | undefined;
+  let needsAge = $state(false);
+  async function allowPreview() {
+    await invalidateAll();
+    needsAge = false;
+    selected = card;
+  }
 
   function toggle(target: HTMLElement) {
     trigger = target;
+    if (!expanded && card.adult && !ageConfirmed()) {
+      selected = null;
+      needsAge = true;
+      return;
+    }
     selected = expanded ? null : card;
   }
   function close() {
@@ -67,7 +81,9 @@
   selecting={Boolean(gameSelectionHref)}
   onopen={toggle}
 />
-{#if expanded}
+{#if needsAge}
+  <AgeConfirmation onConfirm={allowPreview} onCancel={() => (needsAge = false)} />
+{:else if expanded}
   <CatalogPreviewOverlay
     {card}
     {mode}

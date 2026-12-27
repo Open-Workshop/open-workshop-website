@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { ageConfirmed } from '#lib/age.ts';
+  import AdultBadge from '#lib/ui/AdultBadge.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
   import { placePopup } from './anchored-popup';
   import { onDestroy, untrack } from 'svelte';
@@ -38,17 +40,22 @@
     id: number;
     name: string;
     logo?: string;
+    adult?: boolean;
     profile?: AvatarProfile;
     group?: M['TagRead']['group'];
   };
   let results = $state<Picked[]>([]);
   function withLogo(
-    items: { id: number; name: string; resources?: Resource[] | null }[],
+    items: { id: number; name: string; adult?: boolean; resources?: Resource[] | null }[],
   ): Picked[] {
     return items.map((item) => ({
       id: item.id,
       name: item.name,
-      logo: item.resources?.find((r) => r.type === 'logo')?.url || fallbackImage,
+      adult: item.adult,
+      logo:
+        item.adult && !ageConfirmed()
+          ? fallbackImage
+          : item.resources?.find((r) => r.type === 'logo')?.url || fallbackImage,
     }));
   }
   let open = $state(false);
@@ -242,7 +249,7 @@
     <span class="selection" class:empty={!selected} aria-hidden="true">
       {#if selected}
         <CardImage src={selected.logo || fallbackImage} thumbnail />
-        <strong>{selected.name}</strong>
+        <strong><AdultBadge adult={selected.adult} />{selected.name}</strong>
       {/if}
       <Icon name="expand" size={16} />
     </span>
@@ -276,7 +283,7 @@
                 manager={config.manager}
                 size={30}
               />{:else}{#if result.logo}<CardImage src={result.logo} thumbnail />{/if}<span>
-                {kind === 'tag' || kind === 'genre'
+                <AdultBadge adult={result.adult} />{kind === 'tag' || kind === 'genre'
                   ? localizedName(result, language())
                   : result.name}
               </span>{/if}

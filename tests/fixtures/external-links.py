@@ -22,7 +22,7 @@ with sync_playwright() as pw:
             elif 'source=factorio' in route.request.url:
                 route.fulfill(json={'mod': None})
             else:
-                route.fulfill(json={'mod': dict(id=3, name='Automatic Lights', logo='/assets/images/image-not-found.webp')})
+                route.fulfill(json={'mod': dict(id=3, name='Automatic Lights', logo='/assets/images/image-not-found.svg')})
         page.route('**/api/catalog/mirror?*',resolve)
         page.goto(base+'/about')
         page.wait_for_load_state('networkidle')

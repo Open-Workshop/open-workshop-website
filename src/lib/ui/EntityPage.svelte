@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AdultBadge from '#lib/ui/AdultBadge.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
   import type { loadEntity } from '#lib/server/entity.server.ts';
   import type { PublicConfig } from '#lib/config.ts';
@@ -194,7 +195,7 @@
           <img src={card.logo} alt="" loading="lazy" />
           <div>
             <strong>
-              {card.name}
+              <AdultBadge adult={card.adult} />{card.name}
             </strong>{#if dependency && dependency.optional}<small>
                 {t('Необязательная зависимость')}
               </small>{:else}<small>{formatSize(card.sizeDirect)}</small>{/if}
@@ -259,7 +260,7 @@
         {#if game}<span>
             {formatNumber(game.mods_count)}
             {plural(game.mods_count ?? 0, t('мод'), t('мода'), t('модов'))}
-          </span>{/if}{#if item?.adult}<span class="tag"> 18+ </span>{/if}
+          </span>{/if}<AdultBadge adult={data.card.adult} />
       </div>
     </div>
     <div class="dates">
@@ -275,7 +276,10 @@
           </strong>
         </div>{/if}
     </div>
-    {#if canEdit}<a class="action edit-link" href={'/' + data.kind + '/' + data.entity.id + '/edit'}>
+    {#if canEdit}<a
+        class="action edit-link"
+        href={'/' + data.kind + '/' + data.entity.id + '/edit'}
+      >
         <Icon name="edit" />{t('Редактировать')}
       </a>{/if}
   </div>
@@ -354,7 +358,9 @@
                 type="checkbox"
                 checked={selected.includes(card.id)}
                 onchange={() => toggle(card.id)}
-              /><img src={card.logo} alt="" /><a href={'/mod/' + card.id}>{card.name}</a><span>
+              /><img src={card.logo} alt="" /><a href={'/mod/' + card.id}>
+                <AdultBadge adult={card.adult} />{card.name}
+              </a><span>
                 {formatSize(card.sizeDirect)}
               </span>
             </label>{/each}

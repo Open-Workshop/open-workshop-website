@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AdultBadge from '#lib/ui/AdultBadge.svelte';
   import ModalDialog from './ModalDialog.svelte';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
@@ -12,7 +13,7 @@
 
   let { config }: { config: PublicConfig } = $props();
   const { t } = useLanguage();
-  type Mod = { id: number; name: string; logo: string | null };
+  type Mod = { id: number; adult: boolean; name: string; logo: string | null };
   const local = $derived(
     [page.url.origin, config.origin, config.manager, config.access, config.storage].map(
       (value) => new URL(value).origin,
@@ -126,7 +127,7 @@
               alt=""
               onerror={(e) => e.currentTarget.setAttribute('hidden', '')}
             />{/if}
-          <strong>{match.name}</strong>
+          <strong><AdultBadge adult={match.adult} />{match.name}</strong>
         </div>
         {#snippet here()}
           <img src={workshop} width="24" height="24" alt="" />

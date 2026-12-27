@@ -1,10 +1,13 @@
 <script lang="ts">
+  import AgeConfirmation from '#lib/ui/AgeConfirmation.svelte';
+  import AdultBadge from '#lib/ui/AdultBadge.svelte';
+  import { ageConfirmed } from '#lib/age.ts';
   import { localizedName } from '#lib/tag-groups.ts';
   import { useLanguage } from '#lib/i18n/context.ts';
   import type { CatalogCard, CatalogKind, M, Session } from '#lib/api/types.ts';
   import EmptyCatalog from './EmptyCatalog.svelte';
   import { page } from '$app/state';
-  import { goto, snapshot } from '$app/navigation';
+  import { goto, snapshot, invalidateAll } from '$app/navigation';
   import { onMount, untrack, tick } from 'svelte';
   import { navigating } from '$app/state';
   import Icon from '#lib/ui/Icon.svelte';
@@ -64,7 +67,9 @@
   let extra = $state<CatalogCard[]>([]);
   let extraPagination = $state<Data['pagination'] | null>(null);
   let loadingMore = $state(false);
-  let dependencyOptions = $state<Record<number, { name: string; logo?: string }>>({});
+  let dependencyOptions = $state<Record<number, { name: string; logo?: string; adult?: boolean }>>(
+    {},
+  );
   $effect(() => {
     for (const entry of data.dependencyOptions) dependencyOptions[entry.id] = entry;
   });
@@ -202,6 +207,31 @@
       : data.query.independent,
   );
   let pendingUrl: URL | null = null;
+  let requestedAdult = $state<string | null>(null);
+  function changeAdult(input: HTMLSelectElement) {
+    const value = input.value;
+    if (value !== '0' && !ageConfirmed()) {
+      input.value = String(data.query.adult);
+      requestedAdult = value;
+      return;
+    }
+    navigate({ adult: value });
+  }
+  function cancelAdult() {
+    requestedAdult = null;
+    if (data.pendingAdult !== null) {
+      const url = new URL(page.url.href);
+      url.searchParams.delete('adult');
+      url.searchParams.delete('page');
+      void goto(url, { replaceState: true, reset: false });
+    }
+  }
+  function allowAdult() {
+    if (data.pendingAdult !== null) return invalidateAll();
+    const adult = requestedAdult;
+    requestedAdult = null;
+    if (adult !== null) navigate({ adult });
+  }
   function activeUrl() {
     return new URL(
       pendingUrl?.href ??
@@ -283,7 +313,7 @@
     return url.pathname + url.search;
   }
   async function loadMore() {
-    if (loadingMore || isNavigating || !pagination.has_next) return;
+    if (data.pendingAdult !== null || loadingMore || isNavigating || !pagination.has_next) return;
     loadingMore = true;
     loadError = '';
     const current = generation;
@@ -357,7 +387,7 @@
   }
   function selectDependency(
     key: string,
-    entry: { id: number; name: string; logo?: string },
+    entry: { id: number; name: string; logo?: string; adult?: boolean },
     values: number[],
   ) {
     dependencyOptions[entry.id] = entry;
@@ -459,7 +489,7 @@
     <select
       aria-label={t('Контент 18+')}
       value={data.query.adult}
-      onchange={(e) => navigate({ adult: e.currentTarget.value })}
+      onchange={(e) => changeAdult(e.currentTarget)}
     >
       <option value={0}>{t('Без 18+')}</option><option value={-1}>{t('Без и с 18+')}</option><option
         value={1}
@@ -534,7 +564,10 @@
                   }}
                 />
                 <div class="chosen-content">
-                  <span>{dependencyOptions[id]?.name ?? '#' + id}</span>
+                  <span>
+                    <AdultBadge adult={dependencyOptions[id]?.adult} />{dependencyOptions[id]
+                      ?.name ?? '#' + id}
+                  </span>
                   <small><Icon name={filter.icon} size={12} />{filter.label}</small>
                 </div>
                 <button
@@ -563,7 +596,6 @@
         kind="tag"
         gameId={data.query.game}
         initial={data.tags}
-        initialHasNext={data.tagsHasNext}
         actions={[
           {
             label: t('Включить'),
@@ -812,6 +844,10 @@
   </BottomSheet>
 {/if}
 
+{#if requestedAdult !== null || data.pendingAdult !== null}
+  <AgeConfirmation onCancel={cancelAdult} onConfirm={allowAdult} />
+{/if}
+
 <style>
   @media (scripting: none) {
     .masonry {
@@ -849,6 +885,11 @@
   .border-top {
     border-top: 1px solid var(--border);
     padding-top: 12px;
+  }
+  .filter-head strong {
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
   .filters .filter-head strong {
     font-size: 14px;
@@ -1174,8 +1215,7 @@
     height: 34px;
     object-fit: contain;
     border-radius: 3px;
-    background: var(--background) url('/assets/images/image-not-found.webp') center / contain
-      no-repeat;
+    background: var(--background);
   }
   .chosen-content {
     flex: 1;

@@ -1,17 +1,34 @@
 <script lang="ts">
+  import { goto, invalidateAll } from '$app/navigation';
+  import { useLanguage } from '#lib/i18n/context.ts';
+  import AgeConfirmation from '#lib/ui/AgeConfirmation.svelte';
+  const { t } = useLanguage();
   import EntityPage from '#lib/ui/EntityPage.svelte';
   let { data } = $props();
 </script>
 
 <svelte:head>
-  <title>{data.entity.name} · Open Workshop</title>
-  <meta
-    name="description"
-    content={data.entity.short_description?.replace(/\[[^\]]+\]/g, '').slice(0, 200) ||
-      data.entity.name}
-  />
-  <meta property="og:title" content={data.entity.name} />
-  <meta property="og:image" content={data.card.logo} />
-  <link rel="canonical" href={data.config.origin + '/' + data.kind + '/' + data.entity.id} />
+  {#if data.ageRequired}
+    <title>{t('Контент 18+')} · Open Workshop</title>
+  {:else}
+    <title>{data.entity.name} · Open Workshop</title>
+    <meta
+      name="description"
+      content={data.entity.short_description?.replace(/\[[^\]]+\]/g, '').slice(0, 200) ||
+        data.entity.name}
+    />
+    <meta property="og:title" content={data.entity.name} />
+    <meta property="og:image" content={data.card.logo} />
+    <link rel="canonical" href={data.config.origin + '/' + data.kind + '/' + data.entity.id} />
+  {/if}
 </svelte:head>
-<EntityPage {data} config={data.config} session={data.session} />
+{#if data.ageRequired}
+  <AgeConfirmation
+    leavePage
+    onConfirm={invalidateAll}
+    onCancel={() => void goto('/', { replaceState: true })}
+  />
+  <noscript><a href="/">{t('В каталог')}</a></noscript>
+{:else}
+  <EntityPage {data} config={data.config} session={data.session} />
+{/if}

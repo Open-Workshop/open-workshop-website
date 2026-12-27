@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AdultBadge from '#lib/ui/AdultBadge.svelte';
   import ModalDialog from './ModalDialog.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
   import { archiveFormat } from '#lib/archive.ts';
@@ -78,7 +79,7 @@
       .map(({ id, type, sort_order }) => ({ id, type, sort_order }))
       .sort((a, b) => a.id - b.id);
   }
-  type Related = { id: number; name: string; logo?: string };
+  type Related = { id: number; name: string; logo?: string; adult?: boolean };
   let deps = $state<(Related & { optional: boolean })[]>([]);
   let conflicts = $state<Related[]>([]);
   let packMods = $state<(Related & { auto_added: boolean })[]>([]);
@@ -142,14 +143,20 @@
       current.permissions_override === permissions_override
     )
       return null;
-    return { ...current, game_id: game.id, user_id, rights_set_id: moderatorSet, permissions_override };
+    return {
+      ...current,
+      game_id: game.id,
+      user_id,
+      rights_set_id: moderatorSet,
+      permissions_override,
+    };
   });
   let graphConflicts = $state<string[]>([]);
   let graphChecked = $state(false);
   let graphMessage = $state('');
   let excludedAuto = new Set<number>();
   let selectedGame = $derived(
-    data.kind === 'game' ? data.entity.id : (data.entity as Mod | Modpack).game_id ?? undefined,
+    data.kind === 'game' ? data.entity.id : ((data.entity as Mod | Modpack).game_id ?? undefined),
   );
   let mod = $derived(data.kind === 'mod' ? (data.entity as Mod) : null);
   let pack = $derived(data.kind === 'modpack' ? (data.entity as Modpack) : null);
@@ -162,6 +169,7 @@
     name: name.trim() || t('Без названия'),
     shortDescription: short,
     shortHtml: toHtml(short, true),
+    adult,
     visibility: entity ? visibility : null,
     logo: resources.find((r) => r.type === 'logo')?.url ?? fallbackImage,
   });
@@ -274,7 +282,7 @@
     savedResources = data.resources.map((resource) => ({ ...resource }));
     const related = (cards: Related[], id: number): Related => {
       const card = cards.find((candidate) => candidate.id === id);
-      return { id, name: card?.name ?? t('Мод #{0}', id), logo: card?.logo };
+      return { id, name: card?.name ?? t('Мод #{0}', id), logo: card?.logo, adult: card?.adult };
     };
     deps = (mod?.dependencies?.items ?? []).map((dep) => ({
       ...related(data.dependencies, dep.mod_id),
@@ -596,7 +604,13 @@
       if (archive && mod && allowed('new_version')) {
         await uploadFile(
           data.config,
-          { kind: 'mod_archive', owner_type: 'mod', owner_id: id, mode: 'replace', format: archiveFormat(archive.name) },
+          {
+            kind: 'mod_archive',
+            owner_type: 'mod',
+            owner_id: id,
+            mode: 'replace',
+            format: archiveFormat(archive.name),
+          },
           archive,
           (s, p) => {
             stage = s;
@@ -1139,7 +1153,9 @@
                 />
                 {#each deps as dep (dep.id)}<div class="relation">
                     <a href={'/mod/' + dep.id}>
-                      {@render relatedImage(dep.logo)}<span>{dep.name}</span>
+                      {@render relatedImage(dep.logo)}<span>
+                        <AdultBadge adult={dep.adult} />{dep.name}
+                      </span>
                     </a><label class="check">
                       <input type="checkbox" bind:checked={dep.optional} />{t('Необязательная')}
                     </label><button
@@ -1162,7 +1178,9 @@
                 />
                 {#each conflicts as conf (conf.id)}<div class="relation">
                     <a href={'/mod/' + conf.id}>
-                      {@render relatedImage(conf.logo)}<span>{conf.name}</span>
+                      {@render relatedImage(conf.logo)}<span>
+                        <AdultBadge adult={conf.adult} />{conf.name}
+                      </span>
                     </a><button
                       onclick={() => (conflicts = conflicts.filter((c) => c.id !== conf.id))}
                     >
@@ -1338,12 +1356,7 @@
                 {dateLabel(mod.file_updated_at ?? mod.updated_at).split(' · ')[0]}
               </p>
               <h3>{t('Загрузить новую версию')}</h3>
-              <FilePicker
-                label={t('Архив мода')}
-                archive
-                bind:file={archive}
-                disabled={busy}
-              />
+              <FilePicker label={t('Архив мода')} archive bind:file={archive} disabled={busy} />
             </section>{/if}
         {:else if tab === 'composition'}
           {#if pack && allowed('title')}<section class="panel stack">
@@ -1377,7 +1390,9 @@
                   <a href={'/mod/' + item.id}>
                     {@render relatedImage(item.logo)}
                     <span>
-                      {item.name}{#if item.auto_added}<small class="muted">
+                      <AdultBadge adult={item.adult} />{item.name}{#if item.auto_added}<small
+                          class="muted"
+                        >
                           {t('Автоматически')}
                         </small>{/if}
                     </span>
@@ -1443,7 +1458,9 @@
                   <a href={'/user/' + moderator.user_id}>
                     {t('Пользователь #')}{moderator.user_id} · {data.rightsSets.find(
                       (set) => set.id === moderator.rights_set_id,
-                    )?.name ?? moderator.rights_set_id ?? t('По умолчанию')}
+                    )?.name ??
+                      moderator.rights_set_id ??
+                      t('По умолчанию')}
                   </a><button
                     onclick={() => {
                       moderatorUser = { id: moderator.user_id, name: '#' + moderator.user_id };
@@ -1473,7 +1490,10 @@
                   excludedIds={moderators.map((entry) => entry.user_id)}
                   onselect={(v) => (moderatorUser = v)}
                 />{/if}<label class="form-field">
-                <span>{t('Набор прав')}</span><select bind:value={moderatorSet} disabled={!moderatorUser || busy}>
+                <span>{t('Набор прав')}</span><select
+                  bind:value={moderatorSet}
+                  disabled={!moderatorUser || busy}
+                >
                   <option value={null}>
                     {t('По умолчанию')}
                   </option>{#each data.rightsSets as set}<option value={set.id}>
