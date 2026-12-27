@@ -4,7 +4,7 @@
   import AgeConfirmation from '#lib/ui/AgeConfirmation.svelte';
   const { t } = useLanguage();
   import EntityPage from '#lib/ui/EntityPage.svelte';
-  let { data } = $props();
+  let { data, params } = $props();
 </script>
 
 <svelte:head>
@@ -24,7 +24,8 @@
 </svelte:head>
 {#if data.ageRequired}
   <AgeConfirmation
-    leavePage
+    context="page"
+    modpack={params.kind === 'modpack'}
     onConfirm={invalidateAll}
     onCancel={() => void goto('/', { replaceState: true })}
   />

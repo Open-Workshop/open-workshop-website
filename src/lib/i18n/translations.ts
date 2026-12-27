@@ -121,9 +121,25 @@ export const translations = {
   Жанры: ['Genres', '游戏类型'],
   'Контент 18+': ['18+ content', '成人内容'],
   'Вам уже есть 18 лет?': ['Are you 18 or older?', '您已年满 18 岁吗？'],
-  'Здесь могут быть материалы для взрослых. Мы запомним ваш выбор в этом браузере на год.': [
-    'This content may be for adults only. We’ll remember your choice in this browser for one year.',
-    '此处可能包含成人内容。此浏览器将记住您的选择一年。',
+  'Этот мод предназначен только для взрослых.': [
+    'This mod is for adults only.',
+    '此模组仅限成人查看。',
+  ],
+  'Этот модпак предназначен только для взрослых.': [
+    'This modpack is for adults only.',
+    '此整合包仅限成人查看。',
+  ],
+  'В каталоге появятся моды для взрослых.': [
+    'The catalog will show adult mods.',
+    '目录将显示成人模组。',
+  ],
+  'В каталоге появятся модпаки для взрослых.': [
+    'The catalog will show adult modpacks.',
+    '目录将显示成人整合包。',
+  ],
+  'Запомним выбор в этом браузере на год.': [
+    'We’ll remember your choice in this browser for a year.',
+    '此浏览器将记住您的选择一年。',
   ],
   'Мне есть 18 лет': ['I’m 18 or older', '我已满 18 岁'],
   'Чтобы запомнить подтверждение, разрешите файлы cookie для этого сайта.': [

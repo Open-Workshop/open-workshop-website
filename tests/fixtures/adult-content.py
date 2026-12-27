@@ -9,11 +9,11 @@ badge = ".adult-badge"
 errors = []
 
 
-def fresh(width=1440, mode="grid"):
+def fresh(width=1440, mode="grid", language="ru"):
     context = browser.new_context(viewport={"width": width, "height": 850}, locale="ru-RU")
     context.add_cookies([
         {"name": name, "value": value, "url": base}
-        for name, value in (("cooks", "1"), ("ow_language", "ru"), ("ow_catalog_mode", mode))
+        for name, value in (("cooks", "1"), ("ow_language", language), ("ow_catalog_mode", mode))
     ])
     page = context.new_page()
     page.set_default_timeout(5000)
@@ -42,10 +42,13 @@ with sync_playwright() as pw:
             assert api.patch(path, data={"adult": True, "short_description": marker, "description": marker}).ok
 
         page = fresh()
-        for path in ("/mod/3", "/modpack/1"):
+        for path, kind in (("/mod/3", "мод"), ("/modpack/1", "модпак")):
             html = page.goto(base + path, wait_until="networkidle").text()
             assert marker not in html and 'property="og:image"' not in html
             expect(page.locator(gate)).to_be_visible()
+            expect(page.locator("#age-detail")).to_have_text(f"Этот {kind} предназначен только для взрослых.")
+            expect(page.locator("#age-remember")).to_be_visible()
+            expect(page.locator(gate + " .adult-badge")).to_have_count(0)
             page.keyboard.press("Escape")
             expect(page).to_have_url(base + "/")
             assert not any(c["name"] == "ow_age_confirmed" for c in page.context.cookies())
@@ -59,6 +62,17 @@ with sync_playwright() as pw:
         page.context.close()
         print("Direct links and remembered confirmation passed.", flush=True)
 
+        for language, title in (("en", "Are you 18 or older?"), ("zh", "您已年满 18 岁吗？")):
+            page = fresh(320, language=language)
+            page.emulate_media(reduced_motion="reduce")
+            page.goto(base + "/modpack/1", wait_until="networkidle")
+            expect(page.locator("#age-title")).to_have_text(title)
+            expect(page.locator(gate)).to_be_visible()
+            assert page.locator(gate).evaluate("d => !d.getAnimations({subtree:true}).length")
+            accept(page)
+            page.context.close()
+        print("Narrow translated dialogs with reduced motion passed.", flush=True)
+
         page = fresh()
         html = page.goto(base + "/user/17", wait_until="networkidle").text()
         assert marker not in html
@@ -66,6 +80,7 @@ with sync_playwright() as pw:
         expect(mod.locator(badge)).to_be_visible()
         expect(mod.locator("img")).to_have_attribute("src", "/assets/images/image-not-found.svg")
         mod.click()
+        expect(page.locator("#age-detail")).to_have_text("Этот мод предназначен только для взрослых.")
         accept(page)
         expect(page.locator(".inline-preview")).to_contain_text(marker)
         page.context.close()
@@ -80,6 +95,8 @@ with sync_playwright() as pw:
             select = page.locator('select[aria-label="Контент 18+"]:visible')
             select.select_option(value)
             expect(page.locator(gate)).to_be_visible()
+            items = "модпаки" if kind == "modpack" else "моды"
+            expect(page.locator("#age-detail")).to_have_text(f"В каталоге появятся {items} для взрослых.")
             expect(select).to_have_value("0")
             page.keyboard.press("Escape")
             expect(page.locator(gate)).to_have_count(0)

@@ -82,7 +82,12 @@
   onopen={toggle}
 />
 {#if needsAge}
-  <AgeConfirmation onConfirm={allowPreview} onCancel={() => (needsAge = false)} />
+  <AgeConfirmation
+    context="preview"
+    modpack={card.kind === 'modpack'}
+    onConfirm={allowPreview}
+    onCancel={() => (needsAge = false)}
+  />
 {:else if expanded}
   <CatalogPreviewOverlay
     {card}

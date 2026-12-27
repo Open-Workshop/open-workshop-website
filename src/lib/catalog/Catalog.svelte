@@ -845,7 +845,12 @@
 {/if}
 
 {#if requestedAdult !== null || data.pendingAdult !== null}
-  <AgeConfirmation onCancel={cancelAdult} onConfirm={allowAdult} />
+  <AgeConfirmation
+    context="filter"
+    modpack={data.query.kind === 'modpack'}
+    onCancel={cancelAdult}
+    onConfirm={allowAdult}
+  />
 {/if}
 
 <style>
