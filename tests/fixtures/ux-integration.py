@@ -3,6 +3,18 @@ from playwright.sync_api import expect, sync_playwright
 
 base = os.environ.get('OW_SITE_ORIGIN', 'http://127.0.0.1:6671')
 
+def check_auth_popup(popup):
+    popup.locator('main h1').wait_for()
+    popup.evaluate('document.fonts.ready')
+    assert popup.locator('.site-header, .site-footer, main.panel, main .panel').count() == 0
+    assert popup.evaluate('''() => {
+        const {top, bottom, left, right, height} = document.querySelector('main').getBoundingClientRect();
+        const width = document.documentElement.clientWidth;
+        return Math.abs(left + right - width) < 3 && top >= -1 &&
+            (height > innerHeight || Math.abs(top + bottom - innerHeight) < 3);
+    }''')
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
     for width in (390, 1440):
@@ -102,10 +114,18 @@ with sync_playwright() as pw:
             login_trigger().click()
         popup = opened.value
         popup.wait_for_url('**/login?popup=1')
+        check_auth_popup(popup)
         popup.get_by_role('link', name='Продолжить через Google').click()
         popup.wait_for_url('**/api/login-popup?**')
         assert len(context.pages) == 2 and page.url == catalog
-        assert popup.locator('.site-header').count() == 0
+        check_auth_popup(popup)
+        proceed = popup.get_by_role('button', name='Продолжить через Google')
+        expect(proceed).to_be_disabled()
+        consent = popup.get_by_role('checkbox', name='Я согласен с', exact=False)
+        consent.check()
+        expect(proceed).to_be_enabled()
+        consent.uncheck()
+        expect(proceed).to_be_disabled()
         popup.get_by_role('link', name='Другой способ входа', exact=False).click()
         popup.wait_for_url('**/login?popup=1')
         popup.get_by_label('Логин').fill('fixture')

@@ -696,7 +696,6 @@ export const translations = {
   'Я согласен с': ['I agree to the', '我同意'],
   'правилами сайта': ['site rules', '网站规则'],
   и: ['and', '和'],
-  'обработкой персональных данных': ['the processing of my personal data', '个人信息处理条款'],
   'Вход…': ['Logging in…', '正在登录…'],
   'Чтобы создать аккаунт, войдите через Google или Яндекс.': [
     'New here? Use Google or Yandex to create an account.',

@@ -101,7 +101,7 @@
         {t('Войти в этой вкладке')}
       </a><button onclick={() => (loginMessage = '')}>{t('Закрыть')}</button>
     </div>{/if}
-  <div class="page-content">{@render children()}</div>
+  <div class="page-content" class:popup={popupMode}>{@render children()}</div>
   {#if !popupMode}<Footer config={data.config} />{/if}
 </div>
 {#if !popupMode}
@@ -126,6 +126,10 @@
   .page-content {
     flex: 1 0 auto;
     min-width: 0;
+  }
+  .page-content.popup {
+    display: flex;
+    flex-direction: column;
   }
   .page-content:has(> :global(.error-page)) {
     display: grid;

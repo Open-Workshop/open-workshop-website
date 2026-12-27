@@ -1,6 +1,7 @@
 <script lang="ts">
   import { useLanguage } from '#lib/i18n/context.ts';
   import { managerClient, checked } from '#lib/api/browser.ts';
+  import LoginConsent from './LoginConsent.svelte';
   import { openOAuth } from '#lib/api/oauth.ts';
   import type { PublicConfig } from '#lib/config.ts';
   const { t } = useLanguage();
@@ -63,16 +64,9 @@
       required
       bind:value={password}
     />
-  </label><label class="consent">
-    <input type="checkbox" bind:checked={agree} /><span>
-      {t('Я согласен с')}
-      <a href="/legal/site-rules" target="_blank" rel="noopener">{t('правилами сайта')}</a>
-      {t('и')}
-      <a href="/legal/privacy-policy" target="_blank" rel="noopener">
-        {t('обработкой персональных данных')}
-      </a>.
-    </span>
-  </label>{#if message}<p class="notice error" role="alert">{message}</p>{/if}<button
+  </label>
+  <LoginConsent bind:agree />
+  {#if message}<p class="notice error" role="alert">{message}</p>{/if}<button
     class="primary"
     disabled={!agree || busy}
     type="submit"
@@ -115,15 +109,6 @@
     flex: 1;
     height: 1px;
     background: var(--border);
-  }
-  .consent {
-    display: flex;
-    gap: 8px;
-    align-items: flex-start;
-    font-size: 13px;
-  }
-  .consent a {
-    color: var(--focus);
   }
   .login-form .muted {
     font-size: 13px;

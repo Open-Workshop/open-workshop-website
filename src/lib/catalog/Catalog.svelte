@@ -953,8 +953,10 @@
   .filters {
     min-width: 0;
     overflow-anchor: none;
-    background: var(--surface);
-    border-right: 1px solid var(--border);
+    --fade-start: calc(100% - 56px);
+    background: linear-gradient(var(--surface) var(--fade-start), transparent);
+    border-right: 1px solid transparent;
+    border-image: linear-gradient(var(--border) var(--fade-start), transparent) 1;
   }
   .filter-panel {
     position: sticky;
