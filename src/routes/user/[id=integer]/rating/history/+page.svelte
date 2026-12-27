@@ -59,6 +59,7 @@
       class="pagination"
     >
       {#if data.history.pagination.has_previous}<a
+          class="action quiet"
           href={'?page=' + (data.history.pagination.page - 1)}
         >
           {t('← Назад')}
@@ -66,6 +67,7 @@
         {t('Страница')}
         {data.history.pagination.page + 1}
       </span>{#if data.history.pagination.has_next}<a
+          class="action quiet"
           href={'?page=' + (data.history.pagination.page + 1)}
         >
           {t('Далее →')}
@@ -97,8 +99,10 @@
   }
   .pagination {
     display: flex;
+    align-items: center;
+    flex-wrap: wrap;
     justify-content: center;
-    gap: 15px;
+    gap: 6px;
     margin-top: 16px;
   }
   @media (max-width: 912px) {

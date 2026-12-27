@@ -191,7 +191,7 @@
   </div>
   <div class="split-heading">
     <h1>{t('Настройки')}</h1>
-    <a href={'/user/' + p.id}>{t('К профилю →')}</a>
+    <a class="action quiet" href={'/user/' + p.id}>{t('К профилю →')}</a>
   </div>
   <div class="settings-grid">
     <nav class="menu-group" aria-label={t('Настройки')}>

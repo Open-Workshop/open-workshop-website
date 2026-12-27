@@ -27,7 +27,7 @@
   <button class="primary" disabled={!agree} onclick={proceed}>
     {t('Продолжить через {0}', provider)}
   </button>
-  <a class="back-link" href={popup ? '/login?popup=1' : '/login'}>
+  <a class="action quiet back-link" href={popup ? '/login?popup=1' : '/login'}>
     {t('← Другой способ входа')}
   </a>
 </AuthPage>
@@ -38,6 +38,5 @@
   }
   .back-link {
     align-self: center;
-    padding: 6px;
   }
 </style>

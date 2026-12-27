@@ -275,7 +275,7 @@
           </strong>
         </div>{/if}
     </div>
-    {#if canEdit}<a class="edit-link" href={'/' + data.kind + '/' + data.entity.id + '/edit'}>
+    {#if canEdit}<a class="action edit-link" href={'/' + data.kind + '/' + data.entity.id + '/edit'}>
         <Icon name="edit" />{t('Редактировать')}
       </a>{/if}
   </div>
@@ -453,7 +453,7 @@
         {#if sourceLinks.length}<div class:active={activeTab === 'links'} class="info-section">
             <h3>{t('Ссылки')}</h3>
             {#each sourceLinks as link (link.url)}<a
-                class="source"
+                class="action quiet source"
                 href={link.url}
                 data-site-link={link.generated || undefined}
                 target="_blank"
@@ -665,14 +665,6 @@
     display: inline;
     color: var(--text);
     font-weight: 400;
-  }
-  .edit-link {
-    display: flex;
-    gap: 5px;
-    align-items: center;
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    padding: 7px 10px;
   }
   .detail-grid {
     display: grid;
@@ -931,10 +923,7 @@
     overflow-wrap: anywhere;
   }
   .source {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    color: var(--link);
+    justify-content: flex-start;
   }
   .all-plugins {
     display: flex;

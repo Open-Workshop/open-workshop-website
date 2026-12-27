@@ -62,6 +62,7 @@
       {#if canEdit}<a class="primary" href={'/user/' + p.id + '/settings'}>
           <Icon name="edit" />{t('Настройки')}
         </a>{/if}{#if data.mine || data.permission.edit.rights.value}<a
+          class="action"
           href={'/user/' + p.id + '/rating/history'}
         >
           {t('История голосов')}
@@ -115,7 +116,10 @@
       <section class="panel">
         <div class="split-heading">
           <h2>{t('Моды')}</h2>
-          <a href={'/user/' + p.id + '/mods' + (data.mine ? '?show_not_public=true' : '')}>
+          <a
+            class="action quiet"
+            href={'/user/' + p.id + '/mods' + (data.mine ? '?show_not_public=true' : '')}
+          >
             {t('Все моды →')}
           </a>
         </div>
@@ -124,7 +128,10 @@
       <section class="panel">
         <div class="split-heading">
           <h2>{t('Модпаки')}</h2>
-          <a href={'/user/' + p.id + '/modpacks' + (data.mine ? '?show_not_public=true' : '')}>
+          <a
+            class="action quiet"
+            href={'/user/' + p.id + '/modpacks' + (data.mine ? '?show_not_public=true' : '')}
+          >
             {t('Все модпаки →')}
           </a>
         </div>
@@ -151,7 +158,15 @@
   }
   .profile-actions {
     flex-wrap: wrap;
+    gap: 8px;
     justify-content: flex-end;
+  }
+  .profile-actions:empty {
+    display: none;
+  }
+  .split-heading {
+    align-items: center;
+    gap: 4px;
   }
   .profile-grid {
     display: grid;
@@ -202,6 +217,10 @@
       align-items: flex-start;
       flex-wrap: wrap;
     }
+    .profile-actions {
+      width: 100%;
+      justify-content: flex-start;
+    }
     .profile-grid {
       grid-template-columns: minmax(0, 1fr);
       gap: 12px;
@@ -211,6 +230,12 @@
     }
     .profile-cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 480px) {
+    .profile-actions a {
+      flex: 1 0 auto;
+      padding-inline: 8px;
     }
   }
 </style>

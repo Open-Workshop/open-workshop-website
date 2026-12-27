@@ -17,9 +17,7 @@
       <CardMetrics {card} preview />
     </div>{/if}
   <div class="description">{@html card.shortHtml || t('<p>Описание отсутствует.</p>')}</div>
-  {#if actions}
-    <div class="preview-actions">{@render actions()}</div>
-  {/if}
+  {@render actions?.()}
 </div>
 
 <style>
@@ -46,12 +44,5 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
-  }
-  .preview-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px 12px;
-    flex-shrink: 0;
   }
 </style>

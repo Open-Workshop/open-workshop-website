@@ -138,7 +138,7 @@
   <title>{label} · Open Workshop</title><meta name="robots" content="noindex" />
 </svelte:head>
 <main class="content-width add-page">
-  <a class="back" href="/"><Icon name="arrow-left" size={16} />{t('К каталогу')}</a>
+  <a class="action quiet back" href="/"><Icon name="arrow-left" size={16} />{t('К каталогу')}</a>
   <form class="stack" onsubmit={submit}>
     <h1>{label}</h1>
     <label class="form-field">
@@ -218,7 +218,7 @@
             : t('Обложку и жанры можно добавить в редакторе.')}
       </small>
       <div class="buttons">
-        <a href="/">{t('Отмена')}</a>
+        <a class="action" href="/">{t('Отмена')}</a>
         <button type="submit" class="primary" disabled={busy}>
           {#if data.kind === 'mod'}<Icon name="upload" size={16} />{/if}
           {busy
@@ -242,10 +242,7 @@
     padding-inline: 16px;
   }
   .back {
-    display: inline-flex;
-    gap: 7px;
-    align-items: center;
-    margin-bottom: 16px;
+    margin-bottom: 8px;
     font-size: 13px;
   }
   form {
@@ -355,9 +352,6 @@
     padding: 8px 14px;
   }
   .buttons a {
-    display: grid;
-    place-items: center;
-    border: 1px solid var(--line);
     color: var(--secondary);
   }
   @media (max-width: 744px) {
@@ -375,7 +369,6 @@
       flex: 2;
     }
     form { gap: 13px; }
-    .back { margin-bottom: 10px; }
     h1 {
       font-size: 25px;
     }

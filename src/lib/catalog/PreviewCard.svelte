@@ -6,8 +6,6 @@
 <script lang="ts">
   import { on } from 'svelte/events';
   import type { CatalogCard } from '#lib/api/types.ts';
-  import { useLanguage } from '#lib/i18n/context.ts';
-  import Icon from '#lib/ui/Icon.svelte';
   import type { Hash } from './blurhash-client';
   import CatalogCardView from './CatalogCard.svelte';
   import CatalogPreviewOverlay from './CatalogPreviewOverlay.svelte';
@@ -26,7 +24,6 @@
     gameSelectionHref?: string;
   } = $props();
 
-  const { t } = useLanguage();
   const expanded = $derived(selected?.kind === card.kind && selected.id === card.id);
   const href = $derived(
     gameSelectionHref ??
@@ -71,31 +68,12 @@
   onopen={toggle}
 />
 {#if expanded}
-  <CatalogPreviewOverlay {card} {mode} mobile={mobile.current} onClose={close}>
-    {#snippet actions()}
-      <a class="primary" {href}>
-        {card.kind === 'game'
-          ? gameSelectionHref
-            ? t('Выбрать игру')
-            : t('К каталогу игры')
-          : t('Подробнее')}<Icon name="chevron" />
-      </a>
-      {#if card.kind === 'game'}
-        <a class="game-detail-link" href={'/game/' + card.id}>
-          {t('Об игре')}<Icon name="chevron" />
-        </a>
-      {/if}
-    {/snippet}
-  </CatalogPreviewOverlay>
+  <CatalogPreviewOverlay
+    {card}
+    {mode}
+    {href}
+    selecting={Boolean(gameSelectionHref)}
+    mobile={mobile.current}
+    onClose={close}
+  />
 {/if}
-
-<style>
-  .game-detail-link {
-    justify-self: start;
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    padding: 4px;
-    color: var(--focus);
-  }
-</style>

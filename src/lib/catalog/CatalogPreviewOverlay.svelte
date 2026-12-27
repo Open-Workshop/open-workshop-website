@@ -1,7 +1,7 @@
 <script lang="ts">
   import { useLanguage } from '#lib/i18n/context.ts';
   import type { CatalogCard } from '#lib/api/types.ts';
-  import type { Snippet } from 'svelte';
+  import Icon from '#lib/ui/Icon.svelte';
   import BottomSheet from '#lib/ui/BottomSheet.svelte';
   import CatalogPreview from './CatalogPreview.svelte';
   const { t } = useLanguage();
@@ -10,13 +10,15 @@
     mobile = false,
     mode = 'grid',
     onClose,
-    actions,
+    href,
+    selecting = false,
   }: {
     card: CatalogCard;
     mobile?: boolean;
     mode?: 'grid' | 'table';
     onClose: () => void;
-    actions: Snippet;
+    href?: string;
+    selecting?: boolean;
   } = $props();
   function placePreview(node: HTMLElement) {
     const parent = node.parentElement!;
@@ -49,9 +51,30 @@
   }
 </script>
 
+{#snippet action(label: string, url: string | undefined, primary = false)}
+  {#if url}
+    <a class:primary class:action={!primary} href={url}>{label}<Icon name="chevron" /></a>
+  {:else}
+    <button type="button" class="action" class:primary disabled>
+      {label}<Icon name="chevron" />
+    </button>
+  {/if}
+{/snippet}
+
+{#snippet actions()}
+  <div class="preview-actions">
+    {#if card.kind === 'game'}
+      {@render action(selecting ? t('Выбрать игру') : t('К каталогу игры'), href, true)}
+      {@render action(t('Об игре'), href ? '/game/' + card.id : undefined)}
+    {:else}
+      {@render action(t('Подробнее'), href, true)}
+    {/if}
+  </div>
+{/snippet}
+
 {#if mobile}<BottomSheet label={t('Просмотр карточки')} {onClose}>
     <img class="sheet-image" src={card.logo} alt="" /><CatalogPreview {card} mobile />
-    {#snippet footer()}<div class="sheet-preview-actions">{@render actions()}</div>{/snippet}
+    {#snippet footer()}{@render actions()}{/snippet}
   </BottomSheet>
 {:else}<div
     class="inline-preview"
@@ -89,11 +112,15 @@
     left: 0;
     right: auto;
   }
-  .sheet-preview-actions {
+  .preview-actions {
     display: flex;
-    align-items: center;
-    gap: 12px;
+    flex-shrink: 0;
+    gap: 8px;
     flex-wrap: wrap;
+  }
+  .preview-actions > :not(:only-child) {
+    flex: 1 0 auto;
+    max-width: 100%;
   }
   .sheet-image {
     max-height: 210px;

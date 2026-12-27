@@ -432,7 +432,7 @@
     <strong>
       {t('Фильтры')}{#if activeFilters}
         <span class="filter-count">{activeFilters}</span>{/if}
-    </strong><a href={resetLink()}>{t('Сбросить')}</a>
+    </strong><a class="action quiet" href={resetLink()}>{t('Сбросить')}</a>
   </div>
   {#if data.query.kind === 'game'}
     <label class="form-field">
@@ -783,7 +783,7 @@
     {/if}
     {#if pagination.has_next}<div class="pagination" use:autoLoad={pagination.page}>
         <a
-          class="load-more"
+          class="action load-more"
           href={pageLink(pagination.page + 1)}
           onclick={(e) => {
             e.preventDefault();
@@ -794,7 +794,7 @@
         </a>{#if loadError}<span class="error-text">{loadError}</span>{/if}
       </div>{/if}
     {#if data.pagination.has_previous && list.length}<div class="pagination">
-        <a href={pageLink(data.pagination.page - 1)}>{t('← Предыдущая страница')}</a>
+        <a class="action" href={pageLink(data.pagination.page - 1)}>{t('← Предыдущая страница')}</a>
       </div>{/if}
   </main>
 </div>
@@ -1006,7 +1006,6 @@
   }
   .filter-head a {
     font-size: 12px;
-    color: var(--link);
   }
   .check {
     display: flex;
@@ -1356,10 +1355,7 @@
   .catalog-main {
     padding-top: 12px;
   }
-  .load-more {
-    padding: 9px 16px;
-    border: 1px solid var(--border);
-    border-radius: 4px;
+  .load-more:not(:hover) {
     background: var(--surface);
   }
   @media (max-width: 912px) {

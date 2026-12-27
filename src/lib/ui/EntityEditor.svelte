@@ -986,15 +986,6 @@
   />
 {/snippet}
 
-{#snippet previewActions()}
-  <button type="button" class="primary" disabled>
-    {game ? t('К каталогу игры') : t('Подробнее')}
-    <Icon name="chevron" />
-  </button>{#if game}<button type="button" disabled>
-      {t('Об игре')}
-      <Icon name="chevron" />
-    </button>{/if}
-{/snippet}
 <svelte:window
   onkeydown={(e) => {
     if (e.key === 'Escape' && previewMode && !mobilePreview) closePreview();
@@ -1199,9 +1190,7 @@
                       card={previewCard}
                       mode="table"
                       onClose={closePreview}
-                    >
-                      {#snippet actions()}{@render previewActions()}{/snippet}
-                    </CatalogPreviewOverlay>{/if}
+                    />{/if}
                 </div>
               </div>
               <div class="catalog-preview-split">
@@ -1217,9 +1206,7 @@
                     />{#if previewMode === 'grid' && !mobilePreview}<CatalogPreviewOverlay
                         card={previewCard}
                         onClose={closePreview}
-                      >
-                        {#snippet actions()}{@render previewActions()}{/snippet}
-                      </CatalogPreviewOverlay>{/if}
+                      />{/if}
                   </div>
                 </div>
                 <div class="short-editor">
@@ -1528,13 +1515,9 @@
       </button>
     </div>{/if}
 </main>
-{#if previewMode && mobilePreview}<CatalogPreviewOverlay
-    card={previewCard}
-    mobile
-    onClose={closePreview}
-  >
-    {#snippet actions()}{@render previewActions()}{/snippet}
-  </CatalogPreviewOverlay>{/if}
+{#if previewMode && mobilePreview}
+  <CatalogPreviewOverlay card={previewCard} mobile onClose={closePreview} />
+{/if}
 {#if canManageMedia && addMediaOpen}<ModalDialog
     class="media-dialog"
     aria-labelledby="media-dialog-title"

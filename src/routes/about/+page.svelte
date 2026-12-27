@@ -32,6 +32,7 @@
         <p class="muted">{t('Скачивание модификаций по их ID в Steam.')}</p>
       </div>
       <a
+        class="action quiet"
         data-site-link
         href="https://github.com/Open-Workshop/open-workshop-browser-extension/releases"
       >
@@ -43,16 +44,20 @@
         <h3>{t('Боты')}</h3>
         <p class="muted">{t('Каталог OW в соцсетях.')}</p>
       </div>
-      <a data-site-link href="https://discord.com/oauth2/authorize?client_id=1497192227686842549">
+      <a
+        class="action quiet"
+        data-site-link
+        href="https://discord.com/oauth2/authorize?client_id=1497192227686842549"
+      >
         Discord
-      </a><a data-site-link href="https://t.me/get_from_steam_bot"> Telegram </a>
+      </a><a class="action quiet" data-site-link href="https://t.me/get_from_steam_bot">Telegram</a>
     </div>
     <div class="project">
       <div>
         <h3>{t('Каталог')}</h3>
         <p class="muted">{t('Поиск игр, модов и модпаков.')}</p>
       </div>
-      <a href="/">{t('Открыть')}</a>
+      <a class="action quiet" href="/">{t('Открыть')}</a>
     </div>
   </section>
   <section class="panel stack">
@@ -62,11 +67,12 @@
         'Веб-сайт для поиска и скачивания модов, бота для Discord или Telegram, настольный клиент или лаунчер для загрузки и проверки обновлений.',
       )}
     </p>
-    <a href="/apis">{t('Документация API →')}</a>
+    <a class="action quiet" href="/apis">{t('Документация API →')}</a>
   </section>
-  <section class="panel stack">
+  <section class="panel stack documents">
     <h2>{t('Юридическая информация')}</h2>
     {#each [['license', t('Лицензия')], ['cookies', t('Использование файлов cookie')], ['privacy-policy', t('Обработка персональных данных')], ['site-rules', t('Правила сайта')], ['copyright', t('Соглашение по использованию')]] as [page, title]}<a
+        class="action quiet"
         href={'/legal/' + page}
       >
         {title}
@@ -80,22 +86,29 @@
     display: grid;
     gap: 17px;
   }
-  .about .panel a {
+  .about p a {
     color: var(--focus);
   }
-  .about .panel a.primary {
-    color: var(--accent-text);
-    justify-self: start;
+  .panel > .action {
+    align-self: flex-start;
+    text-align: left;
+  }
+  .documents {
+    gap: 4px;
+  }
+  .documents h2 {
+    margin-bottom: 6px;
   }
   .project {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
     padding: 12px 0;
     border-bottom: 1px solid var(--border);
   }
   .project > div {
-    flex: 1;
+    flex: 1 1 220px;
   }
   .project:last-child {
     border: 0;

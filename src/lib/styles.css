@@ -112,7 +112,8 @@ textarea {
     box-shadow 140ms ease;
 }
 button:active:enabled,
-a.primary:active {
+a.primary:active,
+a.action:active {
   filter: brightness(0.9);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -131,12 +132,30 @@ a.primary {
   font-weight: 700;
   border-radius: 4px;
 }
-a.primary {
+a.primary,
+.action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 10px 14px;
   gap: 10px;
+}
+/* Standalone navigation actions share the primary button's hit area. */
+a.action,
+button.action:not(.primary) {
+  border: 1px solid var(--line);
+  text-align: center;
+  max-width: 100%;
+}
+button.action:not(.primary) {
+  color: var(--link);
+  background-color: transparent;
+}
+a.action.quiet {
+  min-height: 36px;
+  padding: 6px 10px;
+  gap: 7px;
+  border-color: transparent;
 }
 button.primary:hover:enabled,
 a.primary:hover {
