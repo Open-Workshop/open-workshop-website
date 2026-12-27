@@ -854,7 +854,6 @@ export const translations = {
   'Согласие с правилами сервиса': ['Accept the terms of service', '同意服务条款'],
   'и на': ['and the', '并同意'],
   'обработку персональных данных': ['processing of my personal data', '处理我的个人信息'],
-  'Я нахожусь на территории РФ': ['I’m in Russia', '我目前位于俄罗斯境内'],
   '← Другой способ входа': ['← Other login options', '← 其他登录方式'],
   Яндекс: ['Yandex', 'Yandex'],
   'Публичные сервисы Open Workshop и их документация.': [

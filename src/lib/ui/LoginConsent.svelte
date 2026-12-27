@@ -1,11 +1,7 @@
 <script lang="ts">
   import { useLanguage } from '#lib/i18n/context.ts';
   const { t } = useLanguage();
-  let {
-    agree = $bindable(),
-    askRussia = false,
-    russia = $bindable(false),
-  }: { agree: boolean; askRussia?: boolean; russia?: boolean } = $props();
+  let { agree = $bindable() }: { agree: boolean } = $props();
 </script>
 
 <label class="check">
@@ -19,12 +15,6 @@
     </a>.
   </span>
 </label>
-{#if askRussia}
-  <label class="check">
-    <input type="checkbox" bind:checked={russia} />
-    {t('Я нахожусь на территории РФ')}
-  </label>
-{/if}
 
 <style>
   .check {

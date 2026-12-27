@@ -3,16 +3,17 @@
   import { page } from '$app/state';
   import AuthPage from '#lib/ui/AuthPage.svelte';
   import LoginConsent from '#lib/ui/LoginConsent.svelte';
-  const { t } = useLanguage();
+  const { t, current } = useLanguage();
   let { data } = $props();
   let popup = $derived(page.url.searchParams.get('popup') === '1');
   let provider = $derived(data.provider === 'google' ? 'Google' : t('Яндекс'));
+  const title = $derived(t('Вход через {0}').split('{0}'));
+  const logo = $derived(
+    data.provider === 'google' ? 'google' : current() === 'ru' ? 'yandex-ru' : 'yandex',
+  );
   let agree = $state(false);
-  let russia = $state(false);
   function proceed() {
     if (!agree) return;
-    if (data.askRussia)
-      document.cookie = 'fromRussia=' + russia + '; Max-Age=2592000; Path=/; SameSite=Lax';
     // The Manager owns the OAuth transaction and session cookies.
     location.href = data.authorizeUrl;
   }
@@ -22,8 +23,10 @@
   <title>{t('Согласие с правилами сервиса')}</title><meta name="robots" content="noindex" />
 </svelte:head>
 <AuthPage {popup}>
-  <h1>{t('Вход через {0}', provider)}</h1>
-  <LoginConsent bind:agree askRussia={data.askRussia} bind:russia />
+  <h1 aria-label={t('Вход через {0}', provider)}>
+    {title[0]}<img src={'/assets/images/' + logo + '.svg'} alt={provider} />{title[1]}
+  </h1>
+  <LoginConsent bind:agree />
   <button class="primary" disabled={!agree} onclick={proceed}>
     {t('Продолжить через {0}', provider)}
   </button>
@@ -35,6 +38,12 @@
 <style>
   h1 {
     font-size: 23px;
+    text-wrap: balance;
+  }
+  h1 img {
+    display: inline-block;
+    height: 1.05em;
+    vertical-align: -0.24em;
   }
   .back-link {
     align-self: center;

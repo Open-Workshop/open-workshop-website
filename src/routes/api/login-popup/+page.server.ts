@@ -10,6 +10,5 @@ export const load: PageServerLoad = (event) => {
   return {
     provider,
     authorizeUrl: config().manager + '/oauth/' + provider + '/authorize',
-    askRussia: !event.cookies.get('fromRussia'),
   };
 };
