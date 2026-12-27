@@ -1,6 +1,7 @@
 <script lang="ts">
   import ModalDialog from './ModalDialog.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
+  import { archiveFormat } from '#lib/archive.ts';
   import FilePicker from '#lib/ui/FilePicker.svelte';
   import MediaGallery from '#lib/ui/MediaGallery.svelte';
   import type { PageData } from '../../routes/[kind=entity]/[id=integer]/edit/$types';
@@ -595,7 +596,7 @@
       if (archive && mod && allowed('new_version')) {
         await uploadFile(
           data.config,
-          { kind: 'mod_archive', owner_type: 'mod', owner_id: id, mode: 'replace', format: 'zip' },
+          { kind: 'mod_archive', owner_type: 'mod', owner_id: id, mode: 'replace', format: archiveFormat(archive.name) },
           archive,
           (s, p) => {
             stage = s;
@@ -1341,8 +1342,8 @@
               </p>
               <h3>{t('Загрузить новую версию')}</h3>
               <FilePicker
-                label={t('Архив ZIP')}
-                accept=".zip,application/zip"
+                label={t('Архив мода')}
+                archive
                 bind:file={archive}
                 disabled={busy}
               />

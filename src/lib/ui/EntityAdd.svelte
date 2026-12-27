@@ -1,6 +1,7 @@
 <script lang="ts">
   import { useLanguage } from '#lib/i18n/context.ts';
   import Icon from './Icon.svelte';
+  import { archiveFormat } from '#lib/archive.ts';
   import FilePicker from '#lib/ui/FilePicker.svelte';
   import EntityPicker from '#lib/ui/EntityPicker.svelte';
   import RichEditor from '#lib/ui/RichEditor.svelte';
@@ -65,7 +66,7 @@
             ? t('Краткое описание слишком длинное.')
             : !game
               ? t('Выберите игру.')
-              : t('Выберите ZIP-архив.');
+              : t('Выберите архив.');
       return;
     }
     busy = true;
@@ -114,7 +115,7 @@
             owner_type: 'mod',
             owner_id: createdId,
             mode: 'create',
-            format: 'zip',
+            format: archiveFormat(file.name),
           },
           file,
           (state, p) => {
@@ -196,7 +197,6 @@
     {#if data.kind === 'mod'}
       <FilePicker
         label={t('Архив первой версии')}
-        accept=".zip,application/zip"
         archive
         bind:file
         disabled={busy}

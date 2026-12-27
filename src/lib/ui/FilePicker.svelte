@@ -1,12 +1,13 @@
 <script lang="ts">
   import { useLanguage } from '#lib/i18n/context.ts';
+  import { archiveAccept, archiveFormats } from '#lib/archive.ts';
   import zipStack from './zip-stack.svg?no-inline';
   import Icon from './Icon.svelte';
   const { t, formatSize } = useLanguage();
   let {
     file = $bindable<File | null>(null),
     label,
-    accept,
+    accept: allowedTypes,
     archive = false,
     disabled = false,
     required = false,
@@ -18,6 +19,7 @@
     disabled?: boolean;
     required?: boolean;
   } = $props();
+  const accept = $derived(archive ? archiveAccept : allowedTypes);
   let input: HTMLInputElement;
   let dragging = $state(false);
   let error = $state('');
@@ -81,7 +83,7 @@
     {#if archive}
       <img src={zipStack} alt="" width="50" height="50" />
       {#if !file}<span class="prompt">
-          <span>{t('Перетащите сюда ZIP-архив')}</span><span>{t('ZIP-архив')}</span>
+          <span>{t('Перетащите сюда архив')}</span><span>{t('Архив мода')}</span>
         </span>{/if}
     {/if}
     <button type="button" class="secondary" onclick={() => input.click()} {disabled}>
@@ -107,6 +109,7 @@
           </small>{/if}
       </span>{/if}
   </div>
+  {#if archive && !file}<small class="muted">{archiveFormats}</small>{/if}
   {#if error}<small class="error-text" role="alert">{error}</small>{/if}
 </div>
 
