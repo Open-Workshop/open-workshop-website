@@ -2482,7 +2482,7 @@ mod_event_index.start_background_consumer()
 
 @app.route('/api/login-popup')
 async def login_popup():
-    return render_template("login-popup.html", link=request.args.get('f'), russia=not bool(request.cookies.get('fromRussia')))
+    return render_template("login-popup.html", link=request.args.get('f'))
 
 @app.route('/robots.txt')
 async def robots():

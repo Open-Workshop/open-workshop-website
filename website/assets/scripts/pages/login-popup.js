@@ -5,7 +5,6 @@
   if (!root) return;
 
   const legalCheckbox = document.getElementById('legal-checkbox');
-  const russiaCheckbox = document.getElementById('russia-checkbox');
   const continueButton = document.getElementById('continue-link');
 
   function setPopupLink(link) {
@@ -41,15 +40,7 @@
       return;
     }
 
-    if (action === 'login-toggle-russia') {
-      toggleCheckbox(russiaCheckbox);
-      return;
-    }
-
     if (action === 'login-continue') {
-      if (russiaCheckbox) {
-        document.cookie = 'fromRussia=' + russiaCheckbox.checked + '; expires=' + new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toUTCString() + '; path=/';
-      }
       window.location.href = actionNode.dataset.link || '';
     }
   });

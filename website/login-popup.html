@@ -27,13 +27,6 @@
                 <label>Я согласен с <a class="tag-link-blue" data-action="login-open-link" data-link="/legal/site-rules" title="Изучить правила сайта (прерывание входа)">правилами сайта</a> и на <a class="tag-link-blue" data-action="login-open-link" data-link="/legal/privacy-policy" title="Изучить соглашение обработки персональных данных (прерывание входа)">обработку персональных данных</a></label>
             </div>
             
-            {% if russia %}
-            <div class="outline-container" id="from-russia-question" data-action="login-toggle-russia">
-                <input class="input-checkbox" id="russia-checkbox" type="checkbox">
-                <label>Вы находитесь на территории РФ?</label>
-            </div>
-            {% endif %}
-
             <button id="continue-link" data-action="login-continue" data-link="{{ link }}" disabled>Продолжить</button>
         </main>
         <script defer src="/assets/scripts/pages/login-popup.js"></script>
