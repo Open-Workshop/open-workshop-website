@@ -8,6 +8,7 @@
   import { catalogKind } from '#lib/catalog/query.ts';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
+  import ProfileIdentity from './ProfileIdentity.svelte';
   import Avatar from './Avatar.svelte';
   import { logoutAnalytics } from '#lib/analytics.ts';
   const { t } = useLanguage();
@@ -110,14 +111,6 @@
       bind:this={searchInput}
     />
   </form>
-  {#if session.authenticated && session.canAddMod}<a
-      class="quick-upload"
-      href="/mod/add"
-      title={t('Загрузить мод')}
-      aria-label={t('Загрузить мод')}
-    >
-      <Icon name="plus" size={19} /><span>{t('Загрузить мод')}</span>
-    </a>{/if}
   {#if !inCatalog}<button
       class="mobile-search-toggle"
       aria-label={t('Поиск по каталогу')}
@@ -153,9 +146,12 @@
       <div class="account-menu" role="navigation" aria-label={t('Аккаунт')}>
         {#if session.authenticated && session.id}
           <a href={'/user/' + session.id}>
-            <Avatar profile={session.profile} manager={config.manager} size={29} /><strong>
-              {session.profile?.username ?? t('Профиль')}
-            </strong>
+            <ProfileIdentity
+              profile={session.profile}
+              manager={config.manager}
+              size={29}
+              name={session.profile?.username ?? t('Профиль')}
+            />
           </a>
           {#if session.canAddMod}<a href="/mod/add">
               <Icon name="plus" />{t('Загрузить мод')}
@@ -232,6 +228,8 @@
     padding: 0 10px;
     flex: 1;
     min-width: 70px;
+    max-width: 720px;
+    margin-inline: auto;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 4px;
@@ -247,15 +245,6 @@
   }
   .mobile-search-toggle {
     display: none;
-  }
-  .quick-upload {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    white-space: nowrap;
-    padding: 6px 9px;
-    border: 1px solid var(--line);
-    border-radius: 4px;
   }
   .account {
     position: relative;
@@ -376,9 +365,6 @@
     .guest-login {
       display: none;
     }
-    .quick-upload {
-      display: none;
-    }
     .mobile-search-toggle {
       display: grid;
       grid-column: 2;
@@ -398,6 +384,8 @@
       display: none;
     }
     .global-search {
+      max-width: none;
+      margin-inline: 0;
       grid-row: 2;
       grid-column: 1/-1;
       height: 40px;

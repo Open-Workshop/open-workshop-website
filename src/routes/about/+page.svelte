@@ -18,7 +18,7 @@
     <p>
       {t('Open Workshop — open-source проект с открытым')} <a href="/apis">API</a>
       {t('и')}
-      <a href="https://github.com/Open-Workshop">{t('исходным кодом')}</a>{t(
+      <a data-site-link href="https://github.com/Open-Workshop">{t('исходным кодом')}</a>{t(
         '. Скачивайте, обновляйте и ищите моды без ограничений.',
       )}
     </p>
@@ -31,7 +31,10 @@
         <h3>{t('Расширение для браузера')}</h3>
         <p class="muted">{t('Скачивание модификаций по их ID в Steam.')}</p>
       </div>
-      <a href="https://github.com/Open-Workshop/open-workshop-browser-extension/releases">
+      <a
+        data-site-link
+        href="https://github.com/Open-Workshop/open-workshop-browser-extension/releases"
+      >
         {t('Скачать')}
       </a>
     </div>
@@ -40,11 +43,9 @@
         <h3>{t('Боты')}</h3>
         <p class="muted">{t('Каталог OW в соцсетях.')}</p>
       </div>
-      <a href="https://discord.com/oauth2/authorize?client_id=1497192227686842549">Discord</a><a
-        href="https://t.me/get_from_steam_bot"
-      >
-        Telegram
-      </a>
+      <a data-site-link href="https://discord.com/oauth2/authorize?client_id=1497192227686842549">
+        Discord
+      </a><a data-site-link href="https://t.me/get_from_steam_bot"> Telegram </a>
     </div>
     <div class="project">
       <div>

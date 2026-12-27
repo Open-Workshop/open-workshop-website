@@ -17,12 +17,19 @@ export const load: PageServerLoad = async (event) => {
   const gameId = kind !== 'game' && positiveId(event.url.searchParams.get('game'));
   if (!gameId) return { kind, initialGame: null };
   try {
-    const { id, name } = unwrap(
+    const { id, name, resources } = unwrap(
       await requestClients(event).manager.GET('/games/{game_id}', {
-        params: { path: { game_id: gameId } },
+        params: { path: { game_id: gameId }, query: { include: ['resources'] } },
       }),
     );
-    return { kind, initialGame: { id, name } };
+    return {
+      kind,
+      initialGame: {
+        id,
+        name,
+        logo: resources?.find((r) => r.type === 'logo' && r.owner_id === id)?.url,
+      },
+    };
   } catch (cause) {
     failUpstream(cause);
   }

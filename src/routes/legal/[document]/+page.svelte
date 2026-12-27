@@ -10,7 +10,7 @@
     <a href="/about">{t('О проекте')}</a><span>›</span>{t('Юридическая информация')}
   </div>
   {#if current() !== 'ru'}<p class="muted">{t('Документ на русском языке')}</p>{/if}
-  <div lang="ru" class="panel description">{@html data.content}</div>
+  <div lang="ru" class="panel description" data-site-link>{@html data.content}</div>
 </main>
 
 <style>

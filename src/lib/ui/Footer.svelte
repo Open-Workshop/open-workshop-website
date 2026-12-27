@@ -24,11 +24,14 @@
       href="/legal/privacy-policy"
     >
       {t('Конфиденциальность')}
-    </a><a href="/legal/cookies">{t('Cookie')}</a><a href="https://github.com/Open-Workshop">
+    </a><a href="/legal/cookies">{t('Cookie')}</a><a
+      data-site-link
+      href="https://github.com/Open-Workshop"
+    >
       GitHub
     </a>
     <LanguageMenu />
-    <a class="status" href={config.statusUrl}>
+    <a class="status" data-site-link href={config.statusUrl}>
       <span
         class:up={status === 'up'}
         class:down={status === 'down'}

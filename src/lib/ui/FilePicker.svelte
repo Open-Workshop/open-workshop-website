@@ -1,17 +1,20 @@
 <script lang="ts">
   import { useLanguage } from '#lib/i18n/context.ts';
+  import zipStack from './zip-stack.svg?no-inline';
   import Icon from './Icon.svelte';
   const { t, formatSize } = useLanguage();
   let {
     file = $bindable<File | null>(null),
     label,
     accept,
+    archive = false,
     disabled = false,
     required = false,
   }: {
     file?: File | null;
     label: string;
     accept?: string;
+    archive?: boolean;
     disabled?: boolean;
     required?: boolean;
   } = $props();
@@ -44,6 +47,7 @@
 
 <div
   class="file-field"
+  class:archive
   class:dragging
   class:disabled
   ondragover={(e) => {
@@ -74,8 +78,14 @@
     }}
   />
   <div class="file-content">
+    {#if archive}
+      <img src={zipStack} alt="" width="50" height="50" />
+      {#if !file}<span class="prompt">
+          <span>{t('Перетащите сюда ZIP-архив')}</span><span>{t('ZIP-архив')}</span>
+        </span>{/if}
+    {/if}
     <button type="button" class="secondary" onclick={() => input.click()} {disabled}>
-      <Icon name="plus" />{file ? t('Заменить файл') : t('Выбрать файл')}
+      {#if !archive}<Icon name="plus" />{/if}{file ? t('Заменить файл') : t('Выбрать файл')}
     </button>
     {#if file}<span class="file-name" title={file.name}>
         {file.name} <small>{formatSize(file.size)}</small>
@@ -91,7 +101,7 @@
       >
         <Icon name="close" />
       </button>
-    {:else}<span class="muted">
+    {:else if !archive}<span class="muted">
         {t('Файл не выбран')}{#if !disabled}<small class="drop-hint">
             {t('Можно перетащить сюда')}
           </small>{/if}
@@ -113,6 +123,73 @@
   .file-field.dragging {
     border-color: var(--link);
     background: var(--control);
+  }
+  .file-field.archive {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .archive .file-content {
+    padding: 10px 16px;
+    min-height: 73px;
+    flex-wrap: nowrap;
+    background: #161b21;
+    border: 1px dashed #506883;
+    border-radius: 5px;
+  }
+  .archive.dragging .file-content {
+    border-color: var(--link);
+    background: #253040;
+  }
+  .archive .secondary {
+    order: 1;
+    background: var(--card);
+    color: var(--link);
+    border-color: var(--line);
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .archive .secondary:hover:enabled {
+    background: var(--control);
+  }
+  .archive .icon-button {
+    order: 2;
+  }
+  .archive .file-name {
+    min-width: 0;
+  }
+  .prompt {
+    flex: 1;
+    color: var(--secondary);
+  }
+  .prompt span:last-child {
+    display: none;
+  }
+  @media (max-width: 635px), (pointer: coarse) {
+    .prompt span:first-child {
+      display: none;
+    }
+    .prompt span:last-child {
+      display: inline;
+    }
+    .archive .file-content {
+      padding: 7px 9px;
+      gap: 7px;
+      min-height: 60px;
+      flex-wrap: wrap;
+    }
+    .archive img {
+      width: 40px;
+      height: 40px;
+    }
+    .archive .secondary {
+      padding-inline: 7px;
+      font-size: 13px;
+      margin-left: auto;
+    }
+    .archive .file-name {
+      flex-basis: calc(100% - 55px);
+    }
   }
   .file-field.disabled {
     opacity: 0.65;

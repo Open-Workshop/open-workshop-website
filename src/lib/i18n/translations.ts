@@ -1,5 +1,35 @@
 // Russian source text → English, Simplified Chinese. Numbered placeholders keep data out of translations.
 export const translations = {
+  'Ещё инструменты': ['More tools', '更多工具'],
+  'Где открыть мод?': ['Where do you want to open this mod?', '在哪里打开此模组？'],
+  'Перейти на другой сайт?': ['Visit an external site?', '前往外部网站？'],
+  'Мы не проверяли внешнюю страницу.': [
+    'We haven’t reviewed the external page.',
+    '我们尚未核实该外部页面的内容。',
+  ],
+  Остаться: ['Stay here', '留在本站'],
+  'Скопировать ссылку': ['Copy link', '复制链接'],
+  'К каталогу': ['Back to catalog', '返回目录'],
+  'Например, Русификатор Miho': ['For example, Miho translation', '例如，Miho 汉化补丁'],
+  'Например, Новая колония': ['For example, New Colony', '例如，新殖民地'],
+  'Например, RimWorld': ['For example, RimWorld', '例如，RimWorld'],
+  'Тип страницы': ['Page type', '页面类型'],
+  'Текст для карточки в каталоге': ['Text for the catalog card', '在目录卡片上显示的文字'],
+  'Архив первой версии': ['First version archive', '首个版本的压缩包'],
+  'Перетащите сюда ZIP-архив': ['Drop a ZIP archive here', '将 ZIP 压缩包拖到此处'],
+  'ZIP-архив': ['ZIP archive', 'ZIP 压缩包'],
+  'До публикации мод останется приватным.': [
+    'The mod stays private until you publish it.',
+    '发布前，模组将保持私密。',
+  ],
+  'Добавьте моды в редакторе до публикации.': [
+    'Add mods in the editor before publishing.',
+    '请在发布前通过编辑器添加模组。',
+  ],
+  'Обложку и жанры можно добавить в редакторе.': [
+    'You can add a cover and genres in the editor.',
+    '可在编辑器中添加封面和游戏类型。',
+  ],
   'Внешняя ссылка': ['External link', '外部链接'],
   'Мы не проверяли содержимое этого сайта.': [
     'We haven’t reviewed the content of this site.',

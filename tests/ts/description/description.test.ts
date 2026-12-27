@@ -34,3 +34,13 @@ test('keeps one Workshop link when its formatted label is a URL', () => {
   assert.equal(html.split('<a ').length, 2);
   assert.ok(html.includes('href="' + url + '"><strong>steamcommunity.com</strong></a>'));
 });
+
+test('author text cannot mark external links as site navigation', () => {
+  const authorText =
+    '<a data-site-link href="https://example.com">link</a> [url=https://github.com/Open-Workshop]GitHub[/url]';
+  for (const short of [true, false]) {
+    const html = renderDescription(authorText, short);
+    assert.doesNotMatch(html, /<[^>]+\sdata-site-link\b/);
+    assert.match(html, /href="https:\/\/github.com\/Open-Workshop"/);
+  }
+});

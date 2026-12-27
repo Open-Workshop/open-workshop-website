@@ -7,7 +7,8 @@
   import { managerClient, checked } from '#lib/api/browser.ts';
   import { fallbackImage } from '#lib/config.ts';
   import type { AvatarProfile } from '#lib/avatar.ts';
-  import Avatar from './Avatar.svelte';
+  import Icon from './Icon.svelte';
+  import ProfileIdentity from './ProfileIdentity.svelte';
   import type { CatalogKind, Resource, M } from '#lib/api/types.ts';
   import { localizedName } from '#lib/tag-groups.ts';
   const { t, current: language } = useLanguage();
@@ -19,12 +20,14 @@
     placeholder: hint,
     disabled = false,
     excludedIds = [],
+    selected,
   }: {
     config: PublicConfig;
     kind: CatalogKind | 'profile' | 'tag' | 'genre';
     gameId?: number | null;
     onselect: (value: Picked) => void;
     excludedIds?: number[];
+    selected?: Picked | null;
     placeholder?: string;
     disabled?: boolean;
   } = $props();
@@ -64,13 +67,17 @@
     if (open && !root?.contains(event.target as Node)) close();
   }
   function focusout(event: FocusEvent) {
-    if (!root?.contains(event.relatedTarget as Node)) close();
+    if (!root?.contains(event.relatedTarget as Node)) {
+      close();
+      if (selected) query = '';
+    }
   }
   function keydown(event: KeyboardEvent) {
     if (event.key === 'Escape' && open) {
       event.preventDefault();
       event.stopPropagation();
       close();
+      if (selected) input.blur();
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
@@ -192,8 +199,13 @@
       }
     });
   }
+  function fallback(e: Event & { currentTarget: Element }) {
+    if (e.currentTarget.getAttribute('src') !== fallbackImage)
+      e.currentTarget.setAttribute('src', fallbackImage);
+  }
   function choose(value: Picked) {
     onselect(value);
+    if (selected !== undefined) input.blur();
     query = '';
     results = [];
     close();
@@ -201,7 +213,12 @@
 </script>
 
 <svelte:window onpointerdown={outside} />
-<div class="picker" bind:this={root} onfocusout={focusout}>
+<div
+  class="picker"
+  class:selectable={selected !== undefined}
+  bind:this={root}
+  onfocusout={focusout}
+>
   <input
     type="search"
     bind:this={input}
@@ -213,13 +230,25 @@
       ? listId + '-' + selectedIndex
       : undefined}
     onkeydown={keydown}
-    aria-label={placeholder}
-    {placeholder}
+    aria-label={selected && !open ? placeholder + ': ' + selected.name : placeholder}
+    placeholder={selected && !open ? '' : placeholder}
+    onclick={() => {
+      if (!open) search();
+    }}
     bind:value={query}
     {disabled}
     onfocus={search}
     oninput={search}
   />
+  {#if selected !== undefined && !open}
+    <span class="selection" class:empty={!selected} aria-hidden="true">
+      {#if selected}
+        <img src={selected.logo || fallbackImage} alt="" onerror={fallback} />
+        <strong>{selected.name}</strong>
+      {/if}
+      <Icon name="expand" size={16} />
+    </span>
+  {/if}
   {#if open}<div
       class="results"
       popover="manual"
@@ -243,20 +272,20 @@
             onpointerdown={(e) => e.preventDefault()}
             onclick={() => choose(result)}
           >
-            {#if result.profile}<Avatar
+            {#if result.profile}<ProfileIdentity
+                name={result.name}
                 profile={result.profile}
                 manager={config.manager}
                 size={30}
-              />{:else if result.logo}<img
-                src={result.logo}
-                alt=""
-                onerror={(e) => {
-                  if (e.currentTarget.getAttribute('src') !== fallbackImage)
-                    e.currentTarget.setAttribute('src', fallbackImage);
-                }}
-              />{/if}<span>
-              {kind === 'tag' || kind === 'genre' ? localizedName(result, language()) : result.name}
-            </span><small>
+              />{:else}{#if result.logo}<img
+                  src={result.logo}
+                  alt=""
+                  onerror={fallback}
+                />{/if}<span>
+                {kind === 'tag' || kind === 'genre'
+                  ? localizedName(result, language())
+                  : result.name}
+              </span>{/if}<small>
               {kind === 'tag'
                 ? result.group
                   ? localizedName(result.group, language())
@@ -274,6 +303,42 @@
   }
   .picker input {
     width: 100%;
+  }
+  .selectable input {
+    height: 40px;
+    padding-right: 30px;
+    cursor: pointer;
+  }
+  .selectable input:focus {
+    cursor: text;
+  }
+  .selection {
+    pointer-events: none;
+    position: absolute;
+    inset: 1px;
+    padding: 0 10px 0 6px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .selection img {
+    width: 52px;
+    height: 28px;
+    object-fit: cover;
+    border-radius: 3px;
+  }
+  .selection strong {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 1;
+  }
+  .selection.empty {
+    justify-content: flex-end;
+    color: var(--muted);
+  }
+  input:disabled + .selection {
+    opacity: 0.6;
   }
   .results {
     position: fixed;
@@ -314,6 +379,7 @@
     min-width: 0;
   }
   .choice small {
+    margin-left: auto;
     flex: none;
   }
   .choice small {

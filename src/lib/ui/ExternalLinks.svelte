@@ -7,6 +7,8 @@
   import { useLanguage } from '#lib/i18n/context.ts';
   import type { PublicConfig } from '#lib/config.ts';
   import Icon from './Icon.svelte';
+  import steam from './steam.svg?no-inline';
+  import workshop from './workshop.svg?no-inline';
 
   let { config }: { config: PublicConfig } = $props();
   const { t } = useLanguage();
@@ -21,6 +23,22 @@
   let newTab = $state(false);
   let match = $state<Mod | null>(null);
   let status = $state<'idle' | 'pending' | 'missing' | 'error'>('idle');
+  let source = $state<MirrorKey['source']>();
+  let copied = $state<'idle' | 'done' | 'manual'>('idle');
+  function selectAddress(node: HTMLInputElement) {
+    node.focus();
+    node.select();
+  }
+  async function copyAddress() {
+    const target = destination;
+    if (!target) return;
+    try {
+      await navigator.clipboard.writeText(target.href);
+      if (target === destination) copied = 'done';
+    } catch {
+      if (target === destination) copied = 'manual';
+    }
+  }
   let request: AbortController | undefined;
   let current = $derived(match && page.url.pathname === '/mod/' + match.id);
 
@@ -54,7 +72,8 @@
     )
       return;
     const link = event.target.closest('a[href]');
-    if (!(link instanceof HTMLAnchorElement)) return;
+    // Only the site templates can opt out. The description renderer strips data attributes.
+    if (!(link instanceof HTMLAnchorElement) || link.closest('[data-site-link]')) return;
     const url = externalDestination(link.href, local);
     if (!url) return;
     event.preventDefault();
@@ -64,6 +83,8 @@
     newTab = event.ctrlKey || event.metaKey || event.shiftKey || event.button === 1;
     match = null;
     const key = mirrorKey(url);
+    source = key?.source;
+    copied = 'idle';
     status = key ? 'pending' : 'idle';
     if (key) {
       request = new AbortController();
@@ -93,42 +114,68 @@
   {#if destination}
     <section>
       <header>
-        <Icon name="external" size={20} />
-        <h2 id="external-title">{t('Внешняя ссылка')}</h2>
+        <h2 id="external-title">{match ? t('Где открыть мод?') : t('Перейти на другой сайт?')}</h2>
         <button type="button" class="icon-button" aria-label={t('Закрыть')} onclick={close}>
-          <Icon name="close" />
+          <Icon name="close" size={20} />
         </button>
       </header>
-      <div class="address" dir="ltr">
-        <strong>{destination.host}</strong>
-        <bdi>{destination.href}</bdi>
-      </div>
-      <p id="external-notice">{t('Мы не проверяли содержимое этого сайта.')}</p>
-      <div aria-live="polite">
-        {#if match}
-          <div class="available">
-            <Icon name="check" size={16} />
-            {current ? t('Вы уже на странице этого мода.') : t('Этот мод есть в Open Workshop')}
-          </div>
-          {#if !current}
+      {#if match}
+        <div class="summary">
+          {#if match.logo}<img
+              src={match.logo}
+              alt=""
+              onerror={(e) => e.currentTarget.setAttribute('hidden', '')}
+            />{/if}
+          <strong>{match.name}</strong>
+        </div>
+        {#snippet here()}
+          <img src={workshop} width="24" height="24" alt="" />
+          <span>
+            <strong>Open Workshop</strong><small>
+              {current ? t('Остаться на странице') : t('Открыть здесь')}
+            </small>
+          </span>
+          {#if !current}<Icon name="chevron" />{/if}
+        {/snippet}
+        <div class="choices">
+          {#if current}
+            <button type="button" class="choice local" onclick={close}>{@render here()}</button>
+          {:else}
             <a
-              class="local"
+              class="choice local"
               href={'/mod/' + match.id}
               target={newTab ? '_blank' : '_self'}
               rel="noopener"
               onclick={close}
             >
-              {#if match.logo}<img
-                  src={match.logo}
-                  alt=""
-                  onerror={(e) => e.currentTarget.setAttribute('hidden', '')}
-                />{/if}
-              <span><strong>{match.name}</strong>{t('Открыть здесь')}</span>
-              <Icon name="chevron" />
+              {@render here()}
             </a>
           {/if}
-        {:else if status !== 'idle'}
-          <p class="muted">
+          <a
+            class="choice out"
+            href={destination.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            onclick={close}
+          >
+            {#if source === 'steam'}<img src={steam} alt="" width="24" height="24" />
+            {:else}<Icon name="globe" size={24} />{/if}
+            <span>
+              <strong>{source === 'steam' ? 'Steam Workshop' : 'Factorio Mod Portal'}</strong><small
+                dir="ltr"
+              >
+                {destination.host}
+              </small>
+            </span>
+            <Icon name="external" />
+          </a>
+        </div>
+        <p id="external-notice" class="notice-line">
+          <Icon name="info" size={15} />{t('Мы не проверяли внешнюю страницу.')}
+        </p>
+      {:else}
+        {#if status !== 'idle'}
+          <p role="status">
             {status === 'pending'
               ? t('Ищем мод в Open Workshop…')
               : status === 'error'
@@ -136,117 +183,238 @@
                 : t('Этого мода пока нет в Open Workshop.')}
           </p>
         {/if}
-      </div>
-      <footer>
-        <a
-          class="out"
-          href={destination.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          onclick={close}
-        >
-          {t('Перейти на сайт')}<Icon name="external" size={15} />
-        </a>
-        {#if current}
-          <button type="button" class="primary" onclick={close}>{t('Остаться на странице')}</button>
-        {:else if !match}
-          <button type="button" class="secondary" onclick={close}>{t('Отмена')}</button>
-        {/if}
-      </footer>
+        <div class="address" dir="ltr">
+          <div class="domain">
+            <Icon name="globe" size={20} />
+            <strong><bdi>{destination.host}</bdi></strong>
+            <button
+              type="button"
+              class="icon-button"
+              aria-label={copied === 'done' ? t('Скопировано') : t('Скопировать ссылку')}
+              title={copied === 'done' ? t('Скопировано') : t('Скопировать ссылку')}
+              onclick={copyAddress}
+            >
+              <Icon name={copied === 'done' ? 'check' : 'copy'} />
+            </button>
+          </div>
+          {#if copied === 'manual'}
+            <input
+              aria-label={t('Ссылка')}
+              readonly
+              value={destination.href}
+              onfocus={(e) => e.currentTarget.select()}
+              use:selectAddress
+            />
+            <small role="status">{t('Текст выделен. Скопируйте его вручную.')}</small>
+          {:else}
+            <bdi>{destination.pathname + destination.search + destination.hash}</bdi>
+          {/if}
+        </div>
+        <p id="external-notice">{t('Мы не проверяли содержимое этого сайта.')}</p>
+        <footer>
+          <button type="button" class="secondary" onclick={close}>{t('Остаться')}</button>
+          <a
+            class="out"
+            href={destination.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            onclick={close}
+          >
+            {t('Перейти на сайт')}<Icon name="external" size={16} />
+          </a>
+        </footer>
+      {/if}
     </section>
   {/if}
 </ModalDialog>
 
 <style>
   :global(.external-dialog) {
-    width: min(410px, calc(100% - 24px));
+    width: min(424px, calc(100% - 24px));
+    max-width: calc(100% - 24px);
     max-height: calc(100dvh / 1.2 - 24px);
     padding: 0;
     background: var(--surface);
     color: var(--text);
     border: 1px solid var(--line);
-    border-radius: 7px;
+    border-radius: 8px;
     box-shadow: 0 16px 48px #0006;
   }
+  section,
+  .choices {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: minmax(0, 1fr);
+  }
   section {
-    padding: 16px;
+    padding: 20px;
   }
   header,
-  .available,
-  .out,
-  footer,
-  .local {
+  .summary,
+  .choice,
+  .domain,
+  .notice-line,
+  footer a {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
   }
-  header {
-    color: var(--link);
-    margin-bottom: 12px;
+  .icon-button {
+    margin-left: auto;
+    flex: none;
+    width: 30px;
+    height: 30px;
+    color: var(--secondary);
+    background: transparent;
+    border: 0;
+  }
+  .icon-button:hover {
+    background: var(--control);
   }
   h2 {
-    margin: 0 auto 0 0;
+    font-size: 20px;
+    line-height: 1.2;
+  }
+  .summary {
+    gap: 16px;
+  }
+  .summary img {
+    width: 80px;
+    height: 80px;
+    object-fit: contain;
+    border-radius: 4px;
+    flex: none;
+  }
+  .summary strong {
+    font-size: 16px;
+    line-height: 1.3;
+  }
+  .choices {
+    gap: 8px;
+  }
+  .choice {
+    background: var(--card);
+    color: var(--secondary);
+    border: 1px solid var(--line);
+    padding: 9px 13px;
+    border-radius: 5px;
+    min-height: 66px;
+    text-align: left;
+  }
+  .choice span {
+    flex: 1;
+    min-width: 0;
+  }
+  .choice strong,
+  .domain strong {
+    display: block;
     color: var(--text);
-    font-size: 19px;
+    font-size: 17px;
+  }
+  small {
+    display: block;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .choice.local {
+    background: #252f3e;
+    border-color: #445775;
+    color: var(--link);
+  }
+  .local strong {
+    color: var(--link-hover);
+  }
+  .local small {
+    color: inherit;
+  }
+  a.choice:hover,
+  button.choice:hover:enabled {
+    border-color: var(--link);
+    background: var(--control);
+  }
+  .choice.local:hover {
+    background: #2b3a51;
   }
   .address {
     background: var(--background);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    padding: 9px 12px;
-    overflow-wrap: anywhere;
+    padding: 10px 14px;
+    border-radius: 5px;
   }
-  bdi {
+  .domain {
+    color: var(--link);
+  }
+  .domain button {
+    color: var(--link);
+  }
+  .address > bdi {
     display: block;
-    font-size: 13px;
-    color: var(--muted);
-    max-height: 5.8em;
+    margin-top: 3px;
+    max-height: 6em;
     overflow: auto;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .address input {
+    width: 100%;
   }
   p {
-    color: var(--secondary);
-    margin: 8px 0 0;
+    color: var(--muted);
+  }
+  .notice-line {
     font-size: 14px;
+    gap: 7px;
   }
-  .available {
-    color: var(--success);
-    margin: 16px 0 8px;
-  }
-  .local {
-    background: var(--card);
-    border: 1px solid var(--line);
-    padding: 9px;
-    gap: 12px;
-  }
-  .local:hover {
-    background: var(--control);
-    border-color: var(--link);
-  }
-  .local img {
-    width: 76px;
-    aspect-ratio: 16/9;
-    object-fit: contain;
-    border-radius: 3px;
-  }
-  .local span {
-    flex: 1;
-    min-width: 0;
-    font-size: 14px;
-  }
-  .local strong {
-    display: block;
-    color: var(--text);
-    font-size: 16px;
+  section :global(svg) {
+    flex-shrink: 0;
   }
   footer {
-    margin-top: 16px;
-    padding-top: 12px;
-    border-top: 1px solid var(--border);
-    justify-content: space-between;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
   }
-  .out {
-    padding: 8px 4px;
-    gap: 6px;
+  footer a,
+  footer button {
+    min-height: 42px;
+    padding: 7px;
+    text-align: center;
+    justify-content: center;
+  }
+  footer button {
+    font-weight: bold;
+  }
+  footer a {
+    border: 1px solid var(--line);
+    gap: 7px;
+  }
+  footer button:hover:enabled {
+    background: var(--line);
+  }
+  @media (max-width: 540px) {
+    section {
+      padding: 14px;
+      gap: 13px;
+    }
+    footer {
+      grid-template-columns: 1fr;
+      gap: 7px;
+    }
+    .summary {
+      gap: 10px;
+    }
+    .summary img {
+      width: 58px;
+      height: 58px;
+    }
+    .choice {
+      padding-inline: 9px;
+      gap: 7px;
+    }
+    .choice strong,
+    .domain strong {
+      font-size: 16px;
+    }
+    .address {
+      padding: 8px;
+    }
   }
 </style>

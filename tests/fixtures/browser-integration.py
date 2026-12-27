@@ -214,7 +214,7 @@ with sync_playwright() as pw:
     assert page.get_by_text('Изменения сохранены').count() == 0
     page.goto(base + "/mod/3")
     assert page.get_by_role("heading", name="Harmony fixture").is_visible()
-    assert page.goto(base + '/game/2').status == 200
+    assert page.goto(base + '/game/2', wait_until="networkidle").status == 200
     main_tags = page.locator('.tag-group').filter(has_text='Основные')
     versions = page.locator('.tag-group').filter(has_text='Версии')
     assert main_tags.get_by_role('link', name='Gameplay', exact=True).is_visible()
@@ -257,7 +257,7 @@ with sync_playwright() as pw:
     page.get_by_role("button", name="Теги игры").click()
     page.get_by_role("heading", name="Теги игры").wait_for()
     page.get_by_role("button",name="Тег",exact=True).click()
-    page.get_by_role("textbox", name="Название тега", exact=True).fill("Fixture tag")
+    page.get_by_role("dialog", name="Название тега").get_by_role("textbox", name="Русский").fill("Fixture tag")
     page.get_by_role("button", name="Создать", exact=True).click()
     page.get_by_role('checkbox', name='Выбрать Fixture tag').wait_for()
     page.get_by_role("button", name="Основное", exact=True).click()
@@ -282,7 +282,7 @@ with sync_playwright() as pw:
     merge = page.get_by_role('dialog', name='Объединение тегов')
     assert merge.locator('.tag').filter(has_text='Gameplay').is_visible()
     assert merge.locator('.tag').filter(has_text='Interface').is_visible()
-    merge.get_by_label('Новое название').fill('Gameplay and interface')
+    merge.get_by_role('textbox', name='English').fill('Gameplay and interface')
     merge.get_by_role('button', name='Объединить теги').click()
     merge.wait_for(state='hidden')
     tags = page.request.get('http://127.0.0.1:6672/tags').json()['items']
@@ -335,7 +335,7 @@ with sync_playwright() as pw:
     draft = page.locator('.card-button, .table-row').filter(has_text='Upload fixture')
     draft.wait_for()
     assert draft.get_by_text('Приватный',exact=True).is_visible()
-    page.goto(base + '/modpack/1/edit')
+    page.goto(base + '/modpack/1/edit', wait_until='networkidle')
     page.get_by_role('button',name='Состав',exact=True).click()
     page.get_by_role('button',name='Проверить зависимости и конфликты').click()
     page.get_by_text('Зависимости проверены, конфликтов нет.',exact=False).wait_for()
@@ -357,12 +357,12 @@ with sync_playwright() as pw:
     page.locator(".cm-content").wait_for(state="attached")
     page.get_by_role("textbox", name="Название").fill("Fixture collection")
     page.get_by_role("textbox", name="Краткое описание").fill("Description")
-    page.get_by_role("button", name="Создать", exact=True).click()
+    page.get_by_role("button", name="Создать модпак", exact=True).click()
     page.get_by_role("alert").filter(has_text="Выберите игру.").wait_for()
     page.get_by_role("combobox", name="Выбрать игру").fill("RimWorld")
     page.get_by_role("option", name="RimWorld").click()
     with page.expect_request(lambda r: r.method == "POST" and r.url.endswith("/modpacks")) as create:
-        page.get_by_role("button", name="Создать", exact=True).click()
+        page.get_by_role("button", name="Создать модпак", exact=True).click()
     assert create.value.post_data_json["game_id"] == 2
     page.wait_for_url("**/modpack/*/edit")
     page.get_by_role("textbox", name="Название").wait_for()
@@ -371,7 +371,7 @@ with sync_playwright() as pw:
     page.locator(".cm-content").wait_for(state="attached")
     page.get_by_role("textbox", name="Название").fill("Fixture game")
     page.get_by_role("textbox", name="Краткое описание").fill("Description")
-    page.get_by_role("button", name="Создать", exact=True).click()
+    page.get_by_role("button", name="Создать игру", exact=True).click()
     page.wait_for_url("**/game/*/edit")
     page.get_by_role("textbox", name="Название").wait_for()
     assert page.get_by_role("textbox", name="Название").input_value() == "Fixture game"

@@ -34,10 +34,24 @@ with sync_playwright() as pw:
     assert result["pagination"]["total"] == 1
     assert [card["id"] for card in result["items"]] == [4]
 
-    assert page.goto(base + "/mod/3").status == 200
+    assert page.goto(base + "/mod/3", wait_until="networkidle").status == 200
     expect(page.locator(".authors").get_by_role("link", name="User #99 Author")).to_be_attached()
-    expect(page.locator(".authors").get_by_role("link", name="Workshop author Owner")).to_be_attached()
+    expect(page.locator(".authors").get_by_role("link", name="Workshop author Owner · Моддер")).to_be_attached()
 
+    expect(page.locator(".site-header > a[href='/mod/add']")).to_have_count(0)
+    expect(page.locator(".description-panel > h2")).to_have_count(0)
+    for width in (1920, 390):
+        page.set_viewport_size({"width": width, "height": 820})
+        hero = page.locator(".hero-stage").bounding_box()
+        strip = page.locator(".thumbnails").bounding_box()
+        assert abs(hero["width"] - strip["width"]) < 1
+        assert abs(hero["width"] * 9 / 16 - hero["height"]) < 1
+        assert abs(hero["x"] - strip["x"]) < 1
+        page.locator(".dependency-shortcut:visible").click()
+        section = page.locator(".dependencies.highlight")
+        expect(section).to_be_focused()
+        expect(section).to_be_in_viewport()
+    page.set_viewport_size({"width":1440, "height":900})
     fixture_api = os.environ.get("OW_FIXTURE_ORIGIN", "http://127.0.0.1:6672")
     assert page.request.put(fixture_api + "/profiles/17/rating", data={"value": -1}).ok
     assert page.goto(base + "/user/17", wait_until="networkidle").status == 200

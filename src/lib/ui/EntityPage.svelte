@@ -6,11 +6,11 @@
   import { managerClient, checked } from '#lib/api/browser.ts';
   import Icon from './Icon.svelte';
   import VoteControl from './VoteControl.svelte';
-  import Avatar from './Avatar.svelte';
+  import ProfileIdentity from './ProfileIdentity.svelte';
   import { track } from '#lib/analytics.ts';
   import { groupTags, localizedName } from '#lib/tag-groups.ts';
   import { snapshot } from '$app/navigation';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import { createImageViewer } from './image-viewer';
   const { current: language, t, formatNumber, formatSize, dateLabel, plural } = useLanguage();
   let {
@@ -24,14 +24,23 @@
   let game = $derived(data.kind === 'game' ? (data.entity as Game) : null);
   let item = $derived(mod ?? pack);
   let sourceLinks = $derived.by(() => {
-    const links: { label: string; url: string }[] = [];
-    if (mod?.git_url) links.push({ label: 'Git', url: mod.git_url });
+    const links: { label: string; url: string; generated?: boolean }[] = [];
+    if (mod?.git_url) {
+      const repo = URL.parse(mod.git_url);
+      if (repo && ['https:', 'http:'].includes(repo.protocol))
+        links.push({ label: 'Git', url: repo.href });
+    }
     if (data.entity.source.toLowerCase() === 'steam' && data.entity.source_id) {
       const id = encodeURIComponent(data.entity.source_id);
       links.push(
         game
-          ? { label: 'Steam', url: 'https://store.steampowered.com/app/' + id + '/' }
+          ? {
+              generated: true,
+              label: 'Steam',
+              url: 'https://store.steampowered.com/app/' + id + '/',
+            }
           : {
+              generated: true,
               label: 'Steam Workshop',
               url: 'https://steamcommunity.com/sharedfiles/filedetails/?id=' + id,
             },
@@ -45,6 +54,7 @@
   const imageViewer = createImageViewer();
   onDestroy(() => {
     imageViewer.destroy();
+    clearTimeout(highlightTimer);
     downloadGeneration++;
   });
   function selectImage(index: number) {
@@ -88,6 +98,7 @@
       selected = data.packMods.map((card) => card.id);
       activeImage = 0;
       activeTab = 'tags';
+      highlightDependencies = false;
       downloadProgress = null;
       downloading = false;
       downloadGeneration++;
@@ -108,11 +119,21 @@
       .filter((card) => selected.includes(card.id))
       .reduce((total, card) => total + (card.sizeDirect ?? 0), 0),
   );
-  function goDependencies() {
+  let dependenciesSection = $state<HTMLDivElement>();
+  let highlightDependencies = $state(false);
+  let highlightTimer: ReturnType<typeof setTimeout>;
+  async function goDependencies() {
     activeTab = 'dependencies';
-    document
-      .getElementById('entity-information')
-      ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    await tick();
+    if (!dependenciesSection) return;
+    dependenciesSection.focus({ preventScroll: true });
+    dependenciesSection.scrollIntoView({
+      block: 'start',
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+    clearTimeout(highlightTimer);
+    highlightDependencies = true;
+    highlightTimer = setTimeout(() => (highlightDependencies = false), 2600);
   }
 
   function toggle(id: number) {
@@ -167,12 +188,14 @@
   {#if cards.length}
     <div class="relations">
       {#each cards as card (card.id)}
-        <a href={'/mod/' + card.id}>
+        {@const dependency =
+          type === 'dependencies' && mod?.dependencies?.items.find((dep) => dep.mod_id === card.id)}
+        <a href={'/mod/' + card.id} class:required={dependency && !dependency.optional}>
           <img src={card.logo} alt="" loading="lazy" />
           <div>
             <strong>
               {card.name}
-            </strong>{#if type === 'dependencies' && mod?.dependencies?.items.find((dep) => dep.mod_id === card.id)?.optional}<small>
+            </strong>{#if dependency && dependency.optional}<small>
                 {t('Необязательная зависимость')}
               </small>{:else}<small>{formatSize(card.sizeDirect)}</small>{/if}
           </div>
@@ -186,12 +209,13 @@
 {#snippet authorRows()}
   {#if data.authors.length}<div class="authors">
       {#each data.authors as author (author.id)}<a href={'/user/' + author.id}>
-          <Avatar profile={author.profile} manager={config.manager} size={39} />
-          <div>
-            <strong>{author.profile?.username ?? t('Пользователь #{0}', author.id)}</strong><small>
-              {author.owner ? t('Владелец') : t('Автор')}
-            </small>
-          </div>
+          <ProfileIdentity
+            profile={author.profile}
+            manager={config.manager}
+            size={39}
+            name={author.profile?.username ?? t('Пользователь #{0}', author.id)}
+            roleLabel={author.owner ? t('Владелец') : t('Автор')}
+          />
         </a>{/each}
     </div>{:else}<p class="muted">{t('Авторы не указаны')}</p>{/if}
 {/snippet}
@@ -226,7 +250,7 @@
       </a><Icon name="chevron" size={13} />{/if}<span>{data.entity.name}</span>
   </div>
   <div class="entity-heading">
-    <div>
+    <div class="title-line">
       <h1>{data.entity.name}</h1>
       <div class="meta-line">
         {#if item}<span title={t('Скачивания')}>
@@ -344,8 +368,7 @@
               )}
             </p>{/if}
         </section>{/if}
-      <section class="description-panel">
-        <h2>{t('Описание')}</h2>
+      <section class="description-panel" aria-label={t('Описание')}>
         <div class="description">
           {@html data.description || data.shortHtml || t('<p>Описание отсутствует.</p>')}
         </div>
@@ -387,7 +410,15 @@
           {@render authorRows()}
         </div>
         {#if mod}
-          <div class:active={activeTab === 'dependencies'} class="info-section">
+          <div
+            class:active={activeTab === 'dependencies'}
+            class="info-section dependencies"
+            class:highlight={highlightDependencies}
+            bind:this={dependenciesSection}
+            tabindex="-1"
+            role="region"
+            aria-label={t('Зависимости')}
+          >
             <h3>
               {t('Зависимости')} <span>{mod.dependencies?.count ?? data.dependencies.length}</span>
             </h3>
@@ -424,6 +455,7 @@
             {#each sourceLinks as link (link.url)}<a
                 class="source"
                 href={link.url}
+                data-site-link={link.generated || undefined}
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -518,16 +550,11 @@
   }
   .hero-stage {
     position: relative;
+    width: 100%;
     aspect-ratio: 16 / 9;
-    max-height: 500px;
   }
   .hero-button {
     height: 100%;
-  }
-  .hero-stage .hero {
-    height: 100%;
-    max-height: none;
-    object-fit: contain;
   }
   .hero-arrow {
     position: absolute;
@@ -572,7 +599,24 @@
     padding-block: 12px;
     color: var(--secondary);
   }
-  #entity-information,
+  .dependencies {
+    scroll-margin-top: 132px;
+    transition:
+      background-color 240ms ease,
+      box-shadow 240ms ease;
+  }
+  .dependencies.highlight {
+    background: #9abff412;
+    box-shadow: inset 3px 0 var(--link);
+    outline: none;
+  }
+  .dependencies.highlight .required {
+    background: #9abff424;
+    color: var(--link-hover);
+  }
+  .dependencies.highlight h3 {
+    color: var(--link-hover);
+  }
   #pack-contents {
     scroll-margin-top: 130px;
   }
@@ -585,11 +629,16 @@
     gap: 14px;
     margin-bottom: 20px;
   }
-  .entity-heading > div:first-child {
+  .title-line {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    column-gap: 16px;
     flex: 1;
     min-width: 0;
   }
   .entity-heading h1 {
+    min-width: 0;
     overflow-wrap: anywhere;
     font-size: 32px;
   }
@@ -600,7 +649,6 @@
     flex-wrap: wrap;
     font-size: 14px;
     color: var(--secondary);
-    margin-top: 10px;
   }
   .meta-line span {
     display: flex;
@@ -684,10 +732,15 @@
     .right-column .info-section {
       padding: 14px 0;
     }
-    .right-column .info-section:first-of-type {
+    .right-column .details {
+      border-radius: 0;
       border-top: 1px solid var(--border);
     }
+    .dependencies.highlight {
+      box-shadow: none;
+    }
     .right-column .entity-rating {
+      border-radius: 0;
       margin-top: 8px;
       padding-top: 12px;
       border-top: 1px solid var(--border);
@@ -708,8 +761,7 @@
   .hero {
     display: block;
     width: 100%;
-    max-height: 500px;
-    min-height: 180px;
+    height: 100%;
     object-fit: contain;
     background: #101112;
   }
@@ -736,9 +788,6 @@
   }
   .description-panel {
     padding: 0 4px 12px;
-  }
-  .description-panel h2 {
-    margin-bottom: 12px;
   }
   .action-panel {
     display: grid;
@@ -860,7 +909,6 @@
     align-items: center;
     min-width: 0;
   }
-  .authors small,
   .relations small {
     display: block;
     color: var(--muted);
@@ -1004,7 +1052,7 @@
     .meta-line {
       gap: 10px;
       font-size: 12px;
-      margin: 6px 0;
+      margin: 0;
     }
     .meta-line :global(svg) {
       width: 15px;
@@ -1027,10 +1075,6 @@
     .main-content,
     .right-column {
       gap: 12px;
-    }
-    .hero {
-      max-height: 280px;
-      min-height: 130px;
     }
     .thumbnails button {
       width: 79px;

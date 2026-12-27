@@ -21,7 +21,7 @@
   import Icon from './Icon.svelte';
   import { fallbackImage } from '#lib/config.ts';
   import type { AvatarProfile } from '#lib/avatar.ts';
-  import Avatar from './Avatar.svelte';
+  import ProfileIdentity from './ProfileIdentity.svelte';
   import { track } from '#lib/analytics.ts';
   import { groupTags, localizedName } from '#lib/tag-groups.ts';
   const { current: language, t, formatSize, dateLabel, plural } = useLanguage();
@@ -1423,11 +1423,12 @@
               />
               {#each authors as author (author.id)}<div class="relation">
                   <a href={'/user/' + author.id}>
-                    <Avatar
+                    <ProfileIdentity
+                      name={author.name}
                       profile={author.profile}
                       manager={data.config.manager}
                       size={36}
-                    /><span>{author.name}</span>
+                    />
                   </a><label class="check">
                     <input type="checkbox" bind:checked={author.owner} />{t('Владелец')}
                   </label><button

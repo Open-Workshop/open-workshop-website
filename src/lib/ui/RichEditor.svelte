@@ -22,6 +22,8 @@
     value = $bindable(''),
     html = '',
     label,
+    hint,
+    compact = false,
     limit,
     disabled = false,
     required = false,
@@ -29,6 +31,8 @@
     value?: string;
     html?: string;
     label: string;
+    hint?: string;
+    compact?: boolean;
     limit: number;
     disabled?: boolean;
     required?: boolean;
@@ -40,6 +44,7 @@
   let canUndo = $state(false);
   let canRedo = $state(false);
   let guideOpen = $state(false);
+  let expandedTools = $state(false);
   const editing = new Compartment();
   let insertion = $state<'link' | 'image' | 'quote' | 'table' | null>(null);
   let insertionUrl = $state('');
@@ -52,7 +57,7 @@
     return [
       EditorState.readOnly.of(readOnly),
       EditorView.editable.of(!readOnly),
-      placeholder(label),
+      placeholder(hint ?? label),
       EditorView.contentAttributes.of({
         'aria-label': label,
         'aria-disabled': String(readOnly),
@@ -321,13 +326,14 @@
   );
 </script>
 
-<div class="rich">
+<div class="rich" class:compact>
   <div class="rich-head">
     <span class="field-label">{label}{required ? ' *' : ''}</span>
   </div>
   <div class="editor-surface">
     <div
       class="format-toolbar"
+      class:expanded={expandedTools}
       role="toolbar"
       tabindex="-1"
       aria-label={t('Форматирование')}
@@ -340,11 +346,12 @@
           event.preventDefault();
       }}
     >
-      {#each tools as group}
+      {#each tools as group, i}
         <div class="format-group">
-          {#each group as tool (tool.label)}
+          {#each group as tool, j (tool.label)}
             <button
               type="button"
+              class:extra={i === 0 ? j > 2 : i === 1 ? j !== 1 : j > 1}
               title={tool.label}
               aria-label={tool.label}
               disabled={disabled || !ready}
@@ -356,6 +363,16 @@
           {/each}
         </div>
       {/each}
+      <button
+        type="button"
+        class="more-tools"
+        aria-label={t('Ещё инструменты')}
+        aria-expanded={expandedTools}
+        disabled={disabled || !ready}
+        onclick={() => (expandedTools = !expandedTools)}
+      >
+        •••
+      </button>
       <div class="format-group history-controls">
         <button
           type="button"
@@ -379,7 +396,7 @@
     </div>
     <div class="editor-box" class:short={limit <= 256} bind:this={container}></div>
     {#if !ready}<div class="initial-text description" class:short={limit <= 256}>
-        {#if html}{@html html}{:else}{label}{/if}
+        {#if html}{@html html}{:else}{hint ?? label}{/if}
       </div>{/if}
     <div class="editor-status">
       <div class="status-bubble">
@@ -698,6 +715,45 @@
     }
     .history-controls {
       margin-left: 0;
+    }
+  }
+  .format-toolbar .more-tools {
+    display: none;
+  }
+  .compact {
+    container-type: inline-size;
+  }
+  @container (max-width: 555px) {
+    .compact .format-toolbar {
+      gap: 2px;
+      padding: 4px;
+    }
+    .compact .format-toolbar .format-group {
+      gap: 1px;
+      padding-left: 0;
+      border-left: none;
+    }
+    .compact .format-toolbar button {
+      width: min(30px, calc((100cqi - 26px) / 9));
+      height: 32px;
+    }
+    .compact .format-toolbar .more-tools {
+      display: grid;
+      font-size: 11px;
+      letter-spacing: 1px;
+    }
+    .compact .format-toolbar .more-tools[aria-expanded='true'] {
+      background: var(--control);
+    }
+    .compact .format-toolbar:not(.expanded) .extra {
+      display: none;
+    }
+    .compact .history-controls {
+      margin-left: auto;
+    }
+    .compact .editor-box.short,
+    .compact .initial-text.short {
+      min-height: 65px;
     }
   }
 </style>
