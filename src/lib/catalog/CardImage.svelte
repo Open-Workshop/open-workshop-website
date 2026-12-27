@@ -3,7 +3,11 @@
   import { drawToCanvas } from './blurhash.js';
   import { fallbackImage } from '#lib/config.ts';
   import { untrack } from 'svelte';
-  let { src, hash }: { src: string; hash?: Hash } = $props();
+  let {
+    src,
+    hash,
+    thumbnail = false,
+  }: { src: string; hash?: Hash; thumbnail?: boolean } = $props();
   let canvas: HTMLCanvasElement | undefined = $state();
   let image: HTMLImageElement | undefined = $state();
   let loaded = $state(false);
@@ -27,12 +31,17 @@
   });
 </script>
 
-<div
+<span
   class="media"
+  class:thumbnail
   class:waiting={!loaded}
-  style:aspect-ratio={!loaded ? (hash ? hash.width + ' / ' + hash.height : '518 / 281') : undefined}
+  style:aspect-ratio={!thumbnail && !loaded
+    ? hash
+      ? hash.width + ' / ' + hash.height
+      : '518 / 281'
+    : undefined}
 >
-  {#if !loaded}<div class="image-skeleton skeleton-shimmer" aria-hidden="true"></div>{/if}
+  {#if !loaded}<span class="image-skeleton skeleton-shimmer" aria-hidden="true"></span>{/if}
   {#if hash && !loaded}<canvas bind:this={canvas} hidden={!painted} aria-hidden="true"
     ></canvas>{/if}
   <img
@@ -52,14 +61,13 @@
       }
     }}
   />
-</div>
+</span>
 
 <style>
   .media {
+    display: block;
     position: relative;
-    min-height: 70px;
     overflow: hidden;
-    background: var(--background);
     max-height: 300px;
   }
   img {
@@ -70,6 +78,27 @@
     object-fit: contain;
     opacity: 0;
     transition: opacity 180ms ease;
+  }
+  .media.waiting {
+    min-height: 70px;
+    background: var(--background);
+  }
+  .media.thumbnail {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: var(--thumb-width, 100%);
+    height: var(--thumb-height, 100%);
+    min-height: 0;
+    border-radius: 3px;
+  }
+  .thumbnail img {
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: inherit;
   }
   img.visible {
     opacity: 1;

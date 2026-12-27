@@ -1,7 +1,18 @@
 import os
+import re
 from playwright.sync_api import expect, sync_playwright
 
 base = os.environ.get('OW_SITE_ORIGIN', 'http://127.0.0.1:6671')
+
+def check_game_logo(image):
+    image.scroll_into_view_if_needed()
+    expect(image).to_have_class(re.compile(r'\bvisible\b'))
+    assert image.evaluate('''img => {
+        const {width, height} = img.getBoundingClientRect();
+        return width > 0 && Math.abs(height - width * img.naturalHeight / img.naturalWidth) < 1 &&
+            getComputedStyle(img.parentElement).backgroundColor === "rgba(0, 0, 0, 0)";
+    }''')
+
 
 def check_auth_popup(popup):
     popup.locator('main h1').wait_for()
@@ -53,6 +64,14 @@ with sync_playwright() as pw:
         assert footer.get_attribute('data-catalog') == 'hidden'
         page.goto(base + '/?kind=game')
         page.locator('.card-button').first.wait_for()
+        selector = page.locator('.selected-game')
+        assert selector.evaluate('''el => {
+            const rect = el.getBoundingClientRect();
+            const rail = document.querySelector('.filters').getBoundingClientRect();
+            return rect.left === 0 && getComputedStyle(el).borderRadius === '0px' &&
+                el.contains(document.elementFromPoint(1, rect.top + 2)) &&
+                (!rail.width || Math.abs(rect.right - rail.right) < 1);
+        }''')
         assert footer.get_attribute('data-catalog') is None
         assert footer.evaluate('el => getComputedStyle(el).position') == 'static'
         page.goto(catalog)
@@ -175,6 +194,11 @@ with sync_playwright() as pw:
         viewer.wait_for(state='hidden')
 
         page.goto(base + '/mod/add')
+        page.get_by_role('combobox', name='Выбрать игру').click()
+        game_option = page.get_by_role('option', name='RimWorld', exact=True)
+        check_game_logo(game_option.locator('img'))
+        game_option.click()
+        check_game_logo(page.locator('.selection img'))
         page.get_by_role('textbox', name='Название').fill('Unfinished mod')
         page.get_by_role('textbox', name='Краткое описание').fill('Draft description')
         page.locator('.account-toggle').click()
@@ -183,6 +207,11 @@ with sync_playwright() as pw:
         page.wait_for_url('**/modpack/add')
         assert page.get_by_role('textbox', name='Название').input_value() == ''
         assert page.get_by_role('textbox', name='Краткое описание').locator('.cm-placeholder').is_visible()
+
+        page.goto(base + '/game/2/edit?tab=card', wait_until='networkidle')
+        check_game_logo(page.locator('.catalog-row-preview .row-image img'))
+        check_game_logo(page.locator('.catalog-grid-preview img'))
+        expect(page.locator('.editor-secondary:visible svg, .editor-secondary-mobile:visible svg')).to_be_visible()
 
         page.goto(base + '/modpack/1', wait_until='networkidle')
         checks = page.locator('.pack-row input')

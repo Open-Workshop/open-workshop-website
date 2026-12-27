@@ -963,6 +963,16 @@
   }
 </script>
 
+{#snippet deleteButton()}
+  <button
+    type="button"
+    class="danger"
+    disabled={busy || tagsBusy}
+    onclick={() => (deleteConfirm = true)}
+  >
+    <Icon name="trash" />{t('Удалить')}
+  </button>
+{/snippet}
 {#snippet relatedImage(logo: string | undefined)}
   <img
     class="relation-image"
@@ -1102,7 +1112,7 @@
         </button>
       {/each}
       {#if data.permissions.delete.value}<div class="editor-secondary">
-          <button class="danger" onclick={() => (deleteConfirm = true)}> {t('Удалить')} </button>
+          {@render deleteButton()}
         </div>{/if}
     </nav>
     {#key editorRevision}<fieldset class="editor-main" disabled={busy}>
@@ -1504,9 +1514,7 @@
           </div>{/if}
       </fieldset>{/key}
     {#if data.permissions.delete.value}<div class="editor-secondary-mobile">
-        <button class="danger" disabled={busy} onclick={() => (deleteConfirm = true)}>
-          {t('Удалить')}
-        </button>
+        {@render deleteButton()}
       </div>{/if}
   </div>
   {#if dirty && !saveAtTop}<div class="editor-bottom">

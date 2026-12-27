@@ -256,6 +256,9 @@ export const translations = {
   'Минимум ': ['Minimum ', '最小值 '],
   'Максимум ': ['Maximum ', '最大值 '],
   ' Б': [' B', ' B'],
+  'Недоступный жанр': ['Unavailable genre', '类型不可用'],
+  'Недоступный тег': ['Unavailable tag', '标签不可用'],
+  'Недоступный исключённый тег': ['Unavailable excluded tag', '排除的标签不可用'],
   'Без тега ': ['Without tag ', '排除标签：'],
   'Нужен ': ['Requires ', '依赖：'],
   'Без зависимости от ': ['Doesn’t require ', '不依赖：'],
@@ -403,13 +406,13 @@ export const translations = {
     'Saving will remove the translations.',
     '保存后将删除已有翻译。',
   ],
-  'Такое название уже есть у тега «{0}» (#{1}).': [
-    'Tag “{0}” (#{1}) already uses this name.',
-    '标签“{0}”（#{1}）已使用此名称。',
+  'Такое название уже есть у тега «{0}».': [
+    'Tag “{0}” already uses this name.',
+    '标签“{0}”已使用此名称。',
   ],
-  'Такое название уже есть у группы «{0}» (#{1}).': [
-    'Group “{0}” (#{1}) already uses this name.',
-    '分组“{0}”（#{1}）已使用此名称。',
+  'Такое название уже есть у группы «{0}».': [
+    'Group “{0}” already uses this name.',
+    '分组“{0}”已使用此名称。',
   ],
   'Сначала перенесите теги из этой группы.': [
     'Move the tags out of this group first.',

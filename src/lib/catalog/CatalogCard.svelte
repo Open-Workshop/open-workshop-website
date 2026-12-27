@@ -45,7 +45,9 @@
   </div>
 {/snippet}
 {#snippet tableContent()}
-  <div class="row-image"><CardImage src={card.logo} {hash} /></div>
+  <div class="row-image" class:game={card.kind === 'game'}>
+    <CardImage src={card.logo} {hash} thumbnail />
+  </div>
   <div class="row-title">
     <strong>{card.name}</strong>
     <div class="short">{shortText(card.shortDescription, t('Описание с изображениями'))}</div>
@@ -158,17 +160,9 @@
     width: 80px;
     height: 45px;
     flex: none;
-    overflow: hidden;
-    border-radius: 3px;
   }
-  .row-image :global(.media) {
-    min-height: 0;
-    height: 100%;
-  }
-  .row-image :global(img) {
-    height: 100%;
-    width: 100%;
-    object-fit: contain;
+  .row-image.game {
+    width: 96px;
   }
   .row-title {
     flex: 1;
@@ -244,6 +238,9 @@
     .row-image {
       width: 74px;
       height: 44px;
+    }
+    .row-image.game {
+      width: 80px;
     }
     .row-arrow {
       margin-left: auto;

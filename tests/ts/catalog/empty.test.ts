@@ -21,7 +21,14 @@ test('removing a tag from an empty search keeps the other tag and the search ter
     { label: 'Harmony', search: true, remove: { name: null } },
     { label: '1.4', remove: { tags: '5' } },
     { label: 'Translation', remove: { tags: '4' } },
-    { label: 'Без тега #19', remove: { excluded_tags: null } },
+    { label: 'Недоступный исключённый тег', remove: { excluded_tags: null } },
+  ]);
+});
+
+test('unavailable tag and genre filters remain removable without exposing internal IDs', () => {
+  assert.deepEqual(chips('game=2&tags=19'), [{ label: 'Недоступный тег', remove: { tags: null } }]);
+  assert.deepEqual(chips('kind=game&genres=42'), [
+    { label: 'Недоступный жанр', remove: { genres: null } },
   ]);
 });
 

@@ -23,6 +23,7 @@
     selected?: number[];
   } = $props();
   const { t } = useLanguage();
+  const controls = $derived(selectable || Boolean(onEdit));
 </script>
 
 {#snippet sharedName(item: Item)}
@@ -42,9 +43,9 @@
 {/snippet}
 
 <div class="table-container">
-  <div class="matrix" class:with-actions={actions} role="table" aria-label={label}>
+  <div class="matrix" class:controls class:with-actions={actions} role="table" aria-label={label}>
     <div class="line heading" role="row">
-      <span role="columnheader">{label}</span>
+      {#if controls}<span role="columnheader">{label}</span>{/if}
       {#each languages as code}<span role="columnheader">
           <LanguageFlag {code} />{languageName[code]}
         </span>{/each}
@@ -52,26 +53,26 @@
     </div>
     {#each items as item (item.id)}
       <div class="line" class:chosen={selectable && selected.includes(item.id)} role="row">
-        <div class="identity" role="cell">
-          {#if selectable}
-            <input
-              type="checkbox"
-              aria-label={t('Выбрать ') + originalName(item)}
-              bind:group={selected}
-              value={item.id}
-            />
-          {/if}
-          {#if onEdit}
-            <button
-              type="button"
-              class="ident"
-              onclick={() => onEdit?.(item)}
-              aria-label={t('Изменить') + ' ' + originalName(item)}
-            >
-              <Icon name="edit" size={15} />#{item.id}
-            </button>
-          {:else}<span class="ident">#{item.id}</span>{/if}
-        </div>
+        {#if controls}<div class="identity" role="cell">
+            {#if selectable}
+              <input
+                type="checkbox"
+                aria-label={t('Выбрать ') + originalName(item)}
+                bind:group={selected}
+                value={item.id}
+              />
+            {/if}
+            {#if onEdit}
+              <button
+                type="button"
+                class="edit"
+                onclick={() => onEdit?.(item)}
+                aria-label={t('Изменить') + ' ' + originalName(item)}
+              >
+                <Icon name="edit" size={16} />
+              </button>
+            {/if}
+          </div>{/if}
         {#if item.language === 'all'}
           <div class="common" role="cell" aria-colspan={3}>
             {#if onEdit}
@@ -93,9 +94,7 @@
                   onclick={() => onEdit?.(item, code)}
                   aria-label={languageName[code] +
                     ' · ' +
-                    (value || t('Добавить перевод')) +
-                    ' · #' +
-                    item.id +
+                    (value || t('Добавить перевод') + ' · ' + originalName(item)) +
                     (original ? ' · ' + t('Оригинал') : '')}
                 >
                   {@render localizedValue(code, value, true, original)}
@@ -128,14 +127,13 @@
     font-weight: 400;
   }
   .matrix {
-    --name-columns: 125px repeat(3, minmax(0, 1fr));
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 5px;
   }
   .line {
     display: grid;
-    grid-template-columns: var(--name-columns);
+    grid-template-columns: var(--controls,) repeat(3, minmax(0, 1fr)) var(--actions,);
     align-items: stretch;
     border-top: 1px solid var(--line);
     padding: 4px;
@@ -154,7 +152,7 @@
     padding: 6px 10px;
   }
   .identity {
-    padding-block: 0;
+    padding: 0 4px 0 10px;
     gap: 4px;
   }
   .matrix button {
@@ -171,15 +169,17 @@
     color: var(--link-hover);
   }
   .matrix button.empty,
-  .matrix .ident {
+  .matrix .edit {
     color: var(--link);
   }
-  .matrix .ident {
-    font-size: 14px;
-    padding-inline: 5px;
+  .matrix .edit {
+    padding: 8px;
+  }
+  .matrix.controls {
+    --controls: 80px;
   }
   .matrix.with-actions {
-    --name-columns: 125px repeat(3, minmax(0, 1fr)) 108px;
+    --actions: 108px;
   }
   .row-actions {
     display: flex;
@@ -231,11 +231,8 @@
   }
 
   @container (max-width: 620px) {
-    .matrix,
-    .matrix.with-actions {
-      --name-columns: minmax(0, 1fr);
-    }
     .line {
+      grid-template-columns: minmax(0, 1fr);
       padding: 6px;
     }
     .line.heading {
@@ -244,17 +241,24 @@
     .line:nth-child(2) {
       border-top: 0;
     }
+    .matrix.with-actions .line {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
     .identity {
       padding-inline: 8px;
+    }
+    .row-actions {
+      grid-area: 1 / 2;
+    }
+    .translation,
+    .common {
+      grid-column: 1 / -1;
     }
     .compact {
       display: flex;
     }
     .cell {
       gap: 12px;
-    }
-    .common {
-      grid-column: auto;
     }
   }
 </style>

@@ -119,7 +119,6 @@
     bind:draft
     title={editing ? t('Редактировать жанр') : t('Добавить жанр')}
     item={editing ?? undefined}
-    id={editing?.id}
     {focusLanguage}
     {busy}
     message={failure}

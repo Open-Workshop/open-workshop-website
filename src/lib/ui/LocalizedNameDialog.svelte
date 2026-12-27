@@ -19,7 +19,6 @@
     draft = $bindable(),
     title,
     item,
-    id,
     focusLanguage,
     busy = false,
     merge = false,
@@ -39,7 +38,6 @@
     draft: LocalizedNameDraft;
     title: string;
     item?: LocalizedName;
-    id?: number;
     focusLanguage?: Language;
     busy?: boolean;
     merge?: boolean;
@@ -88,9 +86,7 @@
 >
   <form class="stack" onsubmit={submit}>
     <header>
-      <h2>
-        {title}{#if id}<small>#{id}</small>{/if}
-      </h2>
+      <h2>{title}</h2>
       <button type="button" aria-label={t('Закрыть')} disabled={busy} onclick={close}>
         <Icon name="close" />
       </button>
@@ -194,11 +190,6 @@
   }
   header {
     justify-content: space-between;
-  }
-  header small {
-    margin-inline-start: 8px;
-    color: var(--muted);
-    font-weight: 400;
   }
   header button {
     padding: 7px;

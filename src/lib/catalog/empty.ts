@@ -20,13 +20,15 @@ export function filterChips(
 ): FilterChip[] {
   const chips: FilterChip[] = [];
   if (query.name) chips.push({ label: query.name, search: true, remove: { name: null } });
-  function group(key: string, ids: number[], list: Label[], prefix = '') {
+  function group(key: string, ids: number[], list: Label[], prefix = '', missing?: string) {
     const labels = new Map(list.map((item) => [item.id, item.name]));
-    for (const id of ids)
+    for (const id of ids) {
+      const name = labels.get(id);
       chips.push({
-        label: prefix + (labels.get(id) ?? '#' + id),
+        label: name ? prefix + name : (missing ?? prefix + '#' + id),
         remove: { [key]: ids.filter((value) => value !== id).join(',') || null },
       });
+    }
   }
   if (query.kind === 'game') {
     if (query.gameType !== 'all')
@@ -34,11 +36,17 @@ export function filterChips(
         label: query.gameType === 'app' ? t('Приложения') : t('Игры'),
         remove: { game_type: null, types: null },
       });
-    group('genres', query.genres, genres);
+    group('genres', query.genres, genres, '', t('Недоступный жанр'));
     return chips;
   }
-  group('tags', query.tags, tags);
-  group('excluded_tags', query.excludedTags, tags, t('Без тега '));
+  group('tags', query.tags, tags, '', t('Недоступный тег'));
+  group(
+    'excluded_tags',
+    query.excludedTags,
+    tags,
+    t('Без тега '),
+    t('Недоступный исключённый тег'),
+  );
   if (query.adult !== 0)
     chips.push({
       label: query.adult === 1 ? t('Только 18+') : t('Без и с 18+'),

@@ -7,6 +7,7 @@
   import { managerClient, checked } from '#lib/api/browser.ts';
   import { fallbackImage } from '#lib/config.ts';
   import type { AvatarProfile } from '#lib/avatar.ts';
+  import CardImage from '#lib/catalog/CardImage.svelte';
   import Icon from './Icon.svelte';
   import ProfileIdentity from './ProfileIdentity.svelte';
   import type { CatalogKind, Resource, M } from '#lib/api/types.ts';
@@ -199,10 +200,6 @@
       }
     });
   }
-  function fallback(e: Event & { currentTarget: Element }) {
-    if (e.currentTarget.getAttribute('src') !== fallbackImage)
-      e.currentTarget.setAttribute('src', fallbackImage);
-  }
   function choose(value: Picked) {
     onselect(value);
     if (selected !== undefined) input.blur();
@@ -215,6 +212,7 @@
 <svelte:window onpointerdown={outside} />
 <div
   class="picker"
+  class:game={kind === 'game'}
   class:selectable={selected !== undefined}
   bind:this={root}
   onfocusout={focusout}
@@ -243,7 +241,7 @@
   {#if selected !== undefined && !open}
     <span class="selection" class:empty={!selected} aria-hidden="true">
       {#if selected}
-        <img src={selected.logo || fallbackImage} alt="" onerror={fallback} />
+        <CardImage src={selected.logo || fallbackImage} thumbnail />
         <strong>{selected.name}</strong>
       {/if}
       <Icon name="expand" size={16} />
@@ -277,21 +275,14 @@
                 profile={result.profile}
                 manager={config.manager}
                 size={30}
-              />{:else}{#if result.logo}<img
-                  src={result.logo}
-                  alt=""
-                  onerror={fallback}
-                />{/if}<span>
+              />{:else}{#if result.logo}<CardImage src={result.logo} thumbnail />{/if}<span>
                 {kind === 'tag' || kind === 'genre'
                   ? localizedName(result, language())
                   : result.name}
-              </span>{/if}<small>
-              {kind === 'tag'
-                ? result.group
-                  ? localizedName(result.group, language())
-                  : t('Основные')
-                : '#' + result.id}
-            </small>
+              </span>{/if}
+            {#if kind === 'tag'}<small>
+                {result.group ? localizedName(result.group, language()) : t('Основные')}
+              </small>{/if}
           </button>{/each}{/if}
     </div>{/if}
 </div>
@@ -321,11 +312,15 @@
     align-items: center;
     gap: 9px;
   }
-  .selection img {
-    width: 52px;
-    height: 28px;
-    object-fit: cover;
-    border-radius: 3px;
+  .selection,
+  .choice {
+    --thumb-width: 42px;
+    --thumb-height: 30px;
+  }
+  .game .selection,
+  .game .choice {
+    --thumb-width: 60px;
+    --thumb-height: 28px;
   }
   .selection strong {
     white-space: nowrap;
@@ -366,14 +361,6 @@
     border: 0;
     padding: 7px;
   }
-  .choice img {
-    width: 42px;
-    height: 30px;
-    object-fit: contain;
-    flex: none;
-    border-radius: 3px;
-    background: var(--background);
-  }
   .choice span {
     flex: 1;
     min-width: 0;
@@ -381,8 +368,6 @@
   .choice small {
     margin-left: auto;
     flex: none;
-  }
-  .choice small {
     color: var(--muted);
   }
   .choice.highlight {

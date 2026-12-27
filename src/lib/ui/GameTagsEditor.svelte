@@ -132,8 +132,8 @@
         : groups.find((v) => v.id === context.group_id);
       const label = match ? originalName(match) : String(context.text);
       message = context.tag_id
-        ? t('Такое название уже есть у тега «{0}» (#{1}).', label, Number(context.tag_id))
-        : t('Такое название уже есть у группы «{0}» (#{1}).', label, Number(context.group_id));
+        ? t('Такое название уже есть у тега «{0}».', label)
+        : t('Такое название уже есть у группы «{0}».', label);
       if (kind === 'tag' && !merging && editing && context.tag_id) conflict = match;
     } else if (problem?.code === 'TAG_GROUP_NOT_EMPTY') {
       message = t('Сначала перенесите теги из этой группы.');
@@ -274,7 +274,6 @@
     bind:draft
     {title}
     item={editing}
-    id={merging ? undefined : editing?.id}
     {focusLanguage}
     {busy}
     merge={merging}
