@@ -13,7 +13,7 @@
   import { snapshot } from '$app/navigation';
   import { onDestroy, tick } from 'svelte';
   import { createImageViewer } from './image-viewer';
-  const { current: language, t, formatNumber, formatSize, dateLabel, plural } = useLanguage();
+  const { current: language, t, formatNumber, formatSize, entityDates, plural } = useLanguage();
   let {
     data,
     config,
@@ -24,6 +24,9 @@
   let pack = $derived(data.kind === 'modpack' ? (data.entity as Modpack) : null);
   let game = $derived(data.kind === 'game' ? (data.entity as Game) : null);
   let item = $derived(mod ?? pack);
+  const dates = $derived(
+    entityDates(data.entity.created_at, mod?.file_updated_at ?? item?.updated_at),
+  );
   let sourceLinks = $derived.by(() => {
     const links: { label: string; url: string; generated?: boolean }[] = [];
     if (mod?.git_url) {
@@ -264,16 +267,11 @@
       </div>
     </div>
     <div class="dates">
-      {#if data.entity.created_at}<div title={dateLabel(data.entity.created_at)}>
-          {t('Создано')} <strong>{dateLabel(data.entity.created_at).split(' · ')[0]}</strong>
+      {#if dates.created}<div title={dates.created.title}>
+          {t('Создано')} <strong>{dates.created.text}</strong>
         </div>{/if}
-      {#if item && (mod?.file_updated_at ?? item.updated_at)}<div
-          title={dateLabel(mod?.file_updated_at ?? item.updated_at)}
-        >
-          {t('Обновлено')}
-          <strong>
-            {dateLabel(mod?.file_updated_at ?? item.updated_at).split(' · ')[0]}
-          </strong>
+      {#if dates.updated}<div title={dates.updated.title}>
+          {t('Обновлено')} <strong>{dates.updated.text}</strong>
         </div>{/if}
     </div>
     {#if canEdit}<a

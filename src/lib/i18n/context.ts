@@ -17,6 +17,8 @@ function languageContext(current: () => Language, choose: ChooseLanguage) {
     formatNumber: (value: number | null | undefined) => local().formatNumber(value),
     formatSize: (value: number | null | undefined) => local().formatSize(value),
     dateLabel: (value?: string | null) => local().dateLabel(value),
+    entityDates: (created?: string | null, updated?: string | null) =>
+      local().entityDates(created, updated),
     plural: (count: number, one: string, few: string, many: string) =>
       local().plural(count, one, few, many),
   };

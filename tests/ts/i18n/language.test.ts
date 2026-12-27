@@ -109,3 +109,32 @@ test('formatting stays local to the selected language', () => {
   assert.equal(ru.plural(3, 'мод', 'мода', 'модов'), 'мода');
   assert.match(zh.dateLabel('2025-01-02T00:00:00Z', Date.UTC(2025, 0, 3)), /昨天/);
 });
+
+test('initial timestamps match to the second, regardless of offset or fractional precision', () => {
+  const { entityDates } = createFormatters('ru');
+  const created = '2026-02-17T18:04:38';
+  for (const updated of [
+    created,
+    '2026-02-17T18:04:38.999999Z',
+    '2026-02-17T21:04:38+03:00',
+    null,
+  ]) {
+    const dates = entityDates(created, updated);
+    assert.match(dates.created!.text, /17 февраля 2026/);
+    assert.equal(dates.updated, null);
+  }
+});
+
+test('only real same-day updates need time to distinguish the two labels', () => {
+  for (const lang of ['ru', 'en', 'zh'] as const) {
+    const { entityDates } = createFormatters(lang);
+    const created = '2026-02-17T00:00:10.999';
+    const sameDay = entityDates(created, '2026-02-17T00:00:11Z');
+    assert.match(sameDay.created!.text, /:00:10/);
+    assert.match(sameDay.updated!.text, /:00:11/);
+    const nextDay = entityDates(created, '2026-02-18T00:00:00Z');
+    assert.doesNotMatch(nextDay.created!.text, /:/);
+    assert.doesNotMatch(nextDay.updated!.text, /:/);
+    assert.equal(entityDates(null, created).updated?.text, nextDay.created?.text);
+  }
+});
