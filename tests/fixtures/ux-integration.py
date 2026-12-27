@@ -175,6 +175,13 @@ with sync_playwright() as pw:
             page.keyboard.press('Escape')
 
         page.goto(base + '/mod/3', wait_until='networkidle')
+        archive = page.get_by_role('link', name='Скачать архив')
+        expect(archive).to_have_count(1)
+        expect(archive).to_have_attribute('href', '/mod/3/download')
+        count = archive.get_by_role('img', name=re.compile(r'^Скачивания \d'))
+        expect(count).to_have_text(re.compile(r'^\d[\d\s]*$'))
+        expect(archive.locator('.download-size')).to_be_visible()
+        expect(page.locator('.entity-heading .download-count')).to_have_count(0)
         assert footer.get_attribute('data-catalog') is None
         assert page.evaluate("!document.documentElement.style.getPropertyValue('--catalog-footer-space')")
         original_image = page.locator('.hero').get_attribute('src')

@@ -256,15 +256,15 @@
   <div class="entity-heading">
     <div class="title-line">
       <h1>{data.entity.name}</h1>
-      <div class="meta-line">
-        {#if item}<span title={t('Скачивания')}>
-            <Icon name="download" />{formatNumber(item.downloads)}
-          </span>{/if}
-        {#if game}<span>
-            {formatNumber(game.mods_count)}
-            {plural(game.mods_count ?? 0, t('мод'), t('мода'), t('модов'))}
-          </span>{/if}<AdultBadge adult={data.card.adult} />
-      </div>
+      {#if pack || game || data.card.adult}
+        <div class="meta-line">
+          {#if pack}{@render downloadCount(pack.downloads, 18)}{/if}
+          {#if game}<span>
+              {formatNumber(game.mods_count)}
+              {plural(game.mods_count ?? 0, t('мод'), t('мода'), t('модов'))}
+            </span>{/if}<AdultBadge adult={data.card.adult} />
+        </div>
+      {/if}
     </div>
     <div class="dates">
       {#if dates.created}<div title={dates.created.title}>
@@ -501,6 +501,21 @@
     </VoteControl>
   {/if}
 {/snippet}
+{#snippet downloadCount(downloads: Mod['downloads'], size: number)}
+  {#if downloads != null}
+    {@const count = formatNumber(downloads)}
+    <span
+      class="download-count"
+      role="img"
+      aria-label={t('Скачивания') + ' ' + count}
+      title={pack ? t('Скачивания') : undefined}
+    >
+      <Icon name="download" {size} />{count}
+    </span>
+  {:else}
+    <Icon name="download" {size} />
+  {/if}
+{/snippet}
 {#snippet actions()}
   <section class="panel action-panel">
     {#if mod}
@@ -511,13 +526,14 @@
           data-sveltekit-reload
           onclick={() => track('mod_download_click', { mod_id: String(mod!.id) })}
         >
-          <Icon name="download" size={21} /><span>{t('Скачать архив')}</span><strong
-            class="download-size"
-          >
-            {formatSize(mod.size_direct)}
-          </strong>
+          {@render downloadCount(mod.downloads, 21)}
+          <span class="archive-label">
+            {t('Скачать архив')}
+            <strong class="download-size">{formatSize(mod.size_direct)}</strong>
+          </span>
         </a>{:else}<button class="primary download" disabled>
-          <Icon name="download" />{t('Скачивание недоступно')}
+          {@render downloadCount(mod.downloads, 21)}
+          <span class="archive-label">{t('Скачивание недоступно')}</span>
         </button>{/if}
       {#if mandatoryDependencies}<button class="dependency-shortcut" onclick={goDependencies}>
           <Icon name="conflict" />{t('Обязательные зависимости:')}
@@ -706,13 +722,6 @@
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
-  @media (max-width: 380px) {
-    .download:has(.download-size) {
-      padding: 9px 10px;
-      gap: 7px;
-      font-size: 13px;
-    }
-  }
   @media (min-width: 913px) {
     .right-column {
       border-left: 1px solid var(--border);
@@ -797,9 +806,44 @@
     justify-content: center;
     gap: 12px;
   }
-  .download span {
+  .download-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .download .download-count {
+    padding-right: 12px;
+    border-right: 1px solid rgb(0 0 0 / 22%);
+  }
+  .archive-label {
+    display: flex;
     flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: 8px;
     text-align: left;
+    overflow-wrap: normal;
+  }
+  @media (max-width: 420px) {
+    .download:has(.archive-label) {
+      padding: 9px 8px;
+      gap: 6px;
+      font-size: 13px;
+    }
+    .download .download-count {
+      padding-right: 6px;
+      gap: 4px;
+      font-size: 12px;
+    }
+    .download .download-count :global(svg) {
+      width: 17px;
+    }
+    .archive-label {
+      column-gap: 5px;
+    }
   }
   .rating strong {
     font-size: 24px;
