@@ -2099,7 +2099,7 @@
 
   :global(.media-dialog) {
     width: min(520px, calc(100% - 24px));
-    max-height: calc(100dvh - 24px);
+    max-height: calc(var(--ui-viewport-height) - 24px);
     border: 0;
     background: transparent;
     padding: 0;
@@ -2255,7 +2255,7 @@
   .pack-editor.building {
     display: flex;
     flex-direction: column;
-    height: calc(100dvh / 1.2 - 54px);
+    height: calc(var(--ui-viewport-height) - 54px);
     min-height: 480px;
   }
   .pack-editor.building .editor-layout {
@@ -2476,7 +2476,7 @@
       border-bottom: 0;
     }
     .pack-editor.building {
-      height: calc(100dvh / 1.2 - 51px);
+      height: calc(var(--ui-viewport-height) - 51px);
       min-height: 400px;
     }
     .pack-editor .health span {

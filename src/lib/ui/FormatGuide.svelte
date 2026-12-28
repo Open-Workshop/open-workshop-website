@@ -316,7 +316,7 @@
 <style>
   :global(.guide-dialog) {
     width: min(810px, calc(100% - 24px));
-    max-height: calc(100dvh / 1.2 - 24px);
+    max-height: calc(var(--ui-viewport-height) - 24px);
     border: 0;
     padding: 0;
     background: transparent;
@@ -326,7 +326,7 @@
   .guide-panel {
     display: flex;
     flex-direction: column;
-    height: min(690px, calc(100dvh / 1.2 - 24px));
+    height: min(690px, calc(var(--ui-viewport-height) - 24px));
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 6px;

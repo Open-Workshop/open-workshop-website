@@ -43,7 +43,13 @@ with sync_playwright() as pw:
         catalog = base + '/?kind=mod&game=2'
         page.goto(catalog)
         page.locator('.card-button').first.wait_for()
-        assert page.evaluate('getComputedStyle(document.documentElement).zoom') == '1.2'
+        assert page.evaluate('''() => {
+            const root = getComputedStyle(document.documentElement);
+            const scale = Number(root.getPropertyValue('--ui-scale'));
+            return scale > 0 && Number(root.zoom) === scale &&
+                [document.body, document.querySelector('.site-shell')].every(el =>
+                    Math.abs(parseFloat(getComputedStyle(el).minHeight) * scale - innerHeight) < 1);
+        }''')
 
         footer = page.locator('.site-footer')
         page.wait_for_selector('.site-footer[data-catalog="hidden"]', state='attached')

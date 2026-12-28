@@ -121,7 +121,7 @@
   .site-shell {
     display: flex;
     flex-direction: column;
-    min-height: calc(100dvh / 1.2);
+    min-height: var(--ui-viewport-height);
   }
   .page-content {
     flex: 1 0 auto;

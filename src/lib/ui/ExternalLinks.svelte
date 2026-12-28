@@ -236,7 +236,7 @@
   :global(.external-dialog) {
     width: min(424px, calc(100% - 24px));
     max-width: calc(100% - 24px);
-    max-height: calc(100dvh / 1.2 - 24px);
+    max-height: calc(var(--ui-viewport-height) - 24px);
     padding: 0;
     background: var(--surface);
     color: var(--text);

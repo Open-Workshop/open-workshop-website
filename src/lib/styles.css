@@ -1,6 +1,8 @@
 :root {
   color-scheme: dark;
-  zoom: 1.2;
+  --ui-scale: 1.1;
+  --ui-viewport-height: calc(100dvh / var(--ui-scale));
+  zoom: var(--ui-scale);
   --background: #111214;
   --surface: #161719;
   --header: #1b1c1f;
@@ -35,7 +37,7 @@ html.image-viewer-open {
 body {
   margin: 0;
   overflow-wrap: anywhere;
-  min-height: calc(100dvh / 1.2);
+  min-height: var(--ui-viewport-height);
 }
 button,
 input,

@@ -74,8 +74,15 @@ with sync_playwright() as pw:
     page.keyboard.press("Escape")
     expect(modal).to_have_count(0)
 
-    assert page.goto(base + "/about", wait_until="networkidle").ok
-    link = page.locator('.site-footer a[href^="https://github.com"]').first
+    # Only user-provided links open the warning. The site's own footer links are trusted.
+    assert page.goto(base + "/mod/3", wait_until="networkidle").ok
+    page.locator('.description-panel .description').evaluate("""el => {
+        const a = document.createElement('a');
+        a.href = 'https://example.com/';
+        a.textContent = 'Mod homepage';
+        el.append(a);
+    }""")
+    link = page.get_by_role("link", name="Mod homepage", exact=True)
     check_modal(page, link, ".external-dialog", "h2")
     assert not errors, errors
 
