@@ -6,6 +6,7 @@
   import Icon from '#lib/ui/Icon.svelte';
   import ErrorScene from '#lib/ui/status/ErrorScene.svelte';
   import StatusMessage from '#lib/ui/status/StatusMessage.svelte';
+  import TraceId from '#lib/ui/status/TraceId.svelte';
 
   let status = $derived(page.status);
   const { t } = useLanguage();
@@ -68,6 +69,9 @@
       {/if}
     {/snippet}
   </StatusMessage>
+  {#if status >= 500 && page.error?.trace_id}
+    {#key page.error.trace_id}<TraceId id={page.error.trace_id} />{/key}
+  {/if}
 </main>
 
 <style>

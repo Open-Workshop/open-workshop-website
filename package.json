@@ -26,6 +26,7 @@
     "@nats-io/transport-node": "3.5.0",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/sdk-node": "0.303.0",
+    "@opentelemetry/sdk-trace": "3.2.0",
     "@sveltejs/adapter-node": "6.0.7",
     "@sveltejs/kit": "3.5.3",
     "dompurify": "3.5.2",

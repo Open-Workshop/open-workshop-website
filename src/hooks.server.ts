@@ -4,7 +4,8 @@ import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { redirect } from '@sveltejs/kit';
 import { loadSession } from '#lib/server/session.server.ts';
 import { config } from '#lib/server/config.server.ts';
-import { trace, logs, metrics } from '@opentelemetry/api';
+import { logs, metrics, SpanStatusCode } from '@opentelemetry/api';
+import { requestTrace } from '#lib/server/request-trace.server.ts';
 
 const requestDuration = metrics
   .getMeter('open-workshop-website')
@@ -33,7 +34,15 @@ export const handle: Handle = async ({ event, resolve }) => {
     transformPageChunk: ({ html }) =>
       html.replace('<html lang="ru">', '<html lang="' + languageTag[language] + '">'),
   });
-  if (response.headers.get('content-type')?.startsWith('text/html')) {
+  const html = response.headers.get('content-type')?.startsWith('text/html');
+  if (html || event.isDataRequest) {
+    const span = requestTrace(event);
+    if (span) {
+      // Resource Timing also covers SPA navigation without wrapping window.fetch.
+      response.headers.append('Server-Timing', `ow;desc="00-${span.traceId}-${span.spanId}-01"`);
+    }
+  }
+  if (html) {
     response.headers.set('Content-Language', languageTag[language]);
     response.headers.append('Vary', 'Accept-Language, Cookie');
   }
@@ -46,18 +55,22 @@ export const handle: Handle = async ({ event, resolve }) => {
 };
 
 export const handleError: HandleServerError = ({ event, kind, error }) => {
-  const status = kind === 'framework' ? error.status : kind === 'validation' ? 400 : 500;
+  const status = kind === 'unknown' ? 500 : error.status;
+  const message = translate(event.locals.language, 'Не удалось обработать запрос');
+  if (status < 500) return { message };
+  const traceId = requestTrace(event)?.traceId;
+  event.tracing.root.setStatus({ code: SpanStatusCode.ERROR });
   logger.emit({
     body: 'Website request failed',
     severityText: 'ERROR',
     attributes: {
       'http.response.status_code': status,
       'http.route': event.route.id ?? 'unmatched',
+      'ow.error.kind': kind,
     },
   });
-  const span = trace.getActiveSpan();
   return {
-    message: translate(event.locals.language, 'Не удалось обработать запрос'),
-    ...(span ? { trace_id: span.spanContext().traceId } : {}),
+    message,
+    ...(traceId ? { trace_id: traceId } : {}),
   };
 };

@@ -9,6 +9,8 @@ export const translations = {
   ],
   Остаться: ['Stay here', '留在本站'],
   'Скопировать ссылку': ['Copy link', '复制链接'],
+  'Код ошибки': ['Error ID', '错误编号'],
+  'Скопировать код ошибки': ['Copy error ID', '复制错误编号'],
   'К каталогу': ['Back to catalog', '返回目录'],
   'Например, Русификатор Miho': ['For example, Miho translation', '例如，Miho 汉化补丁'],
   'Например, Новая колония': ['For example, New Colony', '例如，新殖民地'],
