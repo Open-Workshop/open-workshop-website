@@ -1,4 +1,8 @@
 <script lang="ts">
+  import BottomSheet from './BottomSheet.svelte';
+
+  import PackReview from '#lib/modpack/PackReview.svelte';
+  import { PackDraft } from '#lib/modpack/draft.svelte.ts';
   import AdultBadge from '#lib/ui/AdultBadge.svelte';
   import ModalDialog from './ModalDialog.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
@@ -26,7 +30,7 @@
   import ProfileIdentity from './ProfileIdentity.svelte';
   import { track } from '#lib/analytics.ts';
   import { groupTags, localizedName } from '#lib/tag-groups.ts';
-  const { current: language, t, formatSize, dateLabel, plural } = useLanguage();
+  const { current: language, t, formatSize, dateLabel } = useLanguage();
   let { data }: { data: PageData } = $props();
   let previewMode = $state<'table' | 'grid' | null>(null);
   let mobilePreview = $state(false);
@@ -82,7 +86,11 @@
   type Related = { id: number; name: string; logo?: string; adult?: boolean };
   let deps = $state<(Related & { optional: boolean })[]>([]);
   let conflicts = $state<Related[]>([]);
-  let packMods = $state<(Related & { auto_added: boolean })[]>([]);
+  const builder = new PackDraft(() => client);
+  let packMods = $derived(builder.items);
+  let pickerLoaded = $state(false);
+  let packActions = $state(false);
+  onDestroy(() => builder.stop());
   let authors = $state<{ id: number; name: string; profile?: AvatarProfile; owner: boolean }[]>([]);
   let originalKey = $state('');
   let editorRevision = $state(0);
@@ -152,10 +160,6 @@
       permissions_override,
     };
   });
-  let graphConflicts = $state<string[]>([]);
-  let graphChecked = $state(false);
-  let graphMessage = $state('');
-  let excludedAuto = new Set<number>();
   let selectedGame = $derived(
     data.kind === 'game' ? data.entity.id : ((data.entity as Mod | Modpack).game_id ?? undefined),
   );
@@ -187,28 +191,39 @@
   function allowed(field: string) {
     return edit[field]?.value ?? false;
   }
+  const canBuild = $derived(Boolean(pack && allowed('title')));
   let tabs = $derived([
+    ...(canBuild
+      ? [
+          ['pick', t('Подбор модов'), 'grid'],
+          ['composition', t('Состав и связи'), 'link'],
+        ]
+      : []),
     ['general', t('Основное'), 'edit'],
     ['card', t('Карточка'), 'grid'],
     ['parameters', t('Параметры'), 'filter'],
     ...(mod && allowed('new_version') ? [['version', t('Версия'), 'archive']] : []),
-    ...(pack && allowed('title') ? [['composition', t('Состав'), 'table']] : []),
+
     ...(allowed('authors') ? [['access', t('Доступ'), 'user']] : []),
     ...(game && allowed('tags') ? [['tags', t('Теги игры'), 'table']] : []),
   ]);
   let requestedTab = $derived((page.shallow?.url ?? page.url).searchParams.get('tab'));
-  let tab = $derived(tabs.some(([key]) => key === requestedTab) ? requestedTab! : 'general');
+  let tab = $derived(
+    tabs.some(([key]) => key === requestedTab) ? requestedTab! : canBuild ? 'pick' : 'general',
+  );
   async function switchTab(key: string) {
     if (busy || tagsBusy || key === tab) return;
     if (!errorMessage) message = '';
     previewMode = null;
     const url = new URL((page.shallow?.url ?? page.url).href);
-    if (key === 'general') url.searchParams.delete('tab');
+    if (key === (canBuild ? 'pick' : 'general')) url.searchParams.delete('tab');
     else url.searchParams.set('tab', key);
     await goto(url, { shallow: true, state: page.state });
+    if (pack) window.scrollTo({ top: 0, behavior: 'instant' });
   }
   $effect(() => {
-    tab;
+    if (canBuild && tab === 'pick') pickerLoaded = true;
+    if (tab !== 'composition') builder.removal = null;
     previewMode = null;
     untrack(() => {
       if (!errorMessage) message = '';
@@ -259,7 +274,8 @@
   guardUnsavedChanges(
     () => {
       if (allowLeave) return;
-      if (busy || tagsBusy) return t('Операция ещё выполняется. Покинуть страницу?');
+      if (busy || tagsBusy || builder.pending)
+        return t('Операция ещё выполняется. Покинуть страницу?');
       if (dirty || pendingMedia) return t('Есть несохранённые изменения. Покинуть страницу?');
     },
     (navigation) => navigation.shallow && navigation.to?.url.pathname === page.url.pathname,
@@ -292,10 +308,12 @@
     conflicts = (mod?.conflicts?.items ?? []).map((id) => ({
       ...related(data.conflicts, id),
     }));
-    packMods = data.packEntries.map((entry) => ({
-      ...related(data.packMods, entry.mod_id),
-      auto_added: entry.auto_added,
-    }));
+    if (pack && canBuild)
+      untrack(() =>
+        builder.reset(pack!.game_id, data.packEntries, data.packMods, data.config.requestTimeoutMs),
+      );
+    else untrack(() => builder.reset(0, [], []));
+    pickerLoaded = tab === 'pick';
     authors = data.authors.map((author) => ({
       ...author,
       name: author.profile?.username ?? t('Пользователь #{0}', author.id),
@@ -327,7 +345,8 @@
     }
   }
   async function save() {
-    if (!dirty || busy || tagsBusy || !baseline) return;
+    if (!dirty || busy || tagsBusy || builder.pending || builder.removal !== null || !baseline)
+      return;
     const original = baseline;
     if (!name.trim() || short.length > 256 || description.length > 10000) {
       message = t('Проверьте название и длину описания');
@@ -856,10 +875,6 @@
       if (errorMessage) return;
     }
     archive = null;
-    excludedAuto = new Set();
-    graphChecked = false;
-    graphConflicts = [];
-    graphMessage = '';
     originalKey = '';
     editorRevision++;
     message = '';
@@ -877,92 +892,6 @@
       allowLeave = true;
       await goto('/');
     }, t('Удалено'));
-  }
-  function movePack(index: number, delta: number) {
-    if (busy) return;
-    const copy = [...packMods];
-    const next = index + delta;
-    if (next < 0 || next >= copy.length) return;
-    [copy[index], copy[next]] = [copy[next], copy[index]];
-    packMods = copy;
-  }
-  async function checkPack() {
-    if (!pack || !allowed('title') || busy) return;
-    graphChecked = false;
-    graphMessage = '';
-    await run(async () => {
-      const ids = packMods.filter((item) => !item.auto_added).map((item) => item.id);
-      const missing = ids.length
-        ? checked(
-            await client.GET('/mods/build/dependencies/missing', {
-              params: { query: { mods_ids: ids, game_id: pack.game_id } },
-            }),
-          )
-        : null;
-      const needed =
-        missing?.nodes.filter((node) => !node.selected && !ids.includes(node.mod_id)) ?? [];
-      const requiredIds = new Set(needed.map((node) => node.mod_id));
-      const nextPackMods = packMods.filter(
-        (item) => !item.auto_added || (requiredIds.has(item.id) && !excludedAuto.has(item.id)),
-      );
-      const retained = new Set(nextPackMods.map((item) => item.id));
-      const addedIds: number[] = [];
-      for (const node of needed) {
-        if (!retained.has(node.mod_id) && !excludedAuto.has(node.mod_id)) {
-          nextPackMods.push({ id: node.mod_id, name: node.mod_name, auto_added: true });
-          retained.add(node.mod_id);
-          addedIds.push(node.mod_id);
-        }
-      }
-      const results = nextPackMods.length
-        ? checked(
-            await client.GET('/mods/build/conflicts', {
-              params: { query: { mods_ids: nextPackMods.map((item) => item.id) } },
-            }),
-          )
-        : null;
-      for (let offset = 0; offset < addedIds.length; offset += 50) {
-        const response = await client
-          .GET('/mods', {
-            params: {
-              query: {
-                ids: addedIds.slice(offset, offset + 50),
-                page_size: 50,
-                include: ['resources'],
-              },
-            },
-          })
-          .catch(() => null);
-        for (const card of response?.data?.items ?? []) {
-          const item = nextPackMods.find((candidate) => candidate.id === card.id);
-          if (item) item.logo = card.resources?.find((resource) => resource.type === 'logo')?.url;
-        }
-      }
-      packMods = nextPackMods;
-      const names = new Map(results?.nodes.map((node) => [node.mod_id, node.mod_name]) ?? []);
-      graphConflicts =
-        results?.edges.map(
-          (edge) =>
-            (names.get(edge.source_mod_id) ?? edge.source_mod_id) +
-            ' ↔ ' +
-            (names.get(edge.target_mod_id) ?? edge.target_mod_id),
-        ) ?? [];
-      graphChecked = true;
-      const excluded = needed.filter((node) => excludedAuto.has(node.mod_id));
-      graphMessage = graphConflicts.length
-        ? t('Проверка завершена. Обнаружены конфликты.')
-        : t('Зависимости проверены, конфликтов нет.');
-      if (addedIds.length)
-        graphMessage +=
-          t(' Добавлено: ') +
-          addedIds.length +
-          ' ' +
-          plural(addedIds.length, t('мод'), t('мода'), t('модов')) +
-          '.';
-      if (excluded.length)
-        graphMessage +=
-          t(' Не включены зависимости: ') + excluded.map((node) => node.mod_name).join(', ') + '.';
-    }, '');
   }
   function resetModerator() {
     moderatorUser = null;
@@ -986,7 +915,7 @@
     disabled={busy || tagsBusy}
     onclick={() => (deleteConfirm = true)}
   >
-    <Icon name="trash" />{t('Удалить')}
+    <Icon name="trash" />{pack ? t('Удалить модпак') : t('Удалить')}
   </button>
 {/snippet}
 {#snippet relatedImage(logo: string | undefined)}
@@ -1059,7 +988,11 @@
     />
   </section>
 {/snippet}
-<main class="content-width">
+<main
+  class="content-width"
+  class:pack-editor={!!pack}
+  class:building={canBuild && (tab === 'pick' || tab === 'composition')}
+>
   <div class="breadcrumbs editor-breadcrumbs">
     <a href="/">{t('Каталог')}</a><span>›</span><a href={link}>{data.entity.name}</a><span>
       ›
@@ -1074,19 +1007,51 @@
             ? t('Редактор модпака')
             : t('Редактор мода')}
       </h1>
+      {#if pack && data.game}<span class="game-name">{data.game.name}</span>{/if}
     </div>
     <div class="editor-buttons" use:observeSave>
-      {#if dirty}<button
+      {#if canBuild}
+        {#if dirty}<span class="unsaved">{t('Изменения не сохранены')}</span>{/if}
+        {#if mobilePreview}
+          <button
+            class="extra-actions"
+            aria-label={t('Действия')}
+            onclick={() => (packActions = true)}
+          >
+            <Icon name="more" />
+          </button>
+        {:else}
+          <div class="history">
+            <button
+              aria-label={t('Отменить действие')}
+              title={t('Отменить действие')}
+              disabled={busy || builder.pending || !builder.past.length}
+              onclick={() => builder.undo()}
+            >
+              <Icon name="undo" />
+            </button>
+            <button
+              aria-label={t('Повторить действие')}
+              title={t('Повторить действие')}
+              disabled={busy || builder.pending || !builder.future.length}
+              onclick={() => builder.redo()}
+            >
+              <Icon name="redo" />
+            </button>
+          </div>
+        {/if}
+      {/if}
+      {#if dirty && !(canBuild && mobilePreview)}<button
           type="button"
           class="cancel-button"
           title={t('Отменить несохранённые изменения')}
-          disabled={busy || tagsBusy}
+          disabled={busy || tagsBusy || builder.pending}
           onclick={discardDraft}
         >
-          {t('Отменить')}
+          {pack ? t('Отменить изменения') : t('Отменить')}
         </button>{/if}{#if dirty || tab !== 'tags'}<button
           class="primary"
-          disabled={busy || !dirty || tagsBusy}
+          disabled={busy || !dirty || tagsBusy || builder.pending || builder.removal !== null}
           onclick={save}
         >
           <Icon name="check" pulse={saves} />{busy && dirty ? t('Сохранение…') : t('Сохранить')}
@@ -1105,24 +1070,73 @@
       {stage}<progress max="100" value={progress}></progress>
     </div>{/if}
   <div class="editor-layout entity-editor-layout">
-    <nav class="menu-group editor-nav" aria-label={t('Разделы редактора')}>
+    <nav class={pack ? 'pack-nav' : 'menu-group editor-nav'} aria-label={t('Разделы редактора')}>
       {#each tabs as [key, label, icon]}
         <button
           type="button"
           class:active={tab === key}
+          class:separate={key === 'general' && canBuild}
           aria-current={tab === key ? 'page' : undefined}
           aria-label={key === 'card' ? t('Карточка каталога') : label}
           disabled={busy || tagsBusy}
           onclick={() => switchTab(key)}
         >
-          <Icon name={icon} trigger="hover" />{label}
+          <Icon name={icon} trigger="hover" />{mobilePreview && key === 'composition'
+            ? t('Состав')
+            : mobilePreview && key === 'pick'
+              ? t('Подбор')
+              : label}
         </button>
       {/each}
-      {#if data.permissions.delete.value}<div class="editor-secondary">
+      {#if !pack && data.permissions.delete.value}<div class="editor-secondary">
           {@render deleteButton()}
         </div>{/if}
     </nav>
+    {#if canBuild}
+      <div class="health" aria-live="polite">
+        {#if builder.pending}<span>{t('Проверяем состав…')}</span>
+        {:else if builder.failed}<button
+            class="danger"
+            disabled={busy}
+            onclick={() => builder.retry()}
+          >
+            {t('Повторить проверку')}
+          </button>
+        {:else if builder.current.conflicts.length}<button
+            class="danger"
+            disabled={busy || builder.removal !== null}
+            onclick={() => (builder.review = builder.current)}
+          >
+            <Icon name="conflict" />{t('Конфликты')} · {builder.current.conflicts.length}
+          </button>
+        {:else if builder.current.missing.length}<button
+            class="repair"
+            disabled={busy || builder.removal !== null}
+            onclick={() => builder.repair()}
+          >
+            <Icon name="plus" />{t('Добавить зависимости')} · {builder.current.missing.length}
+          </button>
+        {:else}<span class="ok"><Icon name="check" size={16} />{t('Конфликтов нет')}</span>{/if}
+      </div>
+    {/if}
+    {#if canBuild && builder.failed}<div class="notice error" role="alert">
+        {t('Не удалось проверить состав. Попробуйте ещё раз.')}
+      </div>{/if}
     {#key editorRevision}<fieldset class="editor-main" disabled={busy}>
+        {#if canBuild && pack && pickerLoaded}
+          {#key pack.id}<div class="pick-pane" hidden={tab !== 'pick'}>
+              {#await import('#lib/modpack/PackPicker.svelte')}
+                <div class="notice">{t('Загрузка…')}</div>
+              {:then { default: PackPicker }}
+                <PackPicker
+                  draft={builder}
+                  game={pack.game_id}
+                  config={data.config}
+                  session={data.session}
+                  showComposition={() => switchTab('composition')}
+                />{/await}
+            </div>{/key}
+        {/if}
         {#if tab === 'general'}<div class="general-editor">
             <section class="panel stack general-fields">
               {@render mediaJump()}
@@ -1268,6 +1282,9 @@
                     </small>
                   </span>
                 </label>
+                {#if pack && data.permissions.delete.value}<div class="pack-delete">
+                    {@render deleteButton()}
+                  </div>{/if}
               </section>
               {#if selectedGame}
                 <section class="panel stack parameter-tags">
@@ -1361,69 +1378,12 @@
               <h3>{t('Загрузить новую версию')}</h3>
               <FilePicker label={t('Архив мода')} archive bind:file={archive} disabled={busy} />
             </section>{/if}
-        {:else if tab === 'composition'}
-          {#if pack && allowed('title')}<section class="panel stack">
-              <h2>{t('Состав модпака')} <span class="muted">({packMods.length})</span></h2>
-              <EntityPicker
-                config={data.config}
-                kind="mod"
-                gameId={selectedGame}
-                placeholder={t('Добавить мод')}
-                onselect={(v) => {
-                  if (busy) return;
-                  excludedAuto.delete(v.id);
-                  if (!packMods.some((d) => d.id === v.id)) {
-                    packMods = [...packMods, { ...v, auto_added: false }];
-                    void checkPack();
-                  }
-                }}
-              />
-              <button onclick={checkPack} disabled={busy}>
-                {t('Проверить зависимости и конфликты')}
-              </button>{#if graphChecked}<p
-                  role="status"
-                  class:error-text={graphConflicts.length > 0}
-                  class="muted"
-                >
-                  {graphMessage}
-                </p>{/if}{#each graphConflicts as conflict}<p class="notice error">
-                  {conflict}
-                </p>{/each}
-              {#each packMods as item, index (item.id)}<div class="relation">
-                  <a href={'/mod/' + item.id}>
-                    {@render relatedImage(item.logo)}
-                    <span>
-                      <AdultBadge adult={item.adult} />{item.name}{#if item.auto_added}<small
-                          class="muted"
-                        >
-                          {t('Автоматически')}
-                        </small>{/if}
-                    </span>
-                  </a><button
-                    onclick={() => movePack(index, -1)}
-                    aria-label={t('Выше')}
-                    disabled={index === 0}
-                  >
-                    <Icon name="arrow-up" size={16} />
-                  </button><button
-                    onclick={() => movePack(index, 1)}
-                    aria-label={t('Ниже')}
-                    disabled={index === packMods.length - 1}
-                  >
-                    <Icon name="arrow-down" size={16} />
-                  </button><button
-                    onclick={() => {
-                      if (busy) return;
-                      excludedAuto.add(item.id);
-                      packMods = packMods.filter((v) => v.id !== item.id);
-                      void checkPack();
-                    }}
-                    aria-label={t('Удалить')}
-                  >
-                    <Icon name="close" size={16} />
-                  </button>
-                </div>{/each}
-            </section>{/if}
+        {:else if tab === 'composition' && canBuild}
+          {#await import('#lib/modpack/PackComposition.svelte')}
+            <div class="notice">{t('Загрузка…')}</div>
+          {:then { default: PackComposition }}
+            <PackComposition draft={builder} pick={() => switchTab('pick')} />
+          {/await}
         {:else if tab === 'access'}
           {#if allowed('authors')}<section class="panel stack">
               <h2>{t('Авторы')}</h2>
@@ -1527,14 +1487,14 @@
             />
           </div>{/if}
       </fieldset>{/key}
-    {#if data.permissions.delete.value}<div class="editor-secondary-mobile">
+    {#if !pack && data.permissions.delete.value}<div class="editor-secondary-mobile">
         {@render deleteButton()}
       </div>{/if}
   </div>
   {#if dirty && !saveAtTop}<div class="editor-bottom">
       <span class="muted">{t('Не сохранено')}</span><button
         class="primary"
-        disabled={busy || !dirty || tagsBusy}
+        disabled={busy || !dirty || tagsBusy || builder.pending || builder.removal !== null}
         onclick={save}
         aria-label={t('Сохранить изменения')}
       >
@@ -1606,6 +1566,40 @@
       </div>
     </section>
   </ModalDialog>{/if}
+{#if packActions && canBuild}
+  <BottomSheet label={t('Действия')} onClose={() => (packActions = false)}>
+    <div class="stack">
+      <button
+        disabled={busy || builder.pending || !builder.past.length}
+        onclick={() => {
+          packActions = false;
+          builder.undo();
+        }}
+      >
+        <Icon name="undo" />{t('Отменить действие')}
+      </button>
+      <button
+        disabled={busy || builder.pending || !builder.future.length}
+        onclick={() => {
+          packActions = false;
+          builder.redo();
+        }}
+      >
+        <Icon name="redo" />{t('Повторить действие')}
+      </button>
+      <button
+        disabled={busy || builder.pending || !dirty}
+        onclick={() => {
+          packActions = false;
+          discardDraft();
+        }}
+      >
+        {t('Отменить изменения')}
+      </button>
+    </div>
+  </BottomSheet>
+{/if}
+{#if canBuild}<PackReview draft={builder} />{/if}
 {#if deleteConfirm}<ModalDialog
     class="modal"
     aria-label={t('Подтверждение удаления')}
@@ -1613,8 +1607,18 @@
     onDismiss={() => (deleteConfirm = false)}
   >
     <div class="panel stack">
-      <h2>{t('Удалить')} {data.entity.name}?</h2>
-      <p>{t('Подтвердите удаление.')}</p>
+      {#if pack}
+        <div class="delete-header">
+          <h2>{t('Удалить модпак «{0}»?', data.entity.name)}</h2>
+          <button aria-label={t('Закрыть')} disabled={busy} onclick={() => (deleteConfirm = false)}>
+            <Icon name="close" />
+          </button>
+        </div>
+        <p>{t('Моды останутся в каталоге. Восстановить модпак после удаления не получится.')}</p>
+      {:else}
+        <h2>{t('Удалить')} {data.entity.name}?</h2>
+        <p>{t('Подтвердите удаление.')}</p>
+      {/if}
       <div class="editor-buttons">
         <button onclick={() => (deleteConfirm = false)}>{t('Отмена')}</button><button
           class="danger"
@@ -1730,9 +1734,6 @@
     gap: 8px;
     align-items: center;
     overflow-wrap: anywhere;
-  }
-  .relation a small {
-    display: block;
   }
   .relation-image {
     width: 52px;
@@ -2203,6 +2204,344 @@
     }
     .editor-heading h1 {
       font-size: 22px;
+    }
+  }
+
+  .pack-editor {
+    --side: clamp(16px, 2vw, 32px);
+    max-width: none;
+    padding: 12px 0 0;
+    --builder-height: 100%;
+  }
+  .pack-editor .editor-breadcrumbs {
+    padding-inline: var(--side);
+    margin: 0;
+    height: 20px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+  .pack-editor .editor-heading {
+    padding: 9px var(--side);
+    margin: 0;
+    border-bottom: 0;
+    min-height: 58px;
+    align-items: center;
+  }
+  .pack-editor .editor-heading > div:first-child,
+  .delete-header {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+  }
+  .pack-editor .editor-heading h1,
+  .delete-header h2 {
+    margin: 0;
+  }
+  .pack-editor .editor-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    margin: 0;
+    gap: 0;
+  }
+  .pack-editor .editor-main,
+  .pack-editor .notice {
+    grid-column: 1/-1;
+    width: 100%;
+  }
+  .pack-editor .editor-layout > .notice {
+    grid-row: 2;
+  }
+  .pack-editor.building {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh / 1.2 - 54px);
+    min-height: 480px;
+  }
+  .pack-editor.building .editor-layout {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .pack-editor.building .editor-main {
+    min-height: 0;
+    grid-row: 3;
+    align-self: stretch;
+    height: 100%;
+  }
+  .pack-editor.building .pick-pane {
+    height: 100%;
+  }
+  .pack-editor .health {
+    align-self: stretch;
+    border-bottom: 1px solid var(--border);
+    padding-right: var(--side);
+    margin: 0;
+  }
+  .health button {
+    border: 0;
+    background: transparent;
+    font-size: 13px;
+  }
+  .pack-nav button {
+    flex: none;
+  }
+  .pack-editor .extra-actions {
+    padding: 5px;
+    border: 0;
+    background: transparent;
+  }
+  .pack-editor:not(.building) .editor-main {
+    max-width: 1330px;
+    margin: auto;
+    padding: 20px var(--side);
+  }
+  .pack-delete {
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+  }
+  .pack-delete button {
+    font-weight: bold;
+  }
+  .delete-header {
+    justify-content: space-between;
+  }
+  .pack-nav {
+    display: flex;
+    align-items: stretch;
+    gap: 12px;
+    padding: 0 var(--side);
+    border-bottom: 1px solid var(--border);
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  .pack-nav button {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    color: var(--secondary);
+    padding: 11px 14px;
+    white-space: nowrap;
+    position: relative;
+  }
+  .pack-nav button:hover:enabled {
+    background: var(--surface);
+    color: var(--text);
+  }
+  .pack-nav button.active {
+    color: var(--text);
+  }
+  .pack-nav button.active::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--accent);
+  }
+  .pack-nav button.separate {
+    margin-left: 20px;
+  }
+  .pack-nav button.separate::before {
+    content: '';
+    position: absolute;
+    left: -17px;
+    top: 30%;
+    height: 40%;
+    border-left: 1px solid var(--line);
+  }
+  .history,
+  .health,
+  .ok,
+  .unsaved {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+    font-size: 13px;
+  }
+  .pack-editor .history button {
+    padding: 8px;
+    min-width: 0;
+  }
+  .unsaved {
+    color: var(--secondary);
+    margin-right: 10px;
+  }
+  .unsaved::before {
+    content: '';
+    border-radius: 50%;
+    width: 6px;
+    height: 6px;
+    background: #edc681;
+  }
+  .game-name,
+  .health {
+    color: var(--muted);
+  }
+  .game-name {
+    font-size: 18px;
+  }
+  .health {
+    margin-left: auto;
+  }
+  .ok {
+    color: var(--success);
+  }
+  .health .repair {
+    color: #edc681;
+  }
+  .health .danger {
+    color: var(--danger);
+  }
+  .pack-editor .cancel-button {
+    background: var(--surface);
+    font-weight: 400;
+    padding: 9px 14px;
+  }
+  @media (max-width: 1360px) {
+    .pack-nav {
+      gap: 4px;
+    }
+    .pack-nav button {
+      padding-inline: 8px;
+    }
+    .pack-editor .editor-buttons button {
+      min-width: 0;
+    }
+    .unsaved,
+    .game-name {
+      display: none;
+    }
+  }
+  @media (max-width: 1080px) {
+    .pack-nav button {
+      font-size: 13px;
+    }
+    .pack-nav button :global(svg) {
+      display: none;
+    }
+    .pack-editor .editor-heading h1 {
+      font-size: 23px;
+    }
+  }
+  @media (max-width: 912px) {
+    .pack-editor {
+      --side: 12px;
+      padding-top: 0;
+    }
+    .pack-editor .editor-heading {
+      gap: 5px;
+      padding: 9px var(--side);
+      flex-wrap: wrap;
+      min-height: 50px;
+    }
+    .pack-editor .editor-breadcrumbs {
+      display: none;
+    }
+    .pack-editor .editor-buttons {
+      width: auto;
+      gap: 5px;
+      flex-wrap: nowrap;
+    }
+    .pack-editor .editor-buttons button,
+    .pack-editor .cancel-button {
+      font-size: 13px;
+      min-height: 32px;
+      padding: 5px 8px;
+    }
+    .pack-editor .editor-heading h1 {
+      font-size: 19px;
+    }
+    .pack-nav {
+      padding: 0 5px;
+      gap: 0;
+      scrollbar-width: none;
+      flex-wrap: nowrap;
+      grid-column: 1/-1;
+    }
+    .pack-editor .editor-layout > .notice {
+      grid-row: 3;
+    }
+    .pack-editor.building .editor-layout {
+      grid-template-rows: auto auto auto minmax(0, 1fr);
+    }
+    .pack-editor.building .editor-main {
+      grid-row: 4;
+    }
+    .pack-editor .health {
+      grid-column: 1/-1;
+      justify-content: flex-end;
+      min-height: 27px;
+      border-bottom: 0;
+    }
+    .pack-editor.building {
+      height: calc(100dvh / 1.2 - 51px);
+      min-height: 400px;
+    }
+    .pack-editor .health span {
+      font-size: 12px;
+    }
+    .pack-editor .editor-heading {
+      position: sticky;
+      top: 51px;
+    }
+    .pack-editor .editor-heading h1 {
+      white-space: nowrap;
+    }
+    .pack-nav button {
+      padding: 8px 7px;
+      font-size: 13px;
+    }
+    .pack-nav button.separate {
+      margin-left: 0;
+    }
+    .pack-nav button.separate::before {
+      display: none;
+    }
+
+    .health button {
+      padding: 0;
+    }
+    .pack-editor .editor-bottom {
+      display: none;
+    }
+    .pack-editor:has(.editor-bottom) {
+      padding-bottom: 0;
+    }
+  }
+  @media (max-width: 480px) {
+    .pack-editor .editor-heading h1 {
+      font-size: 16px;
+    }
+    .pack-editor .editor-heading {
+      padding: 6px 9px;
+      min-height: 44px;
+    }
+    .pack-editor .editor-buttons button {
+      padding: 4px 6px;
+      gap: 4px;
+    }
+    .pack-editor .editor-buttons button.primary :global(svg) {
+      display: none;
+    }
+    .pack-editor .editor-buttons {
+      gap: 2px;
+    }
+    .pack-nav button {
+      font-size: 12px;
+    }
+    .pack-editor .editor-heading > div:first-child {
+      min-width: 0;
+    }
+    .pack-editor .editor-heading h1 {
+      white-space: normal;
+    }
+    .pack-editor .editor-heading {
+      flex-wrap: nowrap;
+    }
+    .pack-editor .editor-buttons {
+      flex: none;
     }
   }
 </style>

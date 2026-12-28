@@ -8,7 +8,7 @@
   import EmptyCatalog from './EmptyCatalog.svelte';
   import { page } from '$app/state';
   import { goto, snapshot, invalidateAll } from '$app/navigation';
-  import { onMount, untrack, tick } from 'svelte';
+  import { onMount, untrack, tick, type Snippet } from 'svelte';
   import { navigating } from '$app/state';
   import Icon from '#lib/ui/Icon.svelte';
   import BottomSheet from '#lib/ui/BottomSheet.svelte';
@@ -33,8 +33,34 @@
     Awaited<ReturnType<typeof fetchCatalogFilters>>;
   let {
     data,
-  }: { data: Data & { config: PublicConfig; session: Session; catalogMode: 'grid' | 'table' } } =
-    $props();
+    picker,
+  }: {
+    picker?: {
+      url: URL;
+      loading: boolean;
+      change: (url: URL) => Promise<void>;
+      has: (id: number) => boolean;
+      action: Snippet<[CatalogCard]>;
+    };
+    data: Data & { config: PublicConfig; session: Session; catalogMode: 'grid' | 'table' };
+  } = $props();
+  let hideAdded = $state(false);
+  let term = $state(untrack(() => data.query.name ?? ''));
+  let debounce: ReturnType<typeof setTimeout>;
+  function search(name: string) {
+    term = name;
+    clearTimeout(debounce);
+    debounce = setTimeout(() => navigate({ name }), 250);
+  }
+  function clearPicker(clearSearch = false) {
+    if (!picker) return;
+    if (clearSearch) {
+      term = '';
+      hideAdded = false;
+      clearTimeout(debounce);
+    }
+    void picker.change(new URL(resetLink(clearSearch), picker.url));
+  }
   let activeFilters = $derived(
     data.query.tags.length +
       data.query.excludedTags.length +
@@ -58,7 +84,9 @@
   let selectingGame = $derived(profileCatalog && data.query.kind === 'game');
   let filterButton: HTMLButtonElement;
   let isNavigating = $derived(
-    Boolean(navigating.to && navigating.to.url.pathname === page.url.pathname),
+    picker
+      ? picker.loading
+      : Boolean(navigating.to && navigating.to.url.pathname === page.url.pathname),
   );
   function closeFilters() {
     filterOpen = false;
@@ -131,27 +159,29 @@
     window.addEventListener('touchstart', cancel, { once: true });
     timer = setTimeout(cancel, 800);
   }
-  snapshot({
-    capture: () => ({
-      extra: $state.snapshot(extra),
-      pagination: $state.snapshot(extraPagination),
-      selected: selected?.id ?? null,
-      anchor: captureAnchor(),
-      mode,
-    }),
-    restore: (saved) => {
-      filterOpen = false;
-      previousItems = data.items;
-      previousQuery = JSON.stringify(data.query);
-      extra = saved.extra;
-      extraPagination = saved.pagination;
-      mode = saved.mode;
-      selected = [...data.items, ...extra].find((card) => card.id === saved.selected) ?? null;
-      void restoreAnchor(saved.anchor);
-    },
-  });
+  if (untrack(() => !picker))
+    snapshot({
+      capture: () => ({
+        extra: $state.snapshot(extra),
+        pagination: $state.snapshot(extraPagination),
+        selected: selected?.id ?? null,
+        anchor: captureAnchor(),
+        mode,
+      }),
+      restore: (saved) => {
+        filterOpen = false;
+        previousItems = data.items;
+        previousQuery = JSON.stringify(data.query);
+        extra = saved.extra;
+        extraPagination = saved.pagination;
+        mode = saved.mode;
+        selected = [...data.items, ...extra].find((card) => card.id === saved.selected) ?? null;
+        void restoreAnchor(saved.anchor);
+      },
+    });
   let pagination = $derived(extraPagination ?? data.pagination);
-  let list = $derived([...data.items, ...extra]);
+  let allItems = $derived([...data.items, ...extra]);
+  let list = $derived(hideAdded && picker ? allItems.filter((m) => !picker?.has(m.id)) : allItems);
   let placeholders = $derived(
     loadingMore
       ? Math.min(
@@ -220,6 +250,7 @@
   function cancelAdult() {
     requestedAdult = null;
     if (data.pendingAdult !== null) {
+      if (picker) return navigate({ adult: null });
       const url = new URL(page.url.href);
       url.searchParams.delete('adult');
       url.searchParams.delete('page');
@@ -227,7 +258,7 @@
     }
   }
   function allowAdult() {
-    if (data.pendingAdult !== null) return invalidateAll();
+    if (data.pendingAdult !== null) return picker ? picker.change(picker.url) : invalidateAll();
     const adult = requestedAdult;
     requestedAdult = null;
     if (adult !== null) navigate({ adult });
@@ -235,6 +266,7 @@
   function activeUrl() {
     return new URL(
       pendingUrl?.href ??
+        picker?.url.href ??
         (navigating.to?.url.pathname === page.url.pathname
           ? navigating.to.url.href
           : page.url.href),
@@ -249,7 +281,7 @@
     }
     selected = null;
     pendingUrl = url;
-    void goto(url, { reset: false })
+    void (picker ? picker.change(url) : goto(url, { reset: false }))
       .catch(() => {
         if (pendingUrl === url) loadError = t('Не удалось применить фильтры. Попробуйте ещё раз.');
       })
@@ -284,7 +316,7 @@
     return '/?' + params;
   }
   function resetLink(clearSearch = false) {
-    const url = new URL(page.url.href);
+    const url = picker ? activeUrl() : new URL(page.url.href);
     for (const key of [...url.searchParams.keys()]) {
       if (
         ![
@@ -308,7 +340,7 @@
     return url.pathname + url.search;
   }
   function pageLink(index: number) {
-    const url = new URL(page.url.href);
+    const url = new URL(picker?.url.href ?? page.url.href);
     url.searchParams.set('page', String(index));
     return url.pathname + url.search;
   }
@@ -318,7 +350,7 @@
     loadError = '';
     const current = generation;
     const url = new URL('/api/catalog', page.url.href);
-    url.search = page.url.search;
+    url.search = picker?.url.search ?? page.url.search;
     url.searchParams.set('kind', data.query.kind);
     if (data.query.author) url.searchParams.set('author_id', String(data.query.author));
     url.searchParams.set('page', String(pagination.page + 1));
@@ -332,7 +364,7 @@
         pagination: Data['pagination'];
       };
       if (current !== generation) return;
-      const ids = new Set(list.map((card) => card.id));
+      const ids = new Set(allItems.map((card) => card.id));
       extra = [...extra, ...result.items.filter((card) => !ids.has(card.id))];
       extraPagination = result.pagination;
     } catch (cause) {
@@ -396,10 +428,23 @@
   function setMode(value: 'grid' | 'table') {
     mode = value;
     selected = null;
+    if (picker) return;
     localStorage.setItem('ow-catalog-mode', value);
     document.cookie = 'ow_catalog_mode=' + value + '; Path=/; Max-Age=31536000; SameSite=Lax';
   }
   onMount(() => {
+    if (picker) {
+      const responsive = () => {
+        if (mq.matches) setMode('table');
+        else filterOpen = false;
+      };
+      const mq = window.matchMedia('(max-width: 912px)');
+      mq.addEventListener('change', responsive);
+      return () => {
+        clearTimeout(debounce);
+        mq.removeEventListener('change', responsive);
+      };
+    }
     if (!document.cookie.split('; ').some((item) => item.startsWith('ow_catalog_mode='))) {
       const saved = localStorage.getItem('ow-catalog-mode');
       if (saved === 'table' || saved === 'grid') setMode(saved);
@@ -421,6 +466,7 @@
   let masonryColumns = $state(0);
   function measureColumns(node: HTMLElement) {
     const measure = () => {
+      if (!node.clientWidth) return;
       masonryColumns = getComputedStyle(node).gridTemplateColumns.split(' ').filter(Boolean).length;
     };
     measure();
@@ -462,7 +508,9 @@
     <strong>
       {t('Фильтры')}{#if activeFilters}
         <span class="filter-count">{activeFilters}</span>{/if}
-    </strong><a class="action quiet" href={resetLink()}>{t('Сбросить')}</a>
+    </strong>{#if picker}<button class="quiet" onclick={() => clearPicker()}>
+        {t('Сбросить')}
+      </button>{:else}<a class="action quiet" href={resetLink()}>{t('Сбросить')}</a>{/if}
   </div>
   {#if data.query.kind === 'game'}
     <label class="form-field">
@@ -647,31 +695,55 @@
     hash={hashes[card.logo]}
     gameSelectionHref={selectingGame ? gameFilterLink(page.url, card.id) : undefined}
   />
+  {#if picker}<div class="pick-action" class:over={mode === 'grid'}>
+      {@render picker.action(card)}
+    </div>{/if}
 {/snippet}
-<section class="catalog-header" bind:this={catalogHeader}>
-  {#if selectingGame}<a class="selected-game" href={gameFilterLink(page.url)}>
-      <span class="game-placeholder"><Icon name="grid" /></span><span>
-        {t('Все игры')}<small>{t('Снять фильтр по игре')}</small>
-      </span>
-    </a>
-  {:else}<a
-      class="selected-game"
-      href={profileCatalog ? profileGamePickerLink(page.url) : '/?kind=game'}
-    >
-      {#if data.game}<img src={data.game.logo} alt="" /><span>
-          {data.game.name}<small>{t('Выбрать игру')}</small>
-        </span>{:else}<span class="game-placeholder"><Icon name="grid" /></span><span>
-          {t('Все игры')}<small>{t('Выбрать игру')}</small>
-        </span>{/if}
-      <span class="game-picker-arrow"><Icon name="chevron" size={17} /></span>
-    </a>{/if}
-  <nav class="tabs sliding-tabs" aria-label={t('Каталог')} use:slidingIndicator={data.query.kind}>
-    <a href={kindLink('mod')} class:active={data.query.kind === 'mod'}>{t('Моды')}</a>
-    <a href={kindLink('modpack')} class:active={data.query.kind === 'modpack'}>{t('Модпаки')}</a>
-    <a href={kindLink('game')} class:active={data.query.kind === 'game'}>
-      {profileCatalog ? t('Выбор игры') : t('Игры')}
-    </a>
-  </nav>
+<section class="catalog-header" class:embedded={!!picker} bind:this={catalogHeader}>
+  {#if picker}
+    <label class="check hide-added">
+      <input type="checkbox" bind:checked={hideAdded} />{t('Скрыть добавленные')}
+    </label>
+    <div class="pack-search">
+      <Icon name="search" /><input
+        type="search"
+        aria-label={t('Найти мод')}
+        placeholder={t('Найти мод')}
+        value={term}
+        oninput={(e) => search(e.currentTarget.value)}
+        onkeydown={(e) => {
+          if (e.key === 'Enter') {
+            clearTimeout(debounce);
+            navigate({ name: term });
+          }
+        }}
+      />
+    </div>
+  {:else}
+    {#if selectingGame}<a class="selected-game" href={gameFilterLink(page.url)}>
+        <span class="game-placeholder"><Icon name="grid" /></span><span>
+          {t('Все игры')}<small>{t('Снять фильтр по игре')}</small>
+        </span>
+      </a>
+    {:else}<a
+        class="selected-game"
+        href={profileCatalog ? profileGamePickerLink(page.url) : '/?kind=game'}
+      >
+        {#if data.game}<img src={data.game.logo} alt="" /><span>
+            {data.game.name}<small>{t('Выбрать игру')}</small>
+          </span>{:else}<span class="game-placeholder"><Icon name="grid" /></span><span>
+            {t('Все игры')}<small>{t('Выбрать игру')}</small>
+          </span>{/if}
+        <span class="game-picker-arrow"><Icon name="chevron" size={17} /></span>
+      </a>{/if}
+    <nav class="tabs sliding-tabs" aria-label={t('Каталог')} use:slidingIndicator={data.query.kind}>
+      <a href={kindLink('mod')} class:active={data.query.kind === 'mod'}>{t('Моды')}</a>
+      <a href={kindLink('modpack')} class:active={data.query.kind === 'modpack'}>{t('Модпаки')}</a>
+      <a href={kindLink('game')} class:active={data.query.kind === 'game'}>
+        {profileCatalog ? t('Выбор игры') : t('Игры')}
+      </a>
+    </nav>
+  {/if}
   <div class="catalog-controls">
     <button class="filter-button" bind:this={filterButton} onclick={() => (filterOpen = true)}>
       <Icon name="filter" />{t('Фильтры')}{#if activeFilters}<span class="filter-count">
@@ -722,17 +794,18 @@
     </div>
   </div>
 </section>
-<div class="catalog-body">
+<div class="catalog-body" class:embedded={!!picker}>
   <aside class="filters" bind:this={filterRail}>
     <div class="filter-panel" bind:this={filterPanel}>{@render filters()}</div>
   </aside>
-  <main
+  <svelte:element
+    this={picker ? 'div' : 'main'}
     bind:this={catalogMain}
     class="catalog-main"
     aria-busy={isNavigating}
     class:loading={isNavigating}
   >
-    {#if data.query.name && (list.length || pagination.has_next)}<div class="list-meta">
+    {#if !picker && data.query.name && (list.length || pagination.has_next)}<div class="list-meta">
         <span>
           {formatNumber(pagination.total)}
           {plural(pagination.total, t('результат'), t('результата'), t('результатов'))}
@@ -742,7 +815,10 @@
         </span>
       </div>{/if}
     {#if !list.length && !pagination.has_next}
-      <EmptyCatalog {data} {navigate} resetHref={resetLink(true)} />
+      {#if picker}<div class="no-results">
+          <h2>{t('Ничего не найдено')}</h2>
+          <button onclick={() => clearPicker(true)}>{t('Сбросить')}</button>
+        </div>{:else}<EmptyCatalog {data} {navigate} resetHref={resetLink(true)} />{/if}
     {:else if mode === 'grid'}
       <div class="masonry" use:measureColumns>
         {#each list as card, index (card.id)}
@@ -830,7 +906,7 @@
           <Icon name="prev" size={16} />{t('Предыдущая страница')}
         </a>
       </div>{/if}
-  </main>
+  </svelte:element>
 </div>
 {#if filterOpen}
   <BottomSheet
@@ -1052,7 +1128,7 @@
     gap: 10px;
     font-size: 16px;
   }
-  .filter-head a {
+  .filter-head :is(a, button) {
     font-size: 12px;
   }
   .check {
@@ -1428,6 +1504,192 @@
     }
     .row-title {
       max-width: none;
+    }
+  }
+
+  .filter-head button.quiet {
+    color: var(--link);
+    padding: 3px;
+    background: transparent;
+    border: 0;
+  }
+  .embedded.catalog-header {
+    top: 0;
+    align-items: center;
+    z-index: 16;
+    gap: 12px;
+  }
+  .embedded {
+    --filter-width: clamp(195px, 15vw, 238px);
+  }
+  .embedded .filter-panel {
+    top: 60px;
+    max-height: calc(100cqh - 60px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .hide-added {
+    flex: 0 0 var(--filter-width);
+    padding-inline: 16px;
+  }
+  .pack-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    color: var(--muted);
+  }
+  .pack-search :global(svg) {
+    position: absolute;
+    left: 11px;
+    pointer-events: none;
+  }
+  .pack-search input {
+    height: 36px;
+    width: 100%;
+    padding-left: 36px;
+  }
+  .pick-action.over {
+    position: absolute;
+    right: 8px;
+    top: 8px;
+    z-index: 1;
+  }
+  .embedded .card :global(.media) {
+    min-height: 56px;
+  }
+  .embedded .masonry {
+    grid-template-columns: repeat(auto-fill, minmax(min(195px, 48%), 1fr));
+  }
+  .embedded .catalog-table article {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+    padding-right: 6px;
+  }
+  .embedded .table-heading div {
+    display: none;
+  }
+  @media (min-width: 913px) {
+    @container (max-width:600px) {
+      .embedded.catalog-body .masonry {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .embedded .hide-added {
+        font-size: 12px;
+      }
+      .embedded.catalog-header {
+        flex-wrap: wrap;
+        height: auto;
+        gap: 4px;
+        padding: 8px;
+      }
+      .embedded .catalog-controls {
+        margin-left: auto;
+      }
+      .embedded .filter-panel {
+        top: 94px;
+        max-height: calc(100cqh - 94px);
+      }
+    }
+  }
+  @media (min-width: 913px) and (max-width: 1180px) {
+    .embedded .masonry {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .embedded .sort select {
+      width: 98px !important;
+    }
+    .embedded .hide-added {
+      font-size: 13px;
+      padding: 0 8px;
+    }
+    .embedded {
+      --filter-width: 175px;
+    }
+  }
+  .no-results {
+    text-align: center;
+    margin: 48px auto;
+  }
+  @container (max-width:915px) {
+    .embedded :global(.row-side) {
+      display: none;
+    }
+    .embedded :global(.row-image) {
+      width: 60px;
+      height: 40px;
+    }
+  }
+  @media (max-width: 1270px) {
+    .embedded .sort select {
+      min-width: 0;
+      width: 124px;
+    }
+    .embedded .catalog-controls button {
+      padding-inline: 7px;
+    }
+    .embedded.catalog-header {
+      gap: 7px;
+    }
+  }
+  @media (max-width: 912px) {
+    .embedded.catalog-header {
+      display: grid;
+      height: auto;
+      grid-template-columns: 1fr auto;
+      gap: 5px;
+      padding: 8px 12px;
+    }
+    .embedded .filter-button {
+      grid-row: 1;
+      grid-column: 2;
+      margin: 0;
+    }
+    .embedded .hide-added {
+      grid-row: 2;
+      grid-column: 1;
+      padding: 0;
+      font-size: 13px;
+    }
+    .embedded .sort {
+      grid-row: 2;
+      grid-column: 2;
+      margin: 0;
+      justify-self: end;
+    }
+    .embedded .view-switch {
+      display: none;
+    }
+    .embedded .sort select {
+      width: 93px;
+    }
+    .embedded .table-heading,
+    .embedded :global(.short),
+    .embedded :global(.mobile-metrics) {
+      display: none;
+    }
+    .embedded .catalog-table :global(.row-image) {
+      width: 38px;
+      min-width: 38px;
+      height: 38px;
+    }
+    .embedded .catalog-table :global(.row-image img) {
+      height: 100%;
+      width: 100%;
+      object-fit: cover;
+    }
+    .embedded .catalog-table :global(.row-toggle) {
+      font-size: 13px;
+    }
+    .embedded .catalog-table :global(.row-arrow) {
+      padding: 0 4px;
+    }
+    .embedded .catalog-table :global(.row-content) {
+      padding: 8px 4px;
+      gap: 9px;
     }
   }
 </style>

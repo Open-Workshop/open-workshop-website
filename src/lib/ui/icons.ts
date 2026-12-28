@@ -2,6 +2,14 @@
 import type { IconDefinition } from './icon-motion.ts';
 
 export const icons: Record<string, IconDefinition> = {
+  fullscreen: {
+    trigger: 'hover',
+    ms: 400,
+    parts: [
+      { d: 'M14 4H20V10M20 4L14 10', x: [0, 1, 0], y: [0, -1, 0] },
+      { d: 'M10 20H4V14M4 20L10 14', x: [0, -1, 0], y: [0, 1, 0] },
+    ],
+  },
   search: {
     trigger: 'hover',
     ms: 660,

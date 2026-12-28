@@ -331,14 +331,36 @@ const server = createServer(async (req, res) => {
     });
   if (path === '/mods/build/dependencies/missing') {
     const ids = url.searchParams.getAll('mods_ids').map(Number);
-    const dependency = mods[4];
-    const missing = ids.includes(mods[1].id) && !ids.includes(dependency.id);
+    const reachable = new Set(ids);
+    const edges = [];
+    for (const id of reachable) {
+      for (const [parent, child] of [
+        [1, 4],
+        [5, 4],
+        [5, 6],
+        [6, 7],
+      ]) {
+        if (id !== mods[parent].id) continue;
+        reachable.add(mods[child].id);
+        edges.push({ source_mod_id: id, target_mod_id: mods[child].id });
+      }
+    }
+    const nodes = mods
+      .filter((m) => reachable.has(m.id))
+      .map((m) => ({ mod_id: m.id, mod_name: m.name, selected: ids.includes(m.id) }));
+    return send({ nodes, edges });
+  }
+  if (path === '/mods/build/conflicts') {
+    const ids = url.searchParams.getAll('mods_ids').map(Number);
+    const pair = [mods[0], mods[8]];
+    const conflict = pair.every((m) => ids.includes(m.id));
     return send({
-      nodes: missing ? [{ mod_id: dependency.id, mod_name: dependency.name, selected: false }] : [],
-      edges: [],
+      nodes: pair
+        .filter((m) => ids.includes(m.id))
+        .map((m) => ({ mod_id: m.id, mod_name: m.name, selected: true })),
+      edges: conflict ? [{ source_mod_id: pair[0].id, target_mod_id: pair[1].id }] : [],
     });
   }
-  if (path === '/mods/build/conflicts') return send({ nodes: [], edges: [] });
   if (path === '/mods') {
     if (req.method === 'POST') {
       const m = {

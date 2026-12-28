@@ -336,23 +336,64 @@ with sync_playwright() as pw:
     draft.wait_for()
     assert draft.get_by_text('Приватный',exact=True).is_visible()
     page.goto(base + '/modpack/1/edit', wait_until='networkidle')
-    page.get_by_role('button',name='Состав',exact=True).click()
-    page.get_by_role('button',name='Проверить зависимости и конфликты').click()
-    page.get_by_text('Зависимости проверены, конфликтов нет.',exact=False).wait_for()
-    rows = page.locator('.relation')
-    auto = rows.filter(has_text='Автоматически')
-    auto.wait_for()
-    auto.get_by_role('button',name='Выше').click()
-    expected = rows.locator('a').evaluate_all("(links)=>links.map(a=>a.href)")
-    page.get_by_role('button',name='Проверить зависимости и конфликты').click()
-    page.get_by_text('Зависимости проверены, конфликтов нет.',exact=False).wait_for()
-    assert rows.locator('a').evaluate_all("(links)=>links.map(a=>a.href)")==expected
-    auto.get_by_role('button',name='Удалить',exact=True).click()
-    page.get_by_text('Не включены зависимости:',exact=False).wait_for()
-    assert auto.count()==0
-    rows.nth(1).get_by_role('button',name='Выше').click()
-    page.get_by_role('button',name='Сохранить',exact=True).click()
+    def pack_button(name):
+        return page.get_by_role('button',name=name,exact=True)
+    writes = []
+    page.on('request', lambda r: writes.append(r) if r.method == 'PUT' and r.url.endswith('/modpacks/1/mods') else None)
+    assert not pack_button('Сохранить').is_enabled()
+    page.locator('.health .repair').click()
+    page.locator('.health .ok').wait_for()
+    search = page.locator('.pack-search input')
+    search.fill('Character Editor')
+    page.wait_for_function("document.querySelectorAll('.picker .card').length===1")
+    page.locator('.picker .add').click()
+    page.locator('.picker .recent').wait_for()
+    pack_button('Состав и связи').click()
+    page.wait_for_url('**?tab=composition')
+    page.locator('.node.kept').wait_for()
+    assert page.locator('.node').count()==5
+    pack_button('Убрать из сборки').click()
+    assert page.locator('.node.removed').count()==3
+    assert page.locator('.node.kept').count()==2
+    pack_button('Убрать 3 мода').click()
+    page.locator('.health .ok').wait_for()
+    pack_button('Отменить действие').click()
+    pack_button('Повторить действие').click()
+    pack_button('Отменить действие').click()
+    pack_button('Подбор модов').click()
+    assert search.input_value()=='Character Editor'
+    search.fill('Ancot Library')
+    page.locator('.picker .add').click()
+    pack_button('Заменить мод').click()
+    page.locator('dialog[open]').wait_for(state='hidden')
+    pack_button('Состав и связи').click()
+    rows=page.locator('.order')
+    rows.first.wait_for()
+    assert 'Ancot Library' in rows.first.inner_text()
+    pack_button('Отменить действие').click()
+    assert 'Harmony' in rows.first.inner_text()
+    rows.nth(1).locator('.more').click()
+    pack_button('Выше').click()
+    assert 'Vanilla Expanded Framework' in rows.first.inner_text()
+    pack_button('Основное').click()
+    page.get_by_role("textbox",name="Название").fill("My test pack")
+    pack_button('Параметры').click()
+    pack_button('Удалить модпак').click()
+    page.keyboard.press('Escape')
+    pack_button('Состав и связи').click()
+    rows.first.wait_for()
+    assert 'Vanilla Expanded Framework' in rows.first.inner_text()
+    assert not writes
+    pack_button('Сохранить').click()
     page.get_by_text('Изменения сохранены').wait_for()
+    assert len(writes)==1
+    items=writes[0].post_data_json['items']
+    assert len(items)==8 and sum(item['auto_added'] for item in items)==3
+    assert items[0]['mod_id']==152
+    page.reload(wait_until='networkidle')
+    assert 'Vanilla Expanded Framework' in rows.first.inner_text()
+    pack_button('Основное').click()
+    assert page.get_by_role("textbox",name="Название").input_value()=='My test pack'
     page.goto(base + "/modpack/add")
     page.locator(".cm-content").wait_for(state="attached")
     page.get_by_role("textbox", name="Название").fill("Fixture collection")
@@ -365,6 +406,7 @@ with sync_playwright() as pw:
         page.get_by_role("button", name="Создать модпак", exact=True).click()
     assert create.value.post_data_json["game_id"] == 2
     page.wait_for_url("**/modpack/*/edit")
+    pack_button("Основное").click()
     page.get_by_role("textbox", name="Название").wait_for()
     assert page.get_by_role("textbox", name="Название").input_value() == "Fixture collection"
     page.goto(base + "/game/add")

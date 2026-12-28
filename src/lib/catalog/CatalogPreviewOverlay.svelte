@@ -25,8 +25,8 @@
     function measure() {
       const rect = parent.getBoundingClientRect();
       const top = Math.max(
-        document.querySelector('.catalog-header, .editor-heading')?.getBoundingClientRect()
-          .bottom ?? 0,
+        document.querySelector('.catalog-header')?.getBoundingClientRect().bottom ?? 0,
+        document.querySelector('.editor-heading')?.getBoundingClientRect().bottom ?? 0,
         document.querySelector('.site-header')?.getBoundingClientRect().bottom ?? 0,
       );
       const bottomSpace = window.innerHeight - rect.bottom;
@@ -40,12 +40,12 @@
     const observer = new ResizeObserver(measure);
     observer.observe(parent);
     window.addEventListener('resize', measure);
-    window.addEventListener('scroll', measure, { passive: true });
+    window.addEventListener('scroll', measure, { passive: true, capture: true });
     return {
       destroy: () => {
         observer.disconnect();
         window.removeEventListener('resize', measure);
-        window.removeEventListener('scroll', measure);
+        window.removeEventListener('scroll', measure, true);
       },
     };
   }
