@@ -6,12 +6,14 @@
 
   let {
     name,
+    trigger,
     size = 18,
     active = false,
     pulse = 0,
     passive = false,
   }: {
     name: string;
+    trigger?: 'hover' | 'click';
     size?: number;
     active?: boolean;
     pulse?: number;
@@ -58,8 +60,7 @@
   });
 
   $effect(() => {
-    const trigger = icon.trigger;
-    if (passive || (trigger !== 'hover' && trigger !== 'click')) return;
+    if (passive || (icon.trigger !== 'hover' && icon.trigger !== 'click')) return;
     const control = svg.closest('button,a[href],label,[data-icon-trigger]');
     if (!control) return;
     const events = new AbortController();
@@ -78,7 +79,8 @@
         return;
       play();
     }
-    const types = trigger === 'click' ? ['click'] : ['pointerenter', 'focusin', 'touchstart'];
+    const types =
+      (trigger ?? icon.trigger) === 'click' ? ['click'] : ['pointerenter', 'focusin', 'touchstart'];
     for (const type of types)
       control.addEventListener(type, run, { signal: events.signal, passive: true });
     return () => events.abort();

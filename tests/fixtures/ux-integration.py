@@ -229,6 +229,17 @@ with sync_playwright() as pw:
         assert page.get_by_role('textbox', name='Краткое описание').locator('.cm-placeholder').is_visible()
 
         page.goto(base + '/game/2/edit?tab=card', wait_until='networkidle')
+        if not mobile:
+            # Hovering anywhere on the tab should animate even the selected grid and list icons.
+            for icon in ('grid', 'table'):
+                button = page.locator(f'.editor-nav > button:has([data-icon="{icon}"])')
+                page.mouse.move(0, 0)
+                button.hover(position={'x': 120, 'y': 20})
+                page.wait_for_function("""name => {
+                    const svg = document.querySelector('.editor-nav [data-icon="' + name + '"]');
+                    return svg.querySelector('path[transform],path[opacity]');
+                }""", arg=icon, timeout=2000)
+                assert page.url.endswith('/game/2/edit?tab=card')
         check_game_logo(page.locator('.catalog-row-preview .row-image img'))
         check_game_logo(page.locator('.catalog-grid-preview img'))
         expect(page.locator('.editor-secondary:visible svg, .editor-secondary-mobile:visible svg')).to_be_visible()

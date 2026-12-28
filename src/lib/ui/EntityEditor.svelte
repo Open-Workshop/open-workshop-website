@@ -1115,7 +1115,7 @@
           disabled={busy || tagsBusy}
           onclick={() => switchTab(key)}
         >
-          <Icon name={icon} />{label}
+          <Icon name={icon} trigger="hover" />{label}
         </button>
       {/each}
       {#if data.permissions.delete.value}<div class="editor-secondary">
