@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/ui/Icon.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
   import FilePicker from '#lib/ui/FilePicker.svelte';
   import Avatar from '#lib/ui/Avatar.svelte';
@@ -191,7 +192,9 @@
   </div>
   <div class="split-heading">
     <h1>{t('Настройки')}</h1>
-    <a class="action quiet" href={'/user/' + p.id}>{t('К профилю →')}</a>
+    <a class="action quiet" href={'/user/' + p.id}>
+      {t('К профилю')}<Icon name="arrow-right" size={16} />
+    </a>
   </div>
   <div class="settings-grid">
     <nav class="menu-group" aria-label={t('Настройки')}>

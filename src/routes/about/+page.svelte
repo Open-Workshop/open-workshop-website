@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/ui/Icon.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
   const { t } = useLanguage();
   let { data } = $props();
@@ -67,7 +68,9 @@
         'Веб-сайт для поиска и скачивания модов, бота для Discord или Telegram, настольный клиент или лаунчер для загрузки и проверки обновлений.',
       )}
     </p>
-    <a class="action quiet" href="/apis">{t('Документация API →')}</a>
+    <a class="action quiet" href="/apis">
+      {t('Документация API')}<Icon name="arrow-right" size={16} />
+    </a>
   </section>
   <section class="panel stack documents">
     <h2>{t('Юридическая информация')}</h2>

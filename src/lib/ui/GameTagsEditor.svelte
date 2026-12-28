@@ -243,7 +243,9 @@
     {/if}
     {#if visibleGroups.length}
       <details open>
-        <summary>{t('Группы тегов')} <small>{visibleGroups.length}</small></summary>
+        <summary>
+          <Icon name="summary" size={14} />{t('Группы тегов')} <small>{visibleGroups.length}</small>
+        </summary>
         <LocalizedNamesTable
           label={t('Группа')}
           items={visibleGroups}
@@ -253,7 +255,9 @@
     {/if}
     {#each sections as section (section.id)}
       <details open>
-        <summary>{section.title} <small>{section.items.length}</small></summary>
+        <summary>
+          <Icon name="summary" size={14} />{section.title} <small>{section.items.length}</small>
+        </summary>
         <LocalizedNamesTable
           label={t('Тег')}
           items={section.items}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/ui/Icon.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
   const { t, dateLabel } = useLanguage();
   let { data } = $props();
@@ -62,7 +63,7 @@
           class="action quiet"
           href={'?page=' + (data.history.pagination.page - 1)}
         >
-          {t('← Назад')}
+          <Icon name="prev" size={16} />{t('Назад')}
         </a>{/if}<span>
         {t('Страница')}
         {data.history.pagination.page + 1}
@@ -70,7 +71,7 @@
           class="action quiet"
           href={'?page=' + (data.history.pagination.page + 1)}
         >
-          {t('Далее →')}
+          {t('Далее')}<Icon name="next" size={16} />
         </a>{/if}
     </nav>{/if}
 </main>

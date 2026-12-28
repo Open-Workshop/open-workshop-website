@@ -296,6 +296,9 @@
     justify-content: center;
     gap: 6px;
     min-height: 32px;
+    transition:
+      background-color 160ms ease,
+      color 160ms ease;
     color: var(--secondary);
     border-radius: 3px;
   }

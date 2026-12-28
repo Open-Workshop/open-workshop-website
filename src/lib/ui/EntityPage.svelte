@@ -226,7 +226,9 @@
 {#snippet tagList()}
   {#each tagGroups as group (group.id)}
     <details class="tag-group" open={data.kind !== 'game' || group.id === null}>
-      <summary>{group.name}<span>{group.tags.length}</span></summary>
+      <summary>
+        <Icon name="summary" size={14} />{group.name}<span>{group.tags.length}</span>
+      </summary>
       <div class="chips">
         {#each group.tags as tag (tag.id)}
           <a
@@ -300,7 +302,7 @@
               aria-label={t('Предыдущее изображение')}
               onclick={() => selectImage(activeImage - 1)}
             >
-              <Icon name="chevron" size={22} />
+              <Icon name="photo-prev" size={22} />
             </button>
             <button
               type="button"
@@ -308,7 +310,7 @@
               aria-label={t('Следующее изображение')}
               onclick={() => selectImage(activeImage + 1)}
             >
-              <Icon name="chevron" size={22} />
+              <Icon name="photo-next" size={22} />
             </button>
           {/if}
         </div>
@@ -593,9 +595,6 @@
   }
   .hero-arrow.previous {
     left: 9px;
-  }
-  .hero-arrow.previous :global(svg) {
-    transform: rotate(180deg);
   }
   .hero-arrow.next {
     right: 9px;

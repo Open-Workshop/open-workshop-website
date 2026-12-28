@@ -280,39 +280,35 @@
   });
   let tools: {
     label: string;
-    text?: string;
-    icon?: string;
-    style?: string;
+    icon: string;
     action: () => void;
   }[][] = $derived([
     [
-      { label: t('Полужирный'), text: 'B', style: 'bold', action: () => format('[b]', '[/b]') },
-      { label: t('Курсив'), text: 'I', style: 'italic', action: () => format('[i]', '[/i]') },
+      { label: t('Полужирный'), icon: 'bold', action: () => format('[b]', '[/b]') },
+      { label: t('Курсив'), icon: 'italic', action: () => format('[i]', '[/i]') },
       {
         label: t('Подчёркнутый'),
-        text: 'U',
-        style: 'underline',
+        icon: 'underline',
         action: () => format('[u]', '[/u]'),
       },
       {
         label: t('Зачёркнутый'),
-        text: 'S',
-        style: 'strike',
+        icon: 'strike',
         action: () => format('[strike]', '[/strike]'),
       },
     ],
     [
-      { label: t('Заголовок'), text: 'H₂', action: () => format('[h2]', '[/h2]', true) },
+      { label: t('Заголовок'), icon: 'heading', action: () => format('[h2]', '[/h2]', true) },
       { label: t('Список'), icon: 'table', action: list },
-      { label: t('Цитата'), text: '❝', action: () => showInsertion('quote') },
-      { label: t('Блок кода'), text: '</>', action: () => format('[code]\n', '\n[/code]', true) },
+      { label: t('Цитата'), icon: 'quote', action: () => showInsertion('quote') },
+      { label: t('Блок кода'), icon: 'code', action: () => format('[code]\n', '\n[/code]', true) },
       { label: t('Таблица'), icon: 'table-grid', action: () => showInsertion('table') },
     ],
     [
       { label: t('Добавить ссылку'), icon: 'link', action: () => showInsertion('link') },
       { label: t('Добавить изображение'), icon: 'image', action: () => showInsertion('image') },
       { label: t('Спойлер'), icon: 'eye-off', action: () => format('[spoiler]', '[/spoiler]') },
-      { label: t('Разделитель'), icon: 'minus', action: () => insertBlock('[hr]') },
+      { label: t('Разделитель'), icon: 'hr', action: () => insertBlock('[hr]') },
     ],
   ]);
   let dialogTitle = $derived(
@@ -357,8 +353,7 @@
               disabled={disabled || !ready}
               onclick={tool.action}
             >
-              {#if tool.icon}<Icon name={tool.icon} />
-              {:else}<span class={tool.style || 'symbol'}>{tool.text}</span>{/if}
+              <Icon name={tool.icon} />
             </button>
           {/each}
         </div>
@@ -371,7 +366,7 @@
         disabled={disabled || !ready}
         onclick={() => (expandedTools = !expandedTools)}
       >
-        •••
+        <Icon name="more" />
       </button>
       <div class="format-group history-controls">
         <button
@@ -583,23 +578,6 @@
   .format-toolbar button:hover:enabled {
     color: var(--text);
     background: var(--control);
-  }
-  .italic {
-    font-family: Georgia, serif;
-    font-style: italic;
-  }
-  .underline {
-    text-decoration: underline;
-  }
-  .strike {
-    text-decoration: line-through;
-  }
-  .bold {
-    font-weight: 700;
-  }
-  .symbol {
-    font-weight: 700;
-    font-size: 16px;
   }
   .history-controls {
     margin-left: auto;

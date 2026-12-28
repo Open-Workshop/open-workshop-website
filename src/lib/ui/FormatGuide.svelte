@@ -95,7 +95,7 @@
         },
         {
           name: t('Разделитель'),
-          icon: 'minus',
+          icon: 'hr',
           source: '[hr]',
           help: t('Нажмите кнопку разделителя или вставьте [hr] на отдельной строке.'),
         },
@@ -124,6 +124,7 @@
   const all = sections.flatMap((section) => section.examples);
   let query = $state('');
   let name = $state(t('Жирный'));
+  let copies = $state(0);
   let copied = $state<'idle' | 'done' | 'failed'>('idle');
   let filtered = $derived(
     sections
@@ -164,7 +165,10 @@
     const text = active.source;
     try {
       await navigator.clipboard.writeText(text);
-      if (request === copyRequest) copied = 'done';
+      if (request === copyRequest) {
+        copied = 'done';
+        copies++;
+      }
     } catch {
       if (request !== copyRequest) return;
       const selection = window.getSelection();
@@ -177,29 +181,6 @@
     }
   }
 </script>
-
-{#snippet toolIcon(icon: string)}
-  {#if ['bold', 'italic', 'underline', 'strike', 'heading', 'quote', 'code'].includes(icon)}
-    <span
-      class="tool-glyph"
-      class:italic={icon === 'italic'}
-      class:underline={icon === 'underline'}
-      class:strike={icon === 'strike'}
-    >
-      {(
-        {
-          bold: 'B',
-          italic: 'I',
-          underline: 'U',
-          strike: 'S',
-          heading: 'H₂',
-          quote: '❝',
-          code: '‹/›',
-        } as Record<string, string>
-      )[icon]}
-    </span>
-  {:else}<Icon name={icon} size={17} />{/if}
-{/snippet}
 
 <ModalDialog
   class="guide-dialog"
@@ -221,7 +202,7 @@
     </header>
     <div class="guide-layout">
       <aside class="guide-sidebar">
-        <div class="guide-search">
+        <div class="guide-search" data-icon-trigger>
           <Icon name="search" size={16} /><input
             type="search"
             aria-label={t('Найти форматирование')}
@@ -246,7 +227,7 @@
                   aria-current={active?.name === example.name ? 'true' : undefined}
                   onclick={() => choose(example.name)}
                 >
-                  {@render toolIcon(example.icon)}{example.name}
+                  <Icon name={example.icon} size={17} />{example.name}
                 </button>
               {/each}
             </div>
@@ -289,7 +270,7 @@
               <pre bind:this={source}><code>{active.source}</code></pre>
               <div class="copy-row">
                 <button type="button" onclick={copyExample}>
-                  <Icon name={copied === 'done' ? 'check' : 'copy'} size={16} />{copied === 'done'
+                  <Icon name="copy" pulse={copies} size={16} />{copied === 'done'
                     ? t('Скопировано')
                     : t('Копировать')}
                 </button>{#if active.shortcut}<kbd>{active.shortcut}</kbd>{/if}
@@ -306,7 +287,7 @@
                 type="button"
                 onclick={() => navigate(all[index - 1])}
               >
-                <Icon name="chevron" size={16} />{all[index - 1].name}
+                <Icon name="chevron-left" size={16} />{all[index - 1].name}
               </button>{/if}
             {#if index < all.length - 1}<button
                 class="next"
@@ -442,24 +423,6 @@
     font-weight: bold;
     box-shadow: inset 2px 0 var(--link);
   }
-  .tool-glyph {
-    display: inline-grid;
-    place-items: center;
-    width: 17px;
-    color: var(--secondary);
-    font-weight: bold;
-    flex: none;
-  }
-  .tool-glyph.italic {
-    font-family: Georgia, serif;
-    font-style: italic;
-  }
-  .tool-glyph.underline {
-    text-decoration: underline;
-  }
-  .tool-glyph.strike {
-    text-decoration: line-through;
-  }
   .mobile-choice {
     display: none;
   }
@@ -578,9 +541,6 @@
   }
   .guide-navigation button:hover {
     background: var(--control);
-  }
-  .guide-navigation .previous :global(svg) {
-    transform: rotate(180deg);
   }
   .guide-navigation .next {
     margin-left: auto;

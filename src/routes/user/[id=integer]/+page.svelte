@@ -120,7 +120,7 @@
             class="action quiet"
             href={'/user/' + p.id + '/mods' + (data.mine ? '?show_not_public=true' : '')}
           >
-            {t('Все моды →')}
+            {t('Все моды')}<Icon name="arrow-right" size={16} />
           </a>
         </div>
         {@render cards(data.mods)}
@@ -132,7 +132,7 @@
             class="action quiet"
             href={'/user/' + p.id + '/modpacks' + (data.mine ? '?show_not_public=true' : '')}
           >
-            {t('Все модпаки →')}
+            {t('Все модпаки')}<Icon name="arrow-right" size={16} />
           </a>
         </div>
         {@render cards(data.modpacks)}

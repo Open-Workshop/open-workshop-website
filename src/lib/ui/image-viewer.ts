@@ -1,4 +1,6 @@
 import { browserText } from '#lib/i18n/messages.ts';
+import { mount, unmount } from 'svelte';
+import Icon from './Icon.svelte';
 import PhotoSwipe from 'photoswipe';
 import 'photoswipe/style.css';
 
@@ -42,11 +44,34 @@ export function createImageViewer() {
       initialZoomLevel: (level) => level.fit,
       secondaryZoomLevel: (level) => Math.max(1, level.initial * 2),
       maxZoomLevel: (level) => Math.max(3, level.initial * 4),
+      closeSVG: '',
+      arrowPrevSVG: '',
+      arrowNextSVG: '',
+      zoomSVG: '',
       closeTitle: browserText('Закрыть'),
       zoomTitle: browserText('Увеличить или уменьшить'),
       arrowPrevTitle: browserText('Предыдущее изображение'),
       arrowNextTitle: browserText('Следующее изображение'),
       errorMsg: browserText('Не удалось загрузить изображение'),
+    });
+    const buttons: Record<string, string> = {
+      arrowPrev: 'photo-prev',
+      arrowNext: 'photo-next',
+      close: 'close',
+      zoom: 'zoom-in',
+    };
+    instance.addFilter('uiElement', (element, data) => {
+      const name = data.name && buttons[data.name];
+      if (name) {
+        const icon = mount(Icon, {
+          target: element,
+          props: { name, size: name.startsWith('photo-') ? 32 : 24 },
+        });
+        instance.on('destroy', () => {
+          void unmount(icon);
+        });
+      }
+      return element;
     });
     viewer = instance;
     instance.on('change', () => onChange?.(instance.currIndex));

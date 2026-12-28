@@ -136,7 +136,13 @@ with sync_playwright() as pw:
         check_auth_popup(popup)
         for provider in ('Google', 'Яндекс'):
             action = f'Продолжить через {provider}'
-            popup.get_by_role('link', name=action).click()
+            provider_link = popup.get_by_role('link', name=action)
+            if not mobile:
+                provider_link.hover()
+                assert provider_link.locator('img').evaluate(
+                    "img => !img.getAnimations().length && getComputedStyle(img).transform === 'none'"
+                )
+            provider_link.click()
             popup.wait_for_url('**/api/login-popup?**')
             assert len(context.pages) == 2 and page.url == catalog
             check_auth_popup(popup)
@@ -192,6 +198,7 @@ with sync_playwright() as pw:
         page.locator('.hero-button').click()
         viewer = page.locator('.pswp--open')
         viewer.wait_for()
+        expect(viewer.locator('.pswp__button svg[data-icon]')).to_have_count(4)
         close = viewer.locator('.pswp__button--close').bounding_box()
         assert close['x'] + close['width'] <= width + 1
         page.wait_for_timeout(500)

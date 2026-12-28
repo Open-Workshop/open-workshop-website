@@ -9,7 +9,6 @@
   import type { PublicConfig } from '#lib/config.ts';
   import Icon from './Icon.svelte';
   import steam from './steam.svg?no-inline';
-  import workshop from './workshop.svg?no-inline';
 
   let { config }: { config: PublicConfig } = $props();
   const { t } = useLanguage();
@@ -25,6 +24,7 @@
   let match = $state<Mod | null>(null);
   let status = $state<'idle' | 'pending' | 'missing' | 'error'>('idle');
   let source = $state<MirrorKey['source']>();
+  let copies = $state(0);
   let copied = $state<'idle' | 'done' | 'manual'>('idle');
   function selectAddress(node: HTMLInputElement) {
     node.focus();
@@ -35,7 +35,10 @@
     if (!target) return;
     try {
       await navigator.clipboard.writeText(target.href);
-      if (target === destination) copied = 'done';
+      if (target === destination) {
+        copied = 'done';
+        copies++;
+      }
     } catch {
       if (target === destination) copied = 'manual';
     }
@@ -130,7 +133,7 @@
           <strong><AdultBadge adult={match.adult} />{match.name}</strong>
         </div>
         {#snippet here()}
-          <img src={workshop} width="24" height="24" alt="" />
+          <Icon name="workshop" size={24} />
           <span>
             <strong>Open Workshop</strong><small>
               {current ? t('Остаться на странице') : t('Открыть здесь')}
@@ -185,7 +188,7 @@
           </p>
         {/if}
         <div class="address" dir="ltr">
-          <div class="domain">
+          <div class="domain" data-icon-trigger>
             <Icon name="globe" size={20} />
             <strong><bdi>{destination.host}</bdi></strong>
             <button
@@ -195,7 +198,7 @@
               title={copied === 'done' ? t('Скопировано') : t('Скопировать ссылку')}
               onclick={copyAddress}
             >
-              <Icon name={copied === 'done' ? 'check' : 'copy'} />
+              <Icon name="copy" pulse={copies} />
             </button>
           </div>
           {#if copied === 'manual'}

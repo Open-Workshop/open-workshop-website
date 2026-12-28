@@ -171,7 +171,7 @@
                 onpointercancel={(e) => finish(e, false)}
                 onlostpointercapture={(e) => finish(e, false)}
               >
-                <Icon name="grip" size={18} />
+                <Icon name="grip" active={dragged === resource.id} size={18} />
               </button>
             {/if}
             {#if !cover}<button

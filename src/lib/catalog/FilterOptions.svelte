@@ -219,6 +219,7 @@
         }}
       >
         <summary>
+          <Icon name="summary" size={14} />
           {group.name}<small class="tag-count">{group.tags.length}</small>
         </summary>
         {#if openGroup}

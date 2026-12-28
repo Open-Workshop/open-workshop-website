@@ -102,7 +102,7 @@
     <a class:active={page.url.pathname === '/about'} href="/about">{t('О проекте')}</a>
     <a class:active={page.url.pathname === '/apis'} href="/apis">API</a>
   </nav>
-  <form class="global-search" onsubmit={submit}>
+  <form class="global-search" data-icon-trigger onsubmit={submit}>
     <Icon name="search" size={21} /><input
       aria-label={t('Найти игру, мод или модпак')}
       type="search"
@@ -136,11 +136,11 @@
           manager={config.manager}
           size={26}
           mobileSize={24}
-        /><span class="desktop-label account-arrow" class:expanded={menu}>
-          <Icon name="chevron" size={14} />
+        /><span class="desktop-label account-arrow">
+          <Icon name="expand" active={menu} size={14} />
         </span>
       {:else}<span class="desktop-label"><Icon name="user" />{t('Войти')}</span>{/if}
-      <span class="mobile-label"><Icon name="menu" size={23} /></span>
+      <span class="mobile-label"><Icon name="menu" active={menu} size={23} /></span>
     </button>
     {#if menu}
       <div class="account-menu" role="navigation" aria-label={t('Аккаунт')}>
@@ -266,11 +266,6 @@
   }
   .account-arrow {
     color: var(--secondary);
-    transform: rotate(90deg);
-    transition: transform 140ms ease;
-  }
-  .account-arrow.expanded {
-    transform: rotate(-90deg);
   }
   .mobile-label,
   .account-menu a.mobile-label,

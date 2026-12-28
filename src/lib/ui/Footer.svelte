@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
   import type { PublicConfig } from '#lib/config.ts';
   import { onMount } from 'svelte';
@@ -36,7 +37,9 @@
         class:up={status === 'up'}
         class:down={status === 'down'}
         class:degraded={status === 'degraded'}
-      ></span>{status === 'up'
+      >
+        <Icon name="status" size={24} />
+      </span>{status === 'up'
         ? t('Работает')
         : status === 'down'
           ? t('Есть сбои')
@@ -94,17 +97,19 @@
   .status span {
     width: 8px;
     height: 8px;
-    background: var(--muted);
-    border-radius: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
   }
   .status span.up {
-    background: var(--success);
+    color: var(--success);
   }
   .status span.down {
-    background: var(--danger);
+    color: var(--danger);
   }
   .status span.degraded {
-    background: #e2c47d;
+    color: #e2c47d;
   }
   @media (max-width: 912px) {
     .links {

@@ -503,6 +503,9 @@ input[type='checkbox'] {
   background: var(--surface);
   cursor: pointer;
   vertical-align: middle;
+  transition:
+    background-color 140ms,
+    border-color 140ms;
 }
 input[type='checkbox']::after {
   content: '';
@@ -519,6 +522,7 @@ input[type='checkbox']:checked {
 }
 input[type='checkbox']:checked::after {
   transform: translateY(-1px) rotate(-45deg) scale(1);
+  transition: transform 190ms ease-out;
 }
 input[type='checkbox']:hover:not(:disabled) {
   border-color: var(--focus);
@@ -566,4 +570,34 @@ input[type='checkbox']:indeterminate::after {
 }
 .menu-group .active:hover {
   background: var(--control);
+}
+
+summary:has(> svg[data-icon='summary']) {
+  list-style: none;
+}
+summary:has(> svg[data-icon='summary'])::-webkit-details-marker {
+  display: none;
+}
+summary > svg[data-icon='summary'] {
+  margin-right: 4px;
+  vertical-align: -0.1em;
+  transition: transform 160ms ease-in-out;
+}
+details[open] > summary > svg[data-icon='summary'] {
+  transform: rotate(90deg);
+}
+
+.pswp__button > svg[data-icon] {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: white;
+  filter: drop-shadow(0 1px 2px #0009);
+}
+.pswp__button--zoom [data-icon='zoom-in'] path:last-child {
+  transition: opacity 160ms ease-in-out;
+}
+.pswp--zoomed-in .pswp__button--zoom [data-icon='zoom-in'] path:last-child {
+  opacity: 0;
 }

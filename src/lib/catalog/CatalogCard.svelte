@@ -58,13 +58,8 @@
     <div class="mobile-metrics"><CardMetrics {card} compact /></div>
   </div>
   <div class="row-side"><CardMetrics {card} table /></div>
-  {#if href}<span
-      class="row-arrow"
-      class:disclosure={Boolean(onopen && !selecting)}
-      class:expanded
-      aria-hidden="true"
-    >
-      <Icon name="chevron" />
+  {#if href}<span class="row-arrow" aria-hidden="true">
+      <Icon name={onopen && !selecting ? 'expand' : 'chevron'} active={expanded} />
     </span>{/if}
 {/snippet}
 {#if mode === 'grid'}
@@ -216,15 +211,6 @@
   .preview-button {
     border: 0;
     text-align: left;
-  }
-  .row-arrow.disclosure {
-    transform: rotate(90deg);
-  }
-  .row-arrow.disclosure.expanded {
-    transform: rotate(-90deg);
-  }
-  .row-arrow {
-    transition: transform 160ms ease;
   }
   :is(a, button).row-content:hover .row-arrow {
     color: var(--text);

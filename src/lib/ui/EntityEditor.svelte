@@ -109,6 +109,7 @@
     const timeout = setTimeout(() => (message = ''), 4500);
     return () => clearTimeout(timeout);
   });
+  let saves = $state(0);
   let busy = $state(false);
   let archive = $state<File | null>(null);
   let mediaFile = $state<File | null>(null);
@@ -624,6 +625,7 @@
       // Rebase the form against the server's normalized values and any independent edits.
       originalKey = '';
       baseline = draft();
+      saves++;
     }, t('Изменения сохранены'));
   }
   function addMedia() {
@@ -1087,7 +1089,7 @@
           disabled={busy || !dirty || tagsBusy}
           onclick={save}
         >
-          <Icon name="check" />{busy && dirty ? t('Сохранение…') : t('Сохранить')}
+          <Icon name="check" pulse={saves} />{busy && dirty ? t('Сохранение…') : t('Сохранить')}
         </button>{/if}
     </div>
   </div>
@@ -1162,7 +1164,7 @@
                       aria-label={t('Удалить зависимость')}
                       onclick={() => (deps = deps.filter((d) => d.id !== dep.id))}
                     >
-                      ×
+                      <Icon name="close" size={16} />
                     </button>
                   </div>{/each}
                 <h2>{t('Конфликты')}</h2>
@@ -1182,9 +1184,10 @@
                         <AdultBadge adult={conf.adult} />{conf.name}
                       </span>
                     </a><button
+                      aria-label={t('Удалить') + ' ' + conf.name}
                       onclick={() => (conflicts = conflicts.filter((c) => c.id !== conf.id))}
                     >
-                      ×
+                      <Icon name="close" size={16} />
                     </button>
                   </div>{/each}
               </section>{/if}
@@ -1401,13 +1404,13 @@
                     aria-label={t('Выше')}
                     disabled={index === 0}
                   >
-                    ↑
+                    <Icon name="arrow-up" size={16} />
                   </button><button
                     onclick={() => movePack(index, 1)}
                     aria-label={t('Ниже')}
                     disabled={index === packMods.length - 1}
                   >
-                    ↓
+                    <Icon name="arrow-down" size={16} />
                   </button><button
                     onclick={() => {
                       if (busy) return;
@@ -1417,7 +1420,7 @@
                     }}
                     aria-label={t('Удалить')}
                   >
-                    ×
+                    <Icon name="close" size={16} />
                   </button>
                 </div>{/each}
             </section>{/if}
@@ -1445,9 +1448,10 @@
                   </a><label class="check">
                     <input type="checkbox" bind:checked={author.owner} />{t('Владелец')}
                   </label><button
+                    aria-label={t('Удалить') + ' ' + author.name}
                     onclick={() => (authors = authors.filter((v) => v.id !== author.id))}
                   >
-                    ×
+                    <Icon name="close" size={16} />
                   </button>
                 </div>{/each}
             </section>{/if}
@@ -1479,10 +1483,13 @@
                     }}
                     disabled={busy}
                   >
-                    ×
+                    <Icon name="close" size={16} />
                   </button>
                 </div>{/each}{#if moderatorUser}<p>
-                  {moderatorUser.name} <button onclick={resetModerator}>×</button>
+                  {moderatorUser.name}
+                  <button aria-label={t('Отмена')} onclick={resetModerator}>
+                    <Icon name="close" size={16} />
+                  </button>
                 </p>{:else}<EntityPicker
                   config={data.config}
                   kind="profile"

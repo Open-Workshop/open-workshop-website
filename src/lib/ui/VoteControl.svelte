@@ -30,6 +30,7 @@
 
   const { t } = useLanguage();
   const directions = [1, -1] as const;
+  let votesConfirmed = $state(0);
   let selected = $state(untrack(() => currentVote ?? null));
   let confirmed = $state<Rating>();
   let submitting = $state(false);
@@ -44,6 +45,7 @@
     rating;
     count;
     request++;
+    votesConfirmed = 0;
     selected = currentVote ?? null;
     confirmed = undefined;
     submitting = false;
@@ -60,6 +62,7 @@
       const result = await onVote(next);
       if (request !== generation) return;
       selected = next;
+      if (next) votesConfirmed++;
       confirmed = result;
     } catch (cause) {
       if (request === generation)
@@ -85,7 +88,7 @@
         disabled={!allowed || submitting}
         onclick={() => vote(value)}
       >
-        <Icon name={value === 1 ? 'up' : 'down'} />
+        <Icon pulse={selected === value ? votesConfirmed : 0} name={value === 1 ? 'up' : 'down'} />
       </button>
     {/each}
   </div>

@@ -622,7 +622,7 @@
           data.query.unpackedMin !== undefined ||
           data.query.unpackedMax !== undefined}
       >
-        <summary>{t('Размер файлов')}</summary>
+        <summary><Icon name="summary" size={14} />{t('Размер файлов')}</summary>
         <div class="size-filter-content">
           {#each [{ key: 'size_direct', label: t('Вес архива'), min: data.query.directMin, max: data.query.directMax, range: data.feed?.size_direct }, { key: 'size_torrent', label: t('Через торрент'), min: data.query.torrentMin, max: data.query.torrentMax, range: data.feed?.size_torrent }, { key: 'size_unpacked', label: t('Вес мода'), min: data.query.unpackedMin, max: data.query.unpackedMax, range: data.feed?.size_unpacked }] as range}
             {#if range.range}<RangeFilter
@@ -698,7 +698,7 @@
             sort: currentSort.startsWith('-') ? currentSort.slice(1) : '-' + currentSort,
           })}
       >
-        <Icon name={currentSort.startsWith('-') ? 'sort-desc' : 'sort-asc'} />
+        <Icon name="sort-desc" active={!currentSort.startsWith('-')} />
       </button>
     </div>
     <div class="view-switch">
@@ -826,7 +826,9 @@
         </a>{#if loadError}<span class="error-text">{loadError}</span>{/if}
       </div>{/if}
     {#if data.pagination.has_previous && list.length}<div class="pagination">
-        <a class="action" href={pageLink(data.pagination.page - 1)}>{t('← Предыдущая страница')}</a>
+        <a class="action" href={pageLink(data.pagination.page - 1)}>
+          <Icon name="prev" size={16} />{t('Предыдущая страница')}
+        </a>
       </div>{/if}
   </main>
 </div>

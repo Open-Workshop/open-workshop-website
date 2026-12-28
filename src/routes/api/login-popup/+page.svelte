@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/ui/Icon.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
   import { page } from '$app/state';
   import AuthPage from '#lib/ui/AuthPage.svelte';
@@ -31,7 +32,7 @@
     {t('Продолжить через {0}', provider)}
   </button>
   <a class="action quiet back-link" href={popup ? '/login?popup=1' : '/login'}>
-    {t('← Другой способ входа')}
+    <Icon name="arrow-left" size={16} />{t('Другой способ входа')}
   </a>
 </AuthPage>
 

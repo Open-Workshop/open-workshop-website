@@ -46,6 +46,11 @@ with sync_playwright() as pw:
             page.locator('#workshop').tap()
         expect(dialog.locator('h2')).to_have_text('Где открыть мод?')
         expect(dialog.locator('.choice.out')).to_contain_text('Steam Workshop')
+        if not mobile:
+            dialog.locator('a.out').hover()
+            assert dialog.locator('a.out img').evaluate(
+                "img => !img.getAnimations().length && getComputedStyle(img).transform === 'none'"
+            )
         expect(dialog.locator('a.local')).to_have_attribute('href', '/mod/3')
         expect(dialog.locator('a.out')).to_have_attribute('href',steam)
         assert page.url == base+'/about' and len(context.pages)==1

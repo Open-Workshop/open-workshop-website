@@ -13,12 +13,12 @@
 
 {#if table}
   <div class="table-metrics">
-    <span><Icon name="download" />{formatNumber(card.downloads)}</span>
+    <span><Icon passive name="download" />{formatNumber(card.downloads)}</span>
     {#if card.kind === 'mod'}<span>
         <small title={t('Распакованный размер')}>
-          <Icon name="package" size={13} />{formatSize(card.sizeUnpacked)}
+          <Icon passive name="package" size={13} />{formatSize(card.sizeUnpacked)}
         </small><small title={t('Прямое скачивание')}>
-          <Icon name="archive" size={13} />{formatSize(card.sizeDirect)}
+          <Icon passive name="archive" size={13} />{formatSize(card.sizeDirect)}
         </small>
       </span>
     {:else if card.kind === 'game'}<span>
@@ -30,15 +30,15 @@
 {:else}
   <div class="metrics" class:preview>
     <span title={t('Скачивания')}>
-      <Icon name="download" size={14} />{formatNumber(card.downloads)}
+      <Icon passive name="download" size={14} />{formatNumber(card.downloads)}
     </span>
     {#if card.kind === 'mod'}{#if !compact}<span title={t('Распакованный размер')}>
-          <Icon name="package" size={13} />{formatSize(card.sizeUnpacked)}
+          <Icon passive name="package" size={13} />{formatSize(card.sizeUnpacked)}
         </span>{/if}<span title={t('Размер прямого скачивания')}>
-        <Icon name="archive" size={13} />{formatSize(card.sizeDirect)}
+        <Icon passive name="archive" size={13} />{formatSize(card.sizeDirect)}
       </span>
       {#if preview}<span title={t('Через торрент')}>
-          <Icon name="torrent" size={13} />{formatSize(card.sizeTorrent)}
+          <Icon passive name="torrent" size={13} />{formatSize(card.sizeTorrent)}
         </span>{/if}
     {:else if card.kind === 'game'}<span>
         {formatNumber(card.modsCount)}

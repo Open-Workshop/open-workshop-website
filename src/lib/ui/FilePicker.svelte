@@ -1,7 +1,6 @@
 <script lang="ts">
   import { useLanguage } from '#lib/i18n/context.ts';
   import { archiveAccept, archiveFormats } from '#lib/archive.ts';
-  import zipStack from './zip-stack.svg?no-inline';
   import Icon from './Icon.svelte';
   const { t, formatSize } = useLanguage();
   let {
@@ -49,6 +48,8 @@
 
 <div
   class="file-field"
+  data-icon-trigger
+  aria-disabled={disabled}
   class:archive
   class:dragging
   class:disabled
@@ -81,7 +82,7 @@
   />
   <div class="file-content">
     {#if archive}
-      <img src={zipStack} alt="" width="50" height="50" />
+      <Icon name="zip-stack" size={50} />
       {#if !file}<span class="prompt">
           <span>{t('Перетащите сюда архив')}</span><span>{t('Архив мода')}</span>
         </span>{/if}
@@ -181,7 +182,7 @@
       min-height: 60px;
       flex-wrap: wrap;
     }
-    .archive img {
+    .archive :global(svg[data-icon='zip-stack']) {
       width: 40px;
       height: 40px;
     }

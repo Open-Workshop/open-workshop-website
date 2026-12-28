@@ -245,13 +245,13 @@
     onfocus={search}
     oninput={search}
   />
-  {#if selected !== undefined && !open}
-    <span class="selection" class:empty={!selected} aria-hidden="true">
-      {#if selected}
+  {#if selected !== undefined}
+    <span class="selection" class:empty={!selected || open} aria-hidden="true">
+      {#if selected && !open}
         <CardImage src={selected.logo || fallbackImage} thumbnail />
         <strong><AdultBadge adult={selected.adult} />{selected.name}</strong>
       {/if}
-      <Icon name="expand" size={16} />
+      <Icon name="expand" size={16} active={open} />
     </span>
   {/if}
   {#if open}<div

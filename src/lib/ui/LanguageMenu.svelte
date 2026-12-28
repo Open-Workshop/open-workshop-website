@@ -8,6 +8,7 @@
 
   const { t, current, choose } = useLanguage();
   const id = $props.id();
+  let selection = $state(0);
   let open = $state(false);
   let root: HTMLDivElement;
   let trigger = $state<HTMLButtonElement>();
@@ -20,6 +21,7 @@
     if (open && !root.contains(event.target as Node)) close();
   }
   function select(code: Language) {
+    if (code !== current()) selection++;
     choose(code, 'footer');
     close();
     trigger?.focus({ preventScroll: true });
@@ -80,9 +82,11 @@
     onclick={() => (open ? close() : focusChoice(languages.indexOf(current())))}
     onkeydown={keyboard}
   >
-    <LanguageFlag code={current()} />
+    {#key selection}<span class="flag" class:chosen={selection > 0}>
+        <LanguageFlag code={current()} />
+      </span>{/key}
     <span lang={languageTag[current()]}>{languageName[current()]}</span>
-    <span class="arrow"><Icon name="expand" size={15} /></span>
+    <span class="arrow"><Icon name="expand" active={open} size={15} /></span>
   </button>
   {#if open && trigger}
     <div
@@ -134,8 +138,38 @@
     display: flex;
     color: var(--muted);
   }
-  .toggle[aria-expanded='true'] .arrow {
-    transform: rotate(180deg);
+  .flag {
+    position: relative;
+    display: flex;
+  }
+  .chosen::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 -4px;
+    height: 2px;
+    background: currentColor;
+    border-radius: 2px;
+    opacity: 0;
+    animation: choose 420ms linear;
+  }
+  @keyframes choose {
+    0% {
+      transform: scaleX(0);
+      opacity: 0;
+    }
+    12% {
+      transform: scaleX(0);
+      opacity: 0.65;
+    }
+    49%,
+    80% {
+      transform: scaleX(1);
+      opacity: 1;
+    }
+    100% {
+      transform: scaleX(1);
+      opacity: 0;
+    }
   }
   .choices {
     position: fixed;
