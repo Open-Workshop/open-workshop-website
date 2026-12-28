@@ -341,13 +341,36 @@ with sync_playwright() as pw:
     writes = []
     page.on('request', lambda r: writes.append(r) if r.method == 'PUT' and r.url.endswith('/modpacks/1/mods') else None)
     assert not pack_button('Сохранить').is_enabled()
+    picker = page.locator('.picker')
+    assert page.locator('.editor-breadcrumbs a').nth(1).get_attribute('href') == '/?kind=modpack&game=2'
+    assert picker.locator('.totals').inner_text() == 'Нет изменений'
+    picker.locator('.changes').hover()
+    page.mouse.wheel(0, 360)
+    page.wait_for_function('window.scrollY > 0')
+    page.wait_for_function('''() => {
+        const rect = selector => document.querySelector(selector).getBoundingClientRect()
+        return rect('.editor-heading').bottom <= rect('.pack-nav').top + 1
+            && rect('.pack-nav').bottom <= rect('.picker .catalog-header').top + 1
+    }''')
+    page.evaluate('window.scrollTo(0, 0)')
+    hide = picker.locator('.filter-panel').get_by_role('checkbox', name='Скрыть добавленные')
+    hide.check()
+    assert picker.locator('.picker-filter-title .filter-count').inner_text() == '1'
+    assert picker.locator('.feed .remove').count() == 0
+    picker.locator('.picker-filter-title button').click()
+    assert not hide.is_checked()
+    picker.locator('.feed .remove').first.click()
+    page.locator('.graph footer').get_by_role('button', name='Отмена').click()
+    assert not pack_button('Сохранить').is_enabled()
+    pack_button('Подбор модов').click()
     page.locator('.health .repair').click()
     page.locator('.health .ok').wait_for()
     search = page.locator('.pack-search input')
     search.fill('Character Editor')
     page.wait_for_function("document.querySelectorAll('.picker .card').length===1")
     page.locator('.picker .add').click()
-    page.locator('.picker .recent').wait_for()
+    picker.locator('.feed .remove').wait_for()
+    assert picker.locator('.total').count() == 2
     pack_button('Состав и связи').click()
     page.wait_for_url('**?tab=composition')
     page.locator('.node.kept').wait_for()
@@ -379,7 +402,11 @@ with sync_playwright() as pw:
     assert '100' in page.locator('.graph .zoom').inner_text()
     page.keyboard.press('Shift+1')
     assert abs(plane.bounding_box()['x'] - before['x']) < 1
-    pack_button('Убрать из сборки').click()
+    assert not page.locator('.graph footer, .graph header').count()
+    page.locator('.legend').get_by_role('button', name='Вся сборка').click()
+    assert page.locator('.node').count() == 8
+    pack_button('Связанные моды').click()
+    page.locator('.order.selected .remove').click()
     assert page.locator('.node.removed').count()==3
     assert page.locator('.node.kept').count()==2
     pack_button('Убрать 3 мода').click()
@@ -399,8 +426,8 @@ with sync_playwright() as pw:
     assert 'Ancot Library' in rows.first.inner_text()
     pack_button('Отменить действие').click()
     assert 'Harmony' in rows.first.inner_text()
-    rows.nth(1).locator('.more').click()
-    pack_button('Выше').click()
+    assert not rows.locator('.more').count()
+    rows.nth(1).locator('.grip').press('ArrowUp')
     assert 'Vanilla Expanded Framework' in rows.first.inner_text()
     pack_button('Основное').click()
     page.get_by_role("textbox",name="Название").fill("My test pack")

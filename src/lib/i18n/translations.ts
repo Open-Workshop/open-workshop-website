@@ -1,7 +1,6 @@
 // Russian source text → English, Simplified Chinese. Numbered placeholders keep data out of translations.
 export const translations = {
   Подбор: ['Browse', '选择'],
-  'В модпаке': ['In modpack', '已在整合包中'],
   'В модпаке не останется модов.': ['The modpack will be empty.', '整合包将为空。'],
   'В модпаке пока нет модов': ['No mods in this modpack yet', '此整合包暂无模组'],
   'В черновике': ['Draft', '草稿'],
@@ -17,7 +16,8 @@ export const translations = {
   Выбран: ['Selected', '已选择'],
   'Выбран вручную': ['Added manually', '手动添加'],
   'Выбранная ветка': ['Selected branch', '所选分支'],
-  'Действия с модом «{0}»': ['Actions for “{0}”', '“{0}”的操作'],
+  'Нет изменений': ['No changes', '无更改'],
+  'Состав изменён': ['Mod list changed', '模组列表已更改'],
   'До изменений': ['Before changes', '更改前'],
   'Добавить в модпак': ['Add to modpack', '添加至整合包'],
   'Добавить в модпак «{0}»': ['Add “{0}” to modpack', '将“{0}”添加至整合包'],
@@ -71,7 +71,6 @@ export const translations = {
   'Повторить проверку': ['Check again', '重新检查'],
   'Подбор модов': ['Browse mods', '选择模组'],
   'Порядок загрузки': ['Load order', '加载顺序'],
-  Предпросмотр: ['Preview', '预览'],
   'Проверяем состав…': ['Checking modpack…', '正在检查整合包…'],
   'Размер архивов': ['Archive size', '压缩包大小'],
   Свернуть: ['Exit full screen', '退出全屏'],
@@ -484,8 +483,6 @@ export const translations = {
   'Состав модпака': ['Modpack contents', '整合包内容'],
   'Добавить мод': ['Add mod', '添加模组'],
   Автоматически: ['Automatic', '自动添加'],
-  Выше: ['Move up', '上移'],
-  Ниже: ['Move down', '下移'],
   Авторы: ['Authors', '作者'],
   'Изменения списка авторов вступят в силу после сохранения.': [
     'Changes to the author list take effect when you save.',

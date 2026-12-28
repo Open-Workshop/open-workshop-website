@@ -14,6 +14,15 @@ import {
   type Composition,
 } from './graph.ts';
 
+function sameComposition(left: Entry[], right: Entry[]) {
+  return (
+    left.length === right.length &&
+    left.every(
+      (item, index) => item.id === right[index].id && item.auto_added === right[index].auto_added,
+    )
+  );
+}
+
 function empty(items: Entry[] = []): Composition {
   return { items, edges: [], missing: [], conflicts: [] };
 }
@@ -103,6 +112,7 @@ export class PackDraft {
   selected = $state<number | null>(null);
   items = $derived(this.current.items);
   byId = $derived(new Map(this.items.map((m) => [m.id, m])));
+  changed = $derived(!sameComposition(this.items, this.original));
   originalIds = $derived(new Set(this.original.map((m) => m.id)));
   parents = $derived(connections(this.current.edges, true));
   dependencies = $derived(connections(this.current.edges));
@@ -186,12 +196,7 @@ export class PackDraft {
     }
   }
   commit(next: Composition) {
-    if (
-      next.items.length === this.items.length &&
-      next.items.every(
-        (m, i) => m.id === this.items[i].id && m.auto_added === this.items[i].auto_added,
-      )
-    ) {
+    if (sameComposition(next.items, this.items)) {
       this.review = null;
       this.removal = null;
       this.current = next;
@@ -277,6 +282,9 @@ export class PackDraft {
       if (next.conflicts.length) this.review = next;
       else this.commit(next);
     }
+  }
+  previewRemoval(id: number) {
+    this.selected = this.removal = id;
   }
   async remove() {
     if (this.pending || this.removal === null) return;

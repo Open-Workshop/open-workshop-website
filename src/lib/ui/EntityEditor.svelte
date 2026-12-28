@@ -16,6 +16,7 @@
   import { goto, beforeNavigate } from '$app/navigation';
   import { guardUnsavedChanges } from './unsaved-changes.ts';
   import { page } from '$app/state';
+  import { scrollY } from 'svelte/reactivity/window';
   import { onMount, onDestroy, untrack } from 'svelte';
   import CatalogCardView from '#lib/catalog/CatalogCard.svelte';
   import CatalogPreviewOverlay from '#lib/catalog/CatalogPreviewOverlay.svelte';
@@ -211,6 +212,7 @@
   let tab = $derived(
     tabs.some(([key]) => key === requestedTab) ? requestedTab! : canBuild ? 'pick' : 'general',
   );
+  const building = $derived(canBuild && (tab === 'pick' || tab === 'composition'));
   async function switchTab(key: string) {
     if (busy || tagsBusy || key === tab) return;
     if (!errorMessage) message = '';
@@ -991,12 +993,15 @@
 <main
   class="content-width"
   class:pack-editor={!!pack}
-  class:building={canBuild && (tab === 'pick' || tab === 'composition')}
+  class:building
+  style:--page-scroll={building ? (scrollY.current ?? 0) + 'px' : undefined}
 >
   <div class="breadcrumbs editor-breadcrumbs">
-    <a href="/">{t('Каталог')}</a><span>›</span><a href={link}>{data.entity.name}</a><span>
-      ›
-    </span>{t('Редактирование')}
+    <a href="/">{t('Каталог')}</a><span>›</span>
+    {#if pack && data.game}
+      <a href={'/?kind=modpack&game=' + data.game.id}>{data.game.name}</a><span>›</span>
+    {/if}
+    <a href={link}>{data.entity.name}</a><span>›</span>{t('Редактирование')}
   </div>
   <div class="split-heading editor-heading">
     <div>
@@ -1007,7 +1012,6 @@
             ? t('Редактор модпака')
             : t('Редактор мода')}
       </h1>
-      {#if pack && data.game}<span class="game-name">{data.game.name}</span>{/if}
     </div>
     <div class="editor-buttons" use:observeSave>
       {#if canBuild}
@@ -2210,15 +2214,22 @@
   .pack-editor {
     --side: clamp(16px, 2vw, 32px);
     max-width: none;
-    padding: 12px 0 0;
+    --crumb-padding: 12px;
+    --crumb-height: 20px;
+    padding: var(--crumb-padding) 0 0;
     --builder-height: 100%;
   }
   .pack-editor .editor-breadcrumbs {
     padding-inline: var(--side);
     margin: 0;
-    height: 20px;
+    height: var(--crumb-height);
     flex-wrap: nowrap;
     overflow: hidden;
+  }
+  .pack-editor .editor-breadcrumbs a:not(:first-child) {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .pack-editor .editor-heading {
     padding: 9px var(--side);
@@ -2227,7 +2238,6 @@
     min-height: 58px;
     align-items: center;
   }
-  .pack-editor .editor-heading > div:first-child,
   .delete-header {
     display: flex;
     align-items: center;
@@ -2255,8 +2265,20 @@
   .pack-editor.building {
     display: flex;
     flex-direction: column;
-    height: calc(var(--ui-viewport-height) - 54px);
-    min-height: 480px;
+    --builder-height-available: calc(var(--ui-viewport-height) - 54px);
+    --builder-min-height: 480px;
+    height: var(--builder-height-available);
+    min-height: var(--builder-min-height);
+  }
+  /* Keep the title, tabs and tools together as the footer comes into view.
+     On short screens let the entire stack scroll once the workspace reaches its minimum. */
+  .pack-editor.building .editor-heading {
+    position: static;
+    margin-top: clamp(
+      0px,
+      calc(var(--page-scroll) / var(--ui-scale) - var(--crumb-height) - var(--crumb-padding)),
+      var(--builder-height-available) - var(--builder-min-height)
+    );
   }
   .pack-editor.building .editor-layout {
     flex: 1;
@@ -2375,14 +2397,8 @@
     height: 6px;
     background: #edc681;
   }
-  .game-name,
   .health {
     color: var(--muted);
-  }
-  .game-name {
-    font-size: 18px;
-  }
-  .health {
     margin-left: auto;
   }
   .ok {
@@ -2409,8 +2425,7 @@
     .pack-editor .editor-buttons button {
       min-width: 0;
     }
-    .unsaved,
-    .game-name {
+    .unsaved {
       display: none;
     }
   }
@@ -2428,7 +2443,8 @@
   @media (max-width: 912px) {
     .pack-editor {
       --side: 12px;
-      padding-top: 0;
+      --crumb-padding: 0px;
+      --crumb-height: 0px;
     }
     .pack-editor .editor-heading {
       gap: 5px;
@@ -2476,8 +2492,8 @@
       border-bottom: 0;
     }
     .pack-editor.building {
-      height: calc(var(--ui-viewport-height) - 51px);
-      min-height: 400px;
+      --builder-height-available: calc(var(--ui-viewport-height) - 51px);
+      --builder-min-height: 400px;
     }
     .pack-editor .health span {
       font-size: 12px;

@@ -83,8 +83,7 @@
       : [...batch, card];
   }
   function remove(id: number) {
-    draft.selected = id;
-    draft.removal = id;
+    draft.previewRemoval(id);
     showComposition();
   }
   function groups() {
@@ -107,25 +106,19 @@
 {#snippet action(card: CatalogCard)}
   {@const included = draft.byId.has(card.id)}
   {@const chosen = batch.some((m) => m.id === card.id)}
-  {#if included}
-    <span class="badge" class:recent={!draft.originalIds.has(card.id)}>
-      {#if mobile.current}<Icon name="check" />{/if}<span>
-        {draft.originalIds.has(card.id) ? t('В модпаке') : t('Добавлен')}
-      </span>
-    </span>
-  {:else}
-    <button
-      class="add"
-      class:chosen
-      disabled={draft.pending || draft.failed}
-      aria-label={t('Добавить в модпак «{0}»', card.name)}
-      aria-pressed={mobile.current ? chosen : undefined}
-      title={t('Добавить в модпак')}
-      onclick={() => toggle(card)}
-    >
-      <Icon name={chosen ? 'check' : 'plus'} />
-    </button>
-  {/if}
+  <button
+    class="pick-toggle"
+    class:remove={included}
+    class:add={!included}
+    class:chosen={!included && chosen}
+    disabled={draft.pending || draft.failed || draft.removal !== null}
+    aria-label={included ? t('Убрать «{0}»', card.name) : t('Добавить в модпак «{0}»', card.name)}
+    aria-pressed={!included && mobile.current ? chosen : undefined}
+    title={included ? t('Убрать из сборки') : t('Добавить в модпак')}
+    onclick={() => (included ? remove(card.id) : toggle(card))}
+  >
+    <Icon name={included ? 'close' : chosen ? 'check' : 'plus'} />
+  </button>
 {/snippet}
 
 {#snippet totals(items: Entry[], label: string)}
@@ -165,7 +158,7 @@
           <div class="item">
             <PackItem {item} detail={formatSize(item.sizeDirect)} /><button
               class="quiet"
-              disabled={draft.pending}
+              disabled={draft.pending || draft.failed || draft.removal !== null}
               aria-label={t('Убрать «{0}»', item.name)}
               onclick={() => remove(item.id)}
             >
@@ -202,10 +195,14 @@
           </div>{/each}{/if}
     </div>
     <div class="totals">
-      {@render totals(draft.original, t('До изменений'))}{@render totals(
-        draft.items,
-        t('В черновике'),
-      )}
+      {#if !draft.changed}
+        <span class="muted">{t('Нет изменений')}</span>
+      {:else if !added.length && !removed.length}
+        <span>{t('Состав изменён')}</span>
+      {:else}
+        {@render totals(draft.original, t('До изменений'))}
+        {@render totals(draft.items, t('В черновике'))}
+      {/if}
     </div>
   </aside>
   {#if mobile.current || batch.length}
@@ -232,37 +229,41 @@
   }
   .feed {
     container-type: size;
+    --feed-fade: 44px;
+  }
+  .feed::after {
+    content: '';
+    display: block;
+    position: sticky;
+    bottom: 0;
+    height: var(--feed-fade);
+    background: linear-gradient(transparent, var(--background));
+    pointer-events: none;
+    z-index: 3;
   }
   .feed,
   .changes {
     overflow: auto;
     scrollbar-width: thin;
     min-width: 0;
-    overscroll-behavior: contain;
   }
-  .badge,
-  .add {
-    font-size: 13px;
-    font-weight: 700;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+  .pick-toggle {
     height: 32px;
-    border-radius: 4px;
-    padding: 0 12px;
-    color: #b1e0c3;
-    background: #152b23;
-  }
-  .badge.recent {
-    background: #1b304a;
-    color: #b6d6ff;
-  }
-  .add {
     padding: 0;
     width: 34px;
     background: #111418ee;
     border-color: #ffffff30;
     color: #fff;
+  }
+  .pick-toggle.remove {
+    color: #b1e0c3;
+    background: #152b23;
+    border-color: #b1e0c344;
+  }
+  .pick-toggle.remove:hover:enabled {
+    color: var(--danger);
+    background: #392327;
+    border-color: var(--danger);
   }
   .add:hover:enabled,
   .add.chosen {
@@ -399,14 +400,6 @@
       grid-template-rows: minmax(0, 1fr) auto;
     }
     aside {
-      display: none;
-    }
-    .badge {
-      padding: 0;
-      width: 34px;
-      background: none;
-    }
-    .badge span {
       display: none;
     }
     .mobile-actions button {

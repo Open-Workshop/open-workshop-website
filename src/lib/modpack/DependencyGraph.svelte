@@ -225,27 +225,6 @@
 
 <svelte:document onfullscreenchange={() => (expanded = document.fullscreenElement === frame)} />
 <div class="graph" bind:this={frame}>
-  <header>
-    <h2>{preview ? t('Что изменится при удалении') : t('Связи модов')}</h2>
-    {#if preview}<span class="muted">{t('Предпросмотр')}</span>
-    {:else}
-      <div class="switch">
-        <button class:active={!whole} aria-pressed={!whole} onclick={() => (whole = false)}>
-          {t('Связанные моды')}
-        </button>
-        <button class:active={whole} aria-pressed={whole} onclick={() => (whole = true)}>
-          {t('Вся сборка')}
-        </button>
-      </div>
-    {/if}
-    {#if typeof document !== 'undefined' && document.fullscreenEnabled}<button
-        aria-label={expanded ? t('Свернуть') : t('На весь экран')}
-        title={expanded ? t('Свернуть') : t('На весь экран')}
-        onclick={fullscreen}
-      >
-        <Icon name={expanded ? 'close' : 'fullscreen'} size={16} />
-      </button>{/if}
-  </header>
   <span hidden id="canvas-help">{t('Тяните для перемещения, крутите колесо для масштаба.')}</span>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (the canvas action handles keyboard pan, zoom and fit) -->
   <div
@@ -323,40 +302,59 @@
     {:else}
       <span class="own">{t('Выбранная ветка')}</span><span class="kept">
         {t('Общие зависимости')}
-      </span><span class="other">{t('Связанные моды')}</span>
+      </span>
     {/if}
-    <div class="zoom">
-      <button
-        title={t('Уменьшить') + ' (−)'}
-        disabled={view.scale <= minScale}
-        aria-label={t('Уменьшить')}
-        onclick={() => move(1 / 1.25)}
-      >
-        <Icon name="minus" size={14} />
-      </button>
-      <button class="quiet" title={t('Масштаб 100%') + ' (0)'} onclick={reset}>
-        {Math.round(view.scale * 100) || '<1'} %
-      </button>
-      <button
-        title={t('Увеличить') + ' (+)'}
-        disabled={view.scale >= maxScale}
-        aria-label={t('Увеличить')}
-        onclick={() => move(1.25)}
-      >
-        <Icon name="plus" size={14} />
-      </button>
-      <button
-        class="fit"
-        title={t('Вписать схему') + ' (Shift + 1)'}
-        aria-label={t('Вписать схему')}
-        onclick={fitAll}
-      >
-        <Icon name="fit" size={16} />
-      </button>
+    <div class="tools">
+      {#if !preview}
+        <div class="switch">
+          <button class:active={!whole} aria-pressed={!whole} onclick={() => (whole = false)}>
+            {t('Связанные моды')}
+          </button>
+          <button class:active={whole} aria-pressed={whole} onclick={() => (whole = true)}>
+            {t('Вся сборка')}
+          </button>
+        </div>
+      {/if}
+      <div class="zoom">
+        <button
+          title={t('Уменьшить') + ' (−)'}
+          disabled={view.scale <= minScale}
+          aria-label={t('Уменьшить')}
+          onclick={() => move(1 / 1.25)}
+        >
+          <Icon name="minus" size={14} />
+        </button>
+        <button class="quiet" title={t('Масштаб 100%') + ' (0)'} onclick={reset}>
+          {Math.round(view.scale * 100) || '<1'} %
+        </button>
+        <button
+          title={t('Увеличить') + ' (+)'}
+          disabled={view.scale >= maxScale}
+          aria-label={t('Увеличить')}
+          onclick={() => move(1.25)}
+        >
+          <Icon name="plus" size={14} />
+        </button>
+        <button
+          class="fit"
+          title={t('Вписать схему') + ' (Shift + 1)'}
+          aria-label={t('Вписать схему')}
+          onclick={fitAll}
+        >
+          <Icon name="fit" size={16} />
+        </button>
+      </div>
+      {#if typeof document !== 'undefined' && document.fullscreenEnabled}<button
+          aria-label={expanded ? t('Свернуть') : t('На весь экран')}
+          title={expanded ? t('Свернуть') : t('На весь экран')}
+          onclick={fullscreen}
+        >
+          <Icon name={expanded ? 'close' : 'fullscreen'} size={16} />
+        </button>{/if}
     </div>
   </div>
-  <footer>
-    {#if preview}
+  {#if preview}
+    <footer>
       <div>
         <strong>
           {t('Освободится {0}', formatSize(bytes(draft.items) - bytes(draft.remaining)))}
@@ -375,23 +373,8 @@
         {count}
         {plural(count, t('мод'), t('мода'), t('модов'))}
       </button>
-    {:else}
-      {@const deps = draft.items.filter((m) => related.own.has(m.id) && m.id !== active.id)}
-      <PackItem
-        item={active}
-        detail={t('Зависимости') +
-          ': ' +
-          deps.length +
-          ' · ' +
-          t('Уже в модпаке') +
-          ': ' +
-          deps.filter((m) => draft.originalIds.has(m.id)).length}
-      />
-      <button disabled={draft.pending || draft.failed} onclick={() => (draft.removal = active.id)}>
-        <Icon name="minus" size={15} />{t('Убрать из сборки')}
-      </button>
-    {/if}
-  </footer>
+    </footer>
+  {/if}
 </div>
 
 <style>
@@ -399,13 +382,13 @@
     min-width: 0;
     min-height: 0;
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: minmax(0, 1fr) auto auto;
     background: var(--background);
   }
   .graph:fullscreen {
     padding: 24px;
   }
-  header,
+  .tools,
   footer,
   .legend,
   .switch,
@@ -414,16 +397,12 @@
     align-items: center;
     gap: 10px;
   }
-  header {
-    margin-bottom: 12px;
+  .tools {
+    margin-left: auto;
     flex-wrap: wrap;
+    justify-content: flex-end;
   }
-  h2 {
-    font-size: 19px;
-    margin: 0 auto 0 0;
-  }
-  header button,
-  .zoom button {
+  .tools button {
     font-size: 13px;
     padding: 6px 9px;
   }
@@ -543,7 +522,6 @@
     background: currentColor;
     border-radius: 50%;
   }
-  .zoom,
   .legend b {
     margin-left: auto;
   }
@@ -552,7 +530,8 @@
     font-variant-numeric: tabular-nums;
     border-color: transparent;
   }
-  .zoom button {
+  .zoom button,
+  .tools > button {
     min-width: 28px;
     height: 28px;
     padding: 5px;
@@ -566,9 +545,6 @@
   footer > :first-child {
     margin-right: auto;
     min-width: 0;
-  }
-  footer > button:first-of-type {
-    margin-left: auto;
   }
   footer button {
     flex: none;

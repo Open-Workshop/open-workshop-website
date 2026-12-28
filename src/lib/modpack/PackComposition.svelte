@@ -17,7 +17,6 @@
     if (!manual.length && auto.length && mode === 'manual') mode = 'auto';
     else if (!auto.length && manual.length && mode === 'auto') mode = 'manual';
   });
-  let menu = $state<number | null>(null);
   let dragged = $state<number | null>(null);
   let target = $state<number | null>(null);
   let list = $state<HTMLElement>();
@@ -43,7 +42,6 @@
   });
   function choose(id: number) {
     draft.selected = id;
-    menu = null;
     expanded = mobile.current;
     const item = draft.byId.get(id);
     if (item && !rows.includes(item)) {
@@ -65,7 +63,6 @@
         id,
         draft.items.findIndex((m) => m.id === other),
       );
-    menu = null;
   }
   function drag(event: PointerEvent) {
     if (dragged === null || !list) return;
@@ -84,14 +81,8 @@
 </script>
 
 <svelte:window
-  onpointerdown={(e) => {
-    if (!(e.target as HTMLElement)?.closest('[data-order]')) menu = null;
-  }}
   onkeydown={(e) => {
-    if (e.key === 'Escape') {
-      menu = null;
-      finish();
-    }
+    if (e.key === 'Escape') finish();
   }}
 />
 <div class="composition">
@@ -137,7 +128,7 @@
         <p>{t('Всего с зависимостями')} <b>{formatSize(bytes([active, ...deps]))}</b></p>
         <button
           disabled={draft.pending || draft.failed}
-          onclick={() => (draft.removal = active.id)}
+          onclick={() => draft.previewRemoval(active.id)}
         >
           <Icon name="minus" />{t('Убрать из состава')}
         </button>
@@ -166,14 +157,6 @@
             {formatSize(bytes(draft.items))}
           </span>
         </div>{/if}
-      <label class="find">
-        <Icon name="search" size={17} /><input
-          type="search"
-          placeholder={t('Найти в составе')}
-          aria-label={t('Найти в составе')}
-          bind:value={query}
-        />
-      </label>
       <div class="split">
         <b>{t('Порядок загрузки')}</b>
         <select aria-label={t('Порядок загрузки')} bind:value={mode} disabled={!!query}>
@@ -182,6 +165,14 @@
           <option value="all">{t('Все')} · {draft.items.length}</option>
         </select>
       </div>
+      <label class="find">
+        <Icon name="search" size={17} /><input
+          type="search"
+          placeholder={t('Найти в составе')}
+          aria-label={t('Найти в составе')}
+          bind:value={query}
+        />
+      </label>
       <div class="rows" bind:this={list}>
         {#each rows as item, index (item.id)}
           {@const dependencies = draft.dependencies.get(item.id)?.length ?? 0}
@@ -212,9 +203,6 @@
                   move(item.id, rows[index + (e.key === 'ArrowUp' ? -1 : 1)]?.id);
                 }
               }}
-              onclick={(e) => {
-                if (!e.detail) menu = item.id;
-              }}
             >
               <Icon name="grip" size={17} />
             </button>
@@ -224,7 +212,6 @@
               disabled={draft.removal !== null}
               onclick={() => locate(item.id)}
             >
-              <span>{query ? draft.items.indexOf(item) + 1 : index + 1}</span>
               <PackItem
                 {item}
                 detail={dependencies
@@ -237,46 +224,14 @@
               />
             </button>
             <button
-              class="more"
-              aria-expanded={menu === item.id}
-              aria-label={t('Действия с модом «{0}»', item.name)}
-              disabled={draft.pending || draft.removal !== null}
-              onclick={() => (menu = menu === item.id ? null : item.id)}
+              class="remove"
+              aria-label={t('Убрать «{0}»', item.name)}
+              title={t('Убрать из сборки')}
+              disabled={draft.pending || draft.failed || draft.removal !== null}
+              onclick={() => draft.previewRemoval(item.id)}
             >
-              <Icon name="more" size={17} />
+              <Icon name="minus" size={17} />
             </button>
-            {#if menu === item.id}
-              <div class="actions">
-                <button
-                  aria-label={t('Выше')}
-                  title={t('Выше')}
-                  disabled={index === 0 || !!query}
-                  onclick={() => move(item.id, rows[index - 1]?.id)}
-                >
-                  <Icon name="arrow-up" />
-                </button>
-                <button
-                  aria-label={t('Ниже')}
-                  title={t('Ниже')}
-                  disabled={index === rows.length - 1 || !!query}
-                  onclick={() => move(item.id, rows[index + 1]?.id)}
-                >
-                  <Icon name="arrow-down" />
-                </button>
-                <button
-                  class="danger"
-                  aria-label={t('Убрать из сборки')}
-                  title={t('Убрать из сборки')}
-                  disabled={draft.failed}
-                  onclick={() => {
-                    menu = null;
-                    draft.selected = draft.removal = item.id;
-                  }}
-                >
-                  <Icon name="minus" />
-                </button>
-              </div>
-            {/if}
           </div>
         {:else}<p class="muted">{t('Ничего не найдено')}</p>{/each}
       </div>
@@ -306,10 +261,9 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
-    border-right: 1px solid var(--border);
-    padding-right: 20px;
   }
   .find {
+    margin-bottom: 12px;
     position: relative;
     display: flex;
     align-items: center;
@@ -330,7 +284,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 4px;
-    padding-block: 12px;
+    padding-bottom: 12px;
   }
   .split select {
     min-width: 0;
@@ -352,7 +306,6 @@
     border-top: 1px solid var(--border);
     display: flex;
     align-items: center;
-    position: relative;
     --thumb: 32px;
     --name-size: 13px;
   }
@@ -383,30 +336,14 @@
     justify-content: flex-start;
     flex: 1;
     min-width: 0;
-    gap: 9px;
     color: var(--text);
     min-height: 48px;
   }
-  .row span {
-    font-size: 12px;
-    color: var(--muted);
-    min-width: 14px;
-    text-align: right;
+  .order .remove {
+    padding-inline: 8px;
   }
-  .more {
-    margin-left: auto;
-  }
-  .actions {
-    position: absolute;
-    right: 28px;
-    display: flex;
-    gap: 4px;
-    background: var(--surface);
-    padding: 3px;
-    border-radius: 4px;
-  }
-  .actions button {
-    padding: 6px;
+  .order .remove:hover:enabled {
+    color: var(--danger);
   }
   .details {
     overflow: auto;
@@ -441,9 +378,6 @@
       gap: 14px;
       padding-block: 12px;
     }
-    section {
-      padding-right: 12px;
-    }
     .split {
       font-size: 13px;
     }
@@ -455,10 +389,6 @@
     .composition {
       grid-template-columns: 100%;
       padding-top: 0;
-    }
-    section {
-      border: 0;
-      padding: 0;
     }
     .rows {
       margin-bottom: 8px;

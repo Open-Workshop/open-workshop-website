@@ -54,9 +54,9 @@
   }
   function clearPicker(clearSearch = false) {
     if (!picker) return;
+    hideAdded = false;
     if (clearSearch) {
       term = '';
-      hideAdded = false;
       clearTimeout(debounce);
     }
     void picker.change(new URL(resetLink(clearSearch), picker.url));
@@ -68,6 +68,7 @@
       data.query.excludedDependencies.length +
       data.query.excludedConflicts.length +
       data.query.genres.length +
+      Number(hideAdded) +
       Number(data.query.independent) +
       Number(data.query.adult !== 0) +
       Number(data.query.gameType !== 'all') +
@@ -467,7 +468,10 @@
   function measureColumns(node: HTMLElement) {
     const measure = () => {
       if (!node.clientWidth) return;
-      masonryColumns = getComputedStyle(node).gridTemplateColumns.split(' ').filter(Boolean).length;
+      // Ignore implicit tracks left by items assigned to columns before the grid narrowed.
+      masonryColumns = getComputedStyle(node)
+        .gridTemplateColumns.split(' ')
+        .filter((track) => parseFloat(track) > 0).length;
     };
     measure();
     let frame = 0;
@@ -503,7 +507,7 @@
   }
 </script>
 
-{#snippet filters()}
+{#snippet filterHeading()}
   <div class="filter-head">
     <strong>
       {t('Фильтры')}{#if activeFilters}
@@ -512,6 +516,9 @@
         {t('Сбросить')}
       </button>{:else}<a class="action quiet" href={resetLink()}>{t('Сбросить')}</a>{/if}
   </div>
+{/snippet}
+{#snippet filters(inSheet = false)}
+  {#if !picker || inSheet}{@render filterHeading()}{/if}
   {#if data.query.kind === 'game'}
     <label class="form-field">
       <span>{t('Тип')}</span><select
@@ -545,6 +552,11 @@
         {t('Только 18+')}
       </option>
     </select>
+    {#if picker}
+      <label class="check">
+        <input type="checkbox" bind:checked={hideAdded} />{t('Скрыть добавленные')}
+      </label>
+    {/if}
     {#if data.query.author}<label class="check">
         <input
           type="checkbox"
@@ -701,9 +713,7 @@
 {/snippet}
 <section class="catalog-header" class:embedded={!!picker} bind:this={catalogHeader}>
   {#if picker}
-    <label class="check hide-added">
-      <input type="checkbox" bind:checked={hideAdded} />{t('Скрыть добавленные')}
-    </label>
+    <div class="picker-filter-title">{@render filterHeading()}</div>
     <div class="pack-search">
       <Icon name="search" /><input
         type="search"
@@ -915,7 +925,7 @@
     initiallyExpanded
     onClose={closeFilters}
   >
-    {@render filters()}
+    {@render filters(true)}
     {#snippet footer(dismiss)}
       <button class="primary filter-results" onclick={dismiss}>{t('Показать результаты')}</button>
     {/snippet}
@@ -974,7 +984,8 @@
     align-items: center;
     gap: 6px;
   }
-  .filters .filter-head strong {
+  .filters .filter-head strong,
+  .picker-filter-title .filter-head strong {
     font-size: 14px;
   }
   .filters .check {
@@ -1169,6 +1180,7 @@
   .masonry {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(204px, 48%), 1fr));
+    grid-auto-columns: 0;
     grid-auto-rows: 5px;
     column-gap: 9px;
     align-items: start;
@@ -1525,10 +1537,11 @@
   .embedded .filter-panel {
     top: 60px;
     max-height: calc(100cqh - 60px);
+    padding-bottom: var(--feed-fade);
     overflow-y: auto;
     scrollbar-width: thin;
   }
-  .hide-added {
+  .picker-filter-title {
     flex: 0 0 var(--filter-width);
     padding-inline: 16px;
   }
@@ -1577,22 +1590,6 @@
       .embedded.catalog-body .masonry {
         grid-template-columns: minmax(0, 1fr);
       }
-      .embedded .hide-added {
-        font-size: 12px;
-      }
-      .embedded.catalog-header {
-        flex-wrap: wrap;
-        height: auto;
-        gap: 4px;
-        padding: 8px;
-      }
-      .embedded .catalog-controls {
-        margin-left: auto;
-      }
-      .embedded .filter-panel {
-        top: 94px;
-        max-height: calc(100cqh - 94px);
-      }
     }
   }
   @media (min-width: 913px) and (max-width: 1180px) {
@@ -1600,11 +1597,11 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .embedded .sort select {
-      width: 98px !important;
+      width: 112px !important;
     }
-    .embedded .hide-added {
-      font-size: 13px;
-      padding: 0 8px;
+    .embedded .picker-filter-title,
+    .embedded .filter-panel {
+      padding-inline: 10px;
     }
     .embedded {
       --filter-width: 175px;
@@ -1643,22 +1640,22 @@
       gap: 5px;
       padding: 8px 12px;
     }
+    .embedded .picker-filter-title {
+      display: none;
+    }
+    .embedded .pack-search {
+      grid-column: 1 / -1;
+    }
     .embedded .filter-button {
-      grid-row: 1;
+      grid-row: 2;
       grid-column: 2;
       margin: 0;
-    }
-    .embedded .hide-added {
-      grid-row: 2;
-      grid-column: 1;
-      padding: 0;
-      font-size: 13px;
     }
     .embedded .sort {
       grid-row: 2;
-      grid-column: 2;
+      grid-column: 1;
       margin: 0;
-      justify-self: end;
+      justify-self: start;
     }
     .embedded .view-switch {
       display: none;
