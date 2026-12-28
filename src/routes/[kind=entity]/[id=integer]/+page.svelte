@@ -8,6 +8,9 @@
 </script>
 
 <svelte:head>
+  {#if data.ageRequired || data.card.adult}
+    <meta name="rating" content="adult" />
+  {/if}
   {#if data.ageRequired}
     <title>{t('Контент 18+')} · Open Workshop</title>
   {:else}

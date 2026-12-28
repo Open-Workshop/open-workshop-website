@@ -1,4 +1,4 @@
-import { ageConfirmed } from '#lib/age.ts';
+import { canShowAdult } from '#lib/age.ts';
 import { error } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { CatalogKind, Entity, Mod, Modpack, Resource, CatalogCard } from '#lib/api/types.ts';
@@ -90,7 +90,11 @@ async function readEntity(event: RequestEvent, kind: CatalogKind, id: number) {
 // Stop here before fetching related data or serializing any adult material into the page.
 export async function loadEntityPage(event: RequestEvent, kind: CatalogKind, id: number) {
   const source = await readEntity(event, kind, id);
-  if ('adult' in source.entity && source.entity.adult && !ageConfirmed(event.cookies))
+  if (
+    'adult' in source.entity &&
+    source.entity.adult &&
+    !canShowAdult(event.locals.crawler.indexPublic, source.entity.public, event.cookies)
+  )
     return { ageRequired: true as const };
   return { ageRequired: false as const, ...(await loadEntity(event, kind, id, source)) };
 }

@@ -12,6 +12,7 @@ interface Tracker {
 let tracker: Tracker | undefined;
 let pending: [string, Props][] = [];
 let started = false;
+let disabled = false;
 const experimentKey = 'ow_website_ui_202612';
 function uiAssignment() {
   if (typeof document === 'undefined') return;
@@ -38,6 +39,7 @@ export function trackLanguageChoice(from: Language, to: Language, picker: Langua
   });
 }
 function send(name: string, properties: Props) {
+  if (disabled) return;
   if (tracker) {
     try {
       tracker.event(name, properties);
@@ -88,7 +90,11 @@ function applyIdentity(session: Session) {
   }
 }
 export function initAnalytics(config: PublicConfig, session: Session) {
-  if (config.analyticsSiteId === 'disabled') return;
+  disabled = config.analyticsSiteId === 'disabled';
+  if (disabled) {
+    pending = [];
+    return;
+  }
   currentSession = session;
   applyIdentity(session);
   if (started) return;

@@ -3,6 +3,7 @@ import { languageCookie, languageTag, selectLanguage } from '#lib/i18n/locale.ts
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { redirect } from '@sveltejs/kit';
 import { loadSession } from '#lib/server/session.server.ts';
+import { crawlerPolicy } from '#lib/server/crawler.server.ts';
 import { config } from '#lib/server/config.server.ts';
 import { logs, metrics, SpanStatusCode } from '@opentelemetry/api';
 import { requestTrace } from '#lib/server/request-trace.server.ts';
@@ -20,6 +21,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   );
   event.locals.language = language;
   event.locals.languageConfirmed = confirmed;
+  event.locals.crawler = crawlerPolicy(event.request.headers);
   const path = event.url.pathname;
   if (path === '/index' || path === '/index.html') redirect(308, '/' + event.url.search);
   if (path.endsWith('.html') && path !== '/index.html')

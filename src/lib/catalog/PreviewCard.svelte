@@ -4,7 +4,8 @@
 </script>
 
 <script lang="ts">
-  import { ageConfirmed } from '#lib/age.ts';
+  import { canShowAdult } from '#lib/age.ts';
+  import { page } from '$app/state';
   import AgeConfirmation from '#lib/ui/AgeConfirmation.svelte';
   import { invalidateAll } from '$app/navigation';
   import { on } from 'svelte/events';
@@ -42,7 +43,7 @@
 
   function toggle(target: HTMLElement) {
     trigger = target;
-    if (!expanded && card.adult && !ageConfirmed()) {
+    if (!expanded && card.adult && !canShowAdult(page.data.indexPublic, card.visibility)) {
       selected = null;
       needsAge = true;
       return;

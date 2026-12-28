@@ -1,7 +1,7 @@
 <script lang="ts">
   import AgeConfirmation from '#lib/ui/AgeConfirmation.svelte';
   import AdultBadge from '#lib/ui/AdultBadge.svelte';
-  import { ageConfirmed } from '#lib/age.ts';
+  import { canShowAdult } from '#lib/age.ts';
   import { localizedName } from '#lib/tag-groups.ts';
   import { useLanguage } from '#lib/i18n/context.ts';
   import type { CatalogCard, CatalogKind, M, Session } from '#lib/api/types.ts';
@@ -210,7 +210,7 @@
   let requestedAdult = $state<string | null>(null);
   function changeAdult(input: HTMLSelectElement) {
     const value = input.value;
-    if (value !== '0' && !ageConfirmed()) {
+    if (value !== '0' && !canShowAdult(page.data.indexPublic && !data.query.showNotPublic, 0)) {
       input.value = String(data.query.adult);
       requestedAdult = value;
       return;

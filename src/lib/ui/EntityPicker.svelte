@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { ageConfirmed } from '#lib/age.ts';
+  import { canShowAdult } from '#lib/age.ts';
+  import { page } from '$app/state';
   import AdultBadge from '#lib/ui/AdultBadge.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
   import { placePopup } from './anchored-popup';
@@ -46,14 +47,20 @@
   };
   let results = $state<Picked[]>([]);
   function withLogo(
-    items: { id: number; name: string; adult?: boolean; resources?: Resource[] | null }[],
+    items: {
+      id: number;
+      name: string;
+      adult?: boolean;
+      public?: number;
+      resources?: Resource[] | null;
+    }[],
   ): Picked[] {
     return items.map((item) => ({
       id: item.id,
       name: item.name,
       adult: item.adult,
       logo:
-        item.adult && !ageConfirmed()
+        item.adult && !canShowAdult(page.data.indexPublic, item.public)
           ? fallbackImage
           : item.resources?.find((r) => r.type === 'logo')?.url || fallbackImage,
     }));

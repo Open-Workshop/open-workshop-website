@@ -1,4 +1,4 @@
-import { ageConfirmed } from '#lib/age.ts';
+import { canShowAdult } from '#lib/age.ts';
 import { listGenres } from './genres.server.ts';
 import type { RequestEvent } from '@sveltejs/kit';
 import type {
@@ -28,7 +28,8 @@ export function toCard(
   const game = kind === 'game' ? (entity as Game) : null;
   const common = entity as M['ModRead'] | M['ModpackRead'];
   const adult = !game && common.adult === true;
-  const hidePreview = adult && !ageConfirmed(event.cookies);
+  const hidePreview =
+    adult && !canShowAdult(event.locals.crawler.indexPublic, common.public, event.cookies);
   const shortDescription = hidePreview ? '' : (entity.short_description ?? '');
   return {
     adult,
@@ -56,7 +57,9 @@ export async function fetchCatalog(
   const params = parseCatalog(event.url.searchParams, authorId, forcedKind);
   const { manager } = requestClients(event);
   const pendingAdult =
-    params.kind !== 'game' && params.adult !== 0 && !ageConfirmed(event.cookies)
+    params.kind !== 'game' &&
+    params.adult !== 0 &&
+    !canShowAdult(event.locals.crawler.indexPublic && !params.showNotPublic, 0, event.cookies)
       ? params.adult
       : null;
   if (pendingAdult !== null) {
@@ -210,13 +213,16 @@ export async function fetchCatalogFilters(
   };
 }
 
-export function modOption({ id, name, resources, adult }: M['ModRead'], event: RequestEvent) {
+export function modOption(
+  { id, name, resources, adult, public: visibility }: M['ModRead'],
+  event: RequestEvent,
+) {
   return {
     id,
     name,
     adult,
     logo:
-      adult && !ageConfirmed(event.cookies)
+      adult && !canShowAdult(event.locals.crawler.indexPublic, visibility, event.cookies)
         ? fallbackImage
         : resources?.find((resource) => resource.type === 'logo' && resource.owner_id === id)
             ?.url || fallbackImage,

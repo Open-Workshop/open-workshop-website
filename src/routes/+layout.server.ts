@@ -3,8 +3,11 @@ import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = async (event) => {
   event.setHeaders({ 'cache-control': 'private, no-store' });
+  const config = publicConfig();
+  if (!event.locals.crawler.measure) config.analyticsSiteId = 'disabled';
   return {
-    config: publicConfig(),
+    config,
+    indexPublic: event.locals.crawler.indexPublic,
     session: await event.locals.getSession(),
     language: event.locals.language,
     languageConfirmed: event.locals.languageConfirmed,
