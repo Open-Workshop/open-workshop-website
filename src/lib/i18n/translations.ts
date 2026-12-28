@@ -4,7 +4,13 @@ export const translations = {
   'В модпаке не останется модов.': ['The modpack will be empty.', '整合包将为空。'],
   'В модпаке пока нет модов': ['No mods in this modpack yet', '此整合包暂无模组'],
   'В черновике': ['Draft', '草稿'],
-  Вручную: ['Manual', '手动'],
+  Выбранные: ['Selected', '手动选择'],
+  'Моды, добавленные вручную': ['Manually added mods', '手动添加的模组'],
+  'Зависимости, добавленные автоматически': [
+    'Automatically added dependencies',
+    '自动添加的依赖项',
+  ],
+  'Способ добавления': ['How mods were added', '添加方式'],
   'Всего с зависимостями': ['Total with dependencies', '含依赖项的总大小'],
   'Вписать схему': ['Fit diagram to view', '适应画布'],
   'Масштаб 100%': ['Zoom to 100%', '缩放至 100%'],
@@ -482,7 +488,6 @@ export const translations = {
   'Загрузить новую версию': ['Upload new version', '上传新版本'],
   'Состав модпака': ['Modpack contents', '整合包内容'],
   'Добавить мод': ['Add mod', '添加模组'],
-  Автоматически: ['Automatic', '自动添加'],
   Авторы: ['Authors', '作者'],
   'Изменения списка авторов вступят в силу после сохранения.': [
     'Changes to the author list take effect when you save.',

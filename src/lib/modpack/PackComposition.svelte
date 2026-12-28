@@ -1,6 +1,7 @@
 <script lang="ts">
   import { MediaQuery } from 'svelte/reactivity';
   import Icon from '#lib/ui/Icon.svelte';
+  import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
   import { bytes, reachable } from './graph.ts';
   import type { PackDraft } from './draft.svelte.ts';
@@ -10,24 +11,26 @@
   let { draft, pick }: { draft: PackDraft; pick: () => void } = $props();
   const { t, formatSize, plural } = useLanguage();
   const mobile = new MediaQuery('(max-width:912px)');
+  type Source = 'all' | 'manual' | 'auto';
   let query = $state('');
-  let mode = $state('manual');
+  let source = $state<Source>('all');
   let expanded = $state(false);
-  $effect(() => {
-    if (!manual.length && auto.length && mode === 'manual') mode = 'auto';
-    else if (!auto.length && manual.length && mode === 'auto') mode = 'manual';
-  });
   let dragged = $state<number | null>(null);
   let target = $state<number | null>(null);
   let list = $state<HTMLElement>();
   let graph = $state<DependencyGraph>();
-  let manual = $derived(draft.items.filter((m) => !m.auto_added));
-  let auto = $derived(draft.items.filter((m) => m.auto_added));
-  let rows = $derived(
-    (query.trim() || mode === 'all' ? draft.items : mode === 'manual' ? manual : auto).filter((m) =>
-      m.name.toLowerCase().includes(query.trim().toLowerCase()),
-    ),
+  let search = $derived(query.trim().toLowerCase());
+  let matches = $derived(
+    search ? draft.items.filter((item) => item.name.toLowerCase().includes(search)) : draft.items,
   );
+  let automatic = $derived(matches.filter((item) => item.auto_added).length);
+  let rows = $derived(
+    source === 'all' ? matches : matches.filter((item) => item.auto_added === (source === 'auto')),
+  );
+  function filterSource(next: Source) {
+    source = next;
+    if (list) list.scrollTop = 0;
+  }
   let active = $derived(
     draft.byId.get(draft.removal ?? 0) ??
       rows.find((m) => m.id === draft.selected) ??
@@ -45,8 +48,8 @@
     expanded = mobile.current;
     const item = draft.byId.get(id);
     if (item && !rows.includes(item)) {
-      query = '';
-      mode = item.auto_added ? 'auto' : 'manual';
+      if (!matches.includes(item)) query = '';
+      if (!rows.includes(item)) source = 'all';
     }
     requestAnimationFrame(() =>
       list?.querySelector('[data-id="' + id + '"]')?.scrollIntoView({ block: 'nearest' }),
@@ -152,19 +155,32 @@
     </div>
   {:else}
     <section>
-      {#if mobile.current}<div class="split">
-          <strong>{t('Моды')} {draft.items.length}</strong><span class="muted">
-            {formatSize(bytes(draft.items))}
-          </span>
-        </div>{/if}
       <div class="split">
         <b>{t('Порядок загрузки')}</b>
-        <select aria-label={t('Порядок загрузки')} bind:value={mode} disabled={!!query}>
-          <option value="manual" disabled={!manual.length}>{t('Вручную')} · {manual.length}</option>
-          <option value="auto" disabled={!auto.length}>{t('Автоматически')} · {auto.length}</option>
-          <option value="all">{t('Все')} · {draft.items.length}</option>
-        </select>
+        {#if mobile.current}<span class="muted">{formatSize(bytes(draft.items))}</span>{/if}
       </div>
+      <SegmentedControl
+        stretch
+        label={t('Способ добавления')}
+        value={source}
+        disabled={draft.removal !== null}
+        options={[
+          { value: 'all', label: t('Все'), count: matches.length },
+          {
+            value: 'manual',
+            label: t('Выбранные'),
+            count: matches.length - automatic,
+            title: t('Моды, добавленные вручную'),
+          },
+          {
+            value: 'auto',
+            label: t('Зависимости'),
+            count: automatic,
+            title: t('Зависимости, добавленные автоматически'),
+          },
+        ]}
+        onchange={filterSource}
+      />
       <label class="find">
         <Icon name="search" size={17} /><input
           type="search"
@@ -176,6 +192,13 @@
       <div class="rows" bind:this={list}>
         {#each rows as item, index (item.id)}
           {@const dependencies = draft.dependencies.get(item.id)?.length ?? 0}
+          {@const info = dependencies
+            ? dependencies +
+              ' ' +
+              plural(dependencies, t('зависимость'), t('зависимости'), t('зависимостей'))
+            : mobile.current
+              ? formatSize(item.sizeDirect)
+              : ''}
           <div
             class="order"
             data-order
@@ -187,7 +210,7 @@
             <button
               class="grip"
               aria-label={t('Переместить «{0}»', item.name)}
-              disabled={draft.pending || draft.removal !== null || !!query}
+              disabled={draft.pending || draft.removal !== null || !!search}
               onpointerdown={(e) => {
                 if (e.button !== 0) return;
                 dragged = item.id;
@@ -214,13 +237,9 @@
             >
               <PackItem
                 {item}
-                detail={dependencies
-                  ? dependencies +
-                    ' ' +
-                    plural(dependencies, t('зависимость'), t('зависимости'), t('зависимостей'))
-                  : mobile.current
-                    ? formatSize(item.sizeDirect)
-                    : undefined}
+                detail={source === 'all' && item.auto_added
+                  ? [t('Добавлен автоматически'), info].filter(Boolean).join(' · ')
+                  : info}
               />
             </button>
             <button
@@ -239,7 +258,9 @@
           <Icon name="plus" />{t('Добавить моды')}
         </button>{/if}
     </section>
-    {#if !mobile.current}<DependencyGraph bind:this={graph} {active} {draft} {choose} />{/if}
+    {#if !mobile.current && (rows.length || draft.removal !== null)}
+      <DependencyGraph bind:this={graph} {active} {draft} {choose} />
+    {/if}
   {/if}
 </div>
 
@@ -263,7 +284,7 @@
     min-width: 0;
   }
   .find {
-    margin-bottom: 12px;
+    margin-block: 10px 12px;
     position: relative;
     display: flex;
     align-items: center;
@@ -285,17 +306,6 @@
     justify-content: space-between;
     gap: 4px;
     padding-bottom: 12px;
-  }
-  .split select {
-    min-width: 0;
-    background: transparent;
-    color: var(--link);
-    font-size: 14px;
-    border: 0;
-    padding: 4px;
-  }
-  option {
-    background: var(--surface);
   }
   .rows {
     overflow: auto;
@@ -380,9 +390,6 @@
     }
     .split {
       font-size: 13px;
-    }
-    .split select {
-      font-size: 12px;
     }
   }
   @media (max-width: 912px) {

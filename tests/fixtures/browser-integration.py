@@ -375,6 +375,34 @@ with sync_playwright() as pw:
     page.wait_for_url('**?tab=composition')
     page.locator('.node.kept').wait_for()
     assert page.locator('.node').count()==5
+    # The source buttons filter one ordered list. Search narrows all three counts.
+    sources = page.get_by_role('group', name='Способ добавления')
+    rows = page.locator('.order')
+    assert sources.locator('button[aria-pressed=true]').inner_text().split() == ['Все', '8']
+    assert rows.count() == 8
+    sources.get_by_role('button', name='Зависимости 3').click()
+    assert rows.count() == 3
+    find = page.get_by_role('searchbox', name='Найти в составе')
+    find.fill('Character Editor')
+    assert rows.count() == 0 and not page.locator('.graph').count()
+    sources.get_by_role('button', name='Выбранные 1').click()
+    assert rows.count() == 1 and 'Character Editor' in rows.first.inner_text()
+    find.clear()
+    assert rows.count() == 5
+    sources.get_by_role('button', name='Все 8').click()
+    assert rows.count() == 8
+    pack_button('На весь экран').click()
+    page.wait_for_function('''() => {
+        const canvas = document.querySelector('.graph:fullscreen .canvas')
+        if (!canvas) return false
+        const rect = canvas.getBoundingClientRect()
+        const bar = document.querySelector('.graph .legend').getBoundingClientRect()
+        return rect.x === 0 && rect.y === 0 && Math.abs(rect.right - innerWidth) < 1
+            && getComputedStyle(canvas).borderTopWidth === '0px' && Math.abs(bar.bottom - innerHeight) < 1
+    }''')
+    pack_button('Свернуть').click()
+    page.wait_for_function("!document.fullscreenElement && document.querySelector('.graph').getBoundingClientRect().x > 0")
+    page.locator('.node.kept').first.wait_for()
     # Dragging a mod pans the canvas without selecting it. Wheel zoom anchors to the cursor.
     canvas = page.locator('.graph .canvas')
     plane = canvas.locator('.plane')
@@ -421,7 +449,6 @@ with sync_playwright() as pw:
     pack_button('Заменить мод').click()
     page.locator('dialog[open]').wait_for(state='hidden')
     pack_button('Состав и связи').click()
-    rows=page.locator('.order')
     rows.first.wait_for()
     assert 'Ancot Library' in rows.first.inner_text()
     pack_button('Отменить действие').click()

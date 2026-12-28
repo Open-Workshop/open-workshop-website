@@ -4,6 +4,7 @@
   import { canvasGestures, fitView, transformView, type View, type Point } from '#lib/ui/canvas.ts';
   import { useLanguage } from '#lib/i18n/context.ts';
   import Icon from '#lib/ui/Icon.svelte';
+  import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
   import PackItem from './PackItem.svelte';
   import type { PackDraft } from './draft.svelte.ts';
   import { branch, bytes, type Entry } from './graph.ts';
@@ -306,14 +307,15 @@
     {/if}
     <div class="tools">
       {#if !preview}
-        <div class="switch">
-          <button class:active={!whole} aria-pressed={!whole} onclick={() => (whole = false)}>
-            {t('Связанные моды')}
-          </button>
-          <button class:active={whole} aria-pressed={whole} onclick={() => (whole = true)}>
-            {t('Вся сборка')}
-          </button>
-        </div>
+        <SegmentedControl
+          label={t('Связи модов')}
+          value={whole}
+          options={[
+            { value: false, label: t('Связанные моды') },
+            { value: true, label: t('Вся сборка') },
+          ]}
+          onchange={(next) => (whole = next)}
+        />
       {/if}
       <div class="zoom">
         <button
@@ -385,13 +387,20 @@
     grid-template-rows: minmax(0, 1fr) auto auto;
     background: var(--background);
   }
-  .graph:fullscreen {
-    padding: 24px;
+  .graph:fullscreen .canvas,
+  .graph:fullscreen .legend {
+    border: 0;
+    border-radius: 0;
+  }
+  .graph:fullscreen .legend {
+    border-top: 1px solid var(--border);
+  }
+  .graph:fullscreen footer {
+    padding: 12px 14px;
   }
   .tools,
   footer,
   .legend,
-  .switch,
   .zoom {
     display: flex;
     align-items: center;
@@ -402,23 +411,8 @@
     flex-wrap: wrap;
     justify-content: flex-end;
   }
-  .tools button {
-    font-size: 13px;
-    padding: 6px 9px;
-  }
-  .switch,
   .zoom {
     gap: 0;
-  }
-  .switch button {
-    border-radius: 0 4px 4px 0;
-  }
-  .switch button:first-child {
-    border-radius: 4px 0 0 4px;
-  }
-  .switch .active {
-    background: var(--control);
-    font-weight: bold;
   }
   .canvas,
   .legend {
@@ -532,6 +526,7 @@
   }
   .zoom button,
   .tools > button {
+    font-size: 13px;
     min-width: 28px;
     height: 28px;
     padding: 5px;
