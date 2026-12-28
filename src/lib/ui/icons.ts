@@ -2,6 +2,14 @@
 import type { IconDefinition } from './icon-motion.ts';
 
 export const icons: Record<string, IconDefinition> = {
+  fit: {
+    trigger: 'hover',
+    ms: 380,
+    parts: [
+      { d: 'M3 9V4H8M16 4H21V9M21 15V20H16M8 20H3V15', scaleX: [1, 0.85, 1], scaleY: [1, 0.85, 1] },
+      { d: 'M8 9H16V15H8Z' },
+    ],
+  },
   fullscreen: {
     trigger: 'hover',
     ms: 400,

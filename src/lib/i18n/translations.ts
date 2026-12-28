@@ -7,6 +7,12 @@ export const translations = {
   'В черновике': ['Draft', '草稿'],
   Вручную: ['Manual', '手动'],
   'Всего с зависимостями': ['Total with dependencies', '含依赖项的总大小'],
+  'Вписать схему': ['Fit diagram to view', '适应画布'],
+  'Масштаб 100%': ['Zoom to 100%', '缩放至 100%'],
+  'Тяните для перемещения, крутите колесо для масштаба.': [
+    'Drag to pan and scroll to zoom.',
+    '拖动以平移，滚动滚轮以缩放。',
+  ],
   'Вся сборка': ['Entire modpack', '整个整合包'],
   Выбран: ['Selected', '已选择'],
   'Выбран вручную': ['Added manually', '手动添加'],

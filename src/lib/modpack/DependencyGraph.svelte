@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Graph, layout } from '@dagrejs/dagre';
-  import { tick } from 'svelte';
+  import { untrack } from 'svelte';
+  import { canvasGestures, fitView, transformView, type View, type Point } from '#lib/ui/canvas.ts';
   import { useLanguage } from '#lib/i18n/context.ts';
   import Icon from '#lib/ui/Icon.svelte';
   import PackItem from './PackItem.svelte';
@@ -11,10 +12,8 @@
     $props();
   const { t, formatSize, plural } = useLanguage();
   let whole = $state(false);
-  let board: HTMLElement;
   let frame: HTMLElement;
   let expanded = $state(false);
-  let zoom = $state(1);
   let width = $state(0);
   let height = $state(0);
   let preview = $derived(draft.removal !== null);
@@ -128,12 +127,24 @@
       });
     for (const e of edges) g.setEdge(String(e.source_mod_id), String(e.target_mod_id), {});
     if (joined.length) layout(g);
-    const columns = Math.max(1, Math.min(single.length, Math.floor((width - 20) / 306)));
+    // Keep world positions stable on resize. Balance the loose cards below the graph
+    // for a landscape viewport instead of growing a long strip below the fold.
     const top = g.graph().height ?? 0;
-    const w = Math.max(g.graph().width ?? 0, single.length ? columns * 306 + 20 : 0);
+    const linkedWidth = g.graph().width ?? 0;
+    let columns = 1;
+    while (
+      columns < single.length &&
+      columns * 306 < 2 * (top + Math.ceil(single.length / columns) * 88)
+    )
+      columns++;
+    const w = Math.max(linkedWidth, single.length ? columns * 306 + 20 : 0);
+    const offset = (w - linkedWidth) / 2;
     const h = top + (single.length ? Math.ceil(single.length / columns) * 88 + 28 : 0);
     const nodes = joined
-      .map((item) => ({ item, ...g.node(String(item.id)) }))
+      .map((item) => {
+        const node = g.node(String(item.id));
+        return { item, ...node, x: node.x + offset };
+      })
       .concat(
         single.map((item, i) => ({
           item,
@@ -146,21 +157,66 @@
     const lines = g
       .edges()
       .map((e) => ({ path: route(g.edge(e).points), id: Number(e.v), target: Number(e.w) }));
-    return { w, h, nodes, lines };
+    return { w, h, nodes, lines, offset };
   });
-  let fit = $derived(Math.max(0.76, Math.min(1, width / diagram.w, height / diagram.h)));
-  let scale = $derived(fit * zoom);
-  $effect(() => {
-    const id = active.id;
-    const node = diagram.nodes.find((n) => n.item.id === id);
-    const s = scale;
-    if (!node || !board) return;
-    void tick().then(() => {
-      if (!board?.isConnected) return;
-      board.scrollLeft = node.x * s - board.clientWidth / 2;
-      board.scrollTop = node.y * s - board.clientHeight / 2;
+  let fit = $derived(fitView(width, height, diagram.w, diagram.h));
+  // A different branch gets a fresh camera. Clicking another mod within
+  // the same graph keeps the current pan and zoom.
+  let scope = $derived(
+    (preview ? 'preview' : whole ? 'all' : 'branch') + ':' + visible.map((m) => m.id).join(','),
+  );
+  let manual = $state.raw<View | null>(null);
+  let overview = $state(false);
+  $effect.pre(() => {
+    void scope;
+    manual = null;
+    overview = false;
+  });
+  let selected = $derived(diagram.nodes.find((n) => n.item.id === active.id));
+  // Opening a large pack at overview scale makes the labels unreadable.
+  let view = $derived(
+    manual ?? (!overview && fit.scale < 0.6 && selected ? centered(selected) : fit),
+  );
+  function centered(node: Point, scale = 1) {
+    return { x: -node.x * scale, y: -node.y * scale, scale };
+  }
+  // Keep the grid legible across zoom levels.
+  let grid = $derived((20 * view.scale) / 2 ** Math.floor(Math.log2(view.scale)));
+  let minScale = $derived(Math.min(0.1, fit.scale));
+  const maxScale = 4;
+  const center = { x: 0, y: 0 };
+  function move(factor: number, from: Point = center, to = from) {
+    const scale = Math.max(minScale, Math.min(maxScale, view.scale * factor));
+    manual = transformView(view, scale, from, to);
+  }
+  function fitAll() {
+    manual = null;
+    overview = true;
+  }
+  function reset() {
+    manual = transformView(view, 1, center);
+  }
+  export function focusSelected() {
+    if (selected) manual = centered(selected, Math.max(1, view.scale));
+  }
+  function reveal(node: { x: number; y: number; width: number; height: number }) {
+    const { x, y, scale } = view;
+    const dx = node.x * scale,
+      dy = node.y * scale;
+    if (
+      Math.abs(dx + x) * 2 + node.width * scale > width ||
+      Math.abs(dy + y) * 2 + node.height * scale > height
+    ) {
+      manual = centered(node, scale);
+    }
+  }
+  $effect.pre(() => {
+    const node = selected;
+    untrack(() => {
+      if (manual && node) reveal(node);
     });
   });
+  const gestures = { move, fit: fitAll, reset, focus: focusSelected };
   function fullscreen() {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void frame.requestFullscreen();
@@ -190,19 +246,29 @@
         <Icon name={expanded ? 'close' : 'fullscreen'} size={16} />
       </button>{/if}
   </header>
-  <div class="canvas" bind:this={board} bind:clientWidth={width} bind:clientHeight={height}>
+  <span hidden id="canvas-help">{t('Тяните для перемещения, крутите колесо для масштаба.')}</span>
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex (the canvas action handles keyboard pan, zoom and fit) -->
+  <div
+    class="canvas"
+    role="application"
+    aria-label={t('Связи модов')}
+    aria-describedby="canvas-help"
+    aria-keyshortcuts="Shift+1 Shift+2 0 ArrowUp ArrowDown ArrowLeft ArrowRight"
+    tabindex="0"
+    use:canvasGestures={gestures}
+    bind:clientWidth={width}
+    bind:clientHeight={height}
+    style:background-position={'calc(50% + ' + view.x + 'px) calc(50% + ' + view.y + 'px)'}
+    style:background-size={grid + 'px ' + grid + 'px'}
+  >
     <div
-      class="stage"
-      style:width={diagram.w * scale + 'px'}
-      style:height={diagram.h * scale + 'px'}
+      class="plane"
+      style:width={diagram.w + 'px'}
+      style:height={diagram.h + 'px'}
+      style:transform={'translate(' + view.x + 'px,' + view.y + 'px) scale(' + view.scale + ')'}
     >
-      <div
-        class="plane"
-        style:width={diagram.w + 'px'}
-        style:height={diagram.h + 'px'}
-        style:transform={'scale(' + scale + ')'}
-      >
-        <svg width={diagram.w} height={diagram.h} aria-hidden="true">
+      <svg width={diagram.w} height={diagram.h} aria-hidden="true">
+        <g transform={'translate(' + diagram.offset + ',0)'}>
           {#each diagram.lines as line}
             {@const color = preview
               ? retained.has(line.target)
@@ -223,21 +289,24 @@
               fill="none"
             />
           {/each}
-        </svg>
-        {#each diagram.nodes as node (node.item.id)}
-          <button
-            class={'node ' + tone(node.item.id)}
-            style:left={node.x - node.width / 2 + 'px'}
-            style:top={node.y - node.height / 2 + 'px'}
-            style:width={node.width + 'px'}
-            style:height={node.height + 'px'}
-            disabled={preview}
-            onclick={() => choose(node.item.id)}
-          >
-            <PackItem item={node.item} detail={detail(node.item)} />
-          </button>
-        {/each}
-      </div>
+        </g>
+      </svg>
+      {#each diagram.nodes as node (node.item.id)}
+        <button
+          class={'node ' + tone(node.item.id)}
+          style:left={node.x - node.width / 2 + 'px'}
+          style:top={node.y - node.height / 2 + 'px'}
+          style:width={node.width + 'px'}
+          style:height={node.height + 'px'}
+          onfocus={(e) => {
+            if (e.currentTarget.matches(':focus-visible')) reveal(node);
+          }}
+          disabled={preview}
+          onclick={() => choose(node.item.id)}
+        >
+          <PackItem item={node.item} detail={detail(node.item)} />
+        </button>
+      {/each}
     </div>
   </div>
   <div class="legend">
@@ -255,18 +324,36 @@
       <span class="own">{t('Выбранная ветка')}</span><span class="kept">
         {t('Общие зависимости')}
       </span><span class="other">{t('Связанные моды')}</span>
-      <div class="zoom">
-        <button disabled={zoom <= 0.5} aria-label={t('Уменьшить')} onclick={() => (zoom -= 0.25)}>
-          <Icon name="minus" size={14} />
-        </button>
-        <button class="quiet" title={t('Сбросить')} onclick={() => (zoom = 1)}>
-          {Math.round(zoom * 100)} %
-        </button>
-        <button disabled={zoom >= 2} aria-label={t('Увеличить')} onclick={() => (zoom += 0.25)}>
-          <Icon name="plus" size={14} />
-        </button>
-      </div>
     {/if}
+    <div class="zoom">
+      <button
+        title={t('Уменьшить') + ' (−)'}
+        disabled={view.scale <= minScale}
+        aria-label={t('Уменьшить')}
+        onclick={() => move(1 / 1.25)}
+      >
+        <Icon name="minus" size={14} />
+      </button>
+      <button class="quiet" title={t('Масштаб 100%') + ' (0)'} onclick={reset}>
+        {Math.round(view.scale * 100) || '<1'} %
+      </button>
+      <button
+        title={t('Увеличить') + ' (+)'}
+        disabled={view.scale >= maxScale}
+        aria-label={t('Увеличить')}
+        onclick={() => move(1.25)}
+      >
+        <Icon name="plus" size={14} />
+      </button>
+      <button
+        class="fit"
+        title={t('Вписать схему') + ' (Shift + 1)'}
+        aria-label={t('Вписать схему')}
+        onclick={fitAll}
+      >
+        <Icon name="fit" size={16} />
+      </button>
+    </div>
   </div>
   <footer>
     {#if preview}
@@ -360,20 +447,33 @@
     background: var(--surface);
   }
   .canvas {
-    overflow: auto;
-    scrollbar-width: thin;
-    border-radius: 5px 5px 0 0;
-    overscroll-behavior: contain;
-    display: grid;
-  }
-  .stage {
     position: relative;
-    overflow: hidden;
-    place-self: safe center;
+    overflow: clip;
+    border-radius: 5px 5px 0 0;
+    background-image: radial-gradient(circle, #ffffff19 0.8px, transparent 1px);
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+  }
+  .canvas:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
   }
   .plane {
     position: absolute;
+    top: 50%;
+    left: 50%;
     transform-origin: top left;
+  }
+  .canvas:global(.hand) .node {
+    cursor: grab;
+  }
+  .canvas:global(.panning),
+  .canvas:global(.panning) .node {
+    cursor: grabbing;
+  }
+  .node :global(img) {
+    pointer-events: none;
   }
   .node {
     position: absolute;
@@ -383,6 +483,7 @@
     padding: 7px 10px;
   }
   .node:disabled {
+    pointer-events: none;
     opacity: 1;
   }
   .node :global(strong) {
@@ -447,12 +548,17 @@
     margin-left: auto;
   }
   .zoom button.quiet {
-    border: 0;
-    background: none;
+    min-width: 46px;
+    font-variant-numeric: tabular-nums;
+    border-color: transparent;
   }
   .zoom button {
     min-width: 28px;
+    height: 28px;
     padding: 5px;
+  }
+  .zoom .fit {
+    margin-left: 8px;
   }
   footer {
     padding-top: 18px;

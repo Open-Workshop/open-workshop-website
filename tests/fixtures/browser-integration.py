@@ -352,6 +352,33 @@ with sync_playwright() as pw:
     page.wait_for_url('**?tab=composition')
     page.locator('.node.kept').wait_for()
     assert page.locator('.node').count()==5
+    # Dragging a mod pans the canvas without selecting it. Wheel zoom anchors to the cursor.
+    canvas = page.locator('.graph .canvas')
+    plane = canvas.locator('.plane')
+    node = canvas.locator('.node.kept').first
+    before = plane.bounding_box()
+    tile = node.bounding_box()
+    x, y = round(tile['x'] + tile['width'] / 2), round(tile['y'] + tile['height'] / 2)
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + 54, y - 27, steps=4)
+    page.mouse.up()
+    pan = plane.bounding_box()
+    assert abs(pan['x'] - before['x'] - 54) < 1 and abs(pan['y'] - before['y'] + 27) < 1
+    assert 'Character Editor' in canvas.locator('.node.selected').inner_text()
+    page.mouse.wheel(0, -120)
+    page.wait_for_function("w => document.querySelector('.graph .plane').getBoundingClientRect().width > w + 1", arg=pan['width'])
+    zoom = plane.bounding_box()
+    ratio = zoom['width'] / pan['width']
+    for axis, pointer in [('x', x + 54), ('y', y - 27)]:
+        assert abs(zoom[axis] - pointer - (pan[axis] - pointer) * ratio) < 1
+    pack_button('Вписать схему').click()
+    assert abs(plane.bounding_box()['width'] - before['width']) < 1
+    canvas.focus()
+    page.keyboard.press('0')
+    assert '100' in page.locator('.graph .zoom').inner_text()
+    page.keyboard.press('Shift+1')
+    assert abs(plane.bounding_box()['x'] - before['x']) < 1
     pack_button('Убрать из сборки').click()
     assert page.locator('.node.removed').count()==3
     assert page.locator('.node.kept').count()==2
@@ -428,4 +455,4 @@ with sync_playwright() as pw:
     assert p.get_by_role("heading", name="Harmony fixture").is_visible()
     nojs.close()
     browser.close()
-print("Browser checks passed: catalog, guest rights, live previews, cover, tags, settings, creation, upload retry and SSR")
+print("Browser checks passed: catalog, guest rights, live previews, cover, tags, settings, modpack canvas, creation, upload retry and SSR")

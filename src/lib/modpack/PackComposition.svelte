@@ -21,6 +21,7 @@
   let dragged = $state<number | null>(null);
   let target = $state<number | null>(null);
   let list = $state<HTMLElement>();
+  let graph = $state<DependencyGraph>();
   let manual = $derived(draft.items.filter((m) => !m.auto_added));
   let auto = $derived(draft.items.filter((m) => m.auto_added));
   let rows = $derived(
@@ -52,6 +53,11 @@
     requestAnimationFrame(() =>
       list?.querySelector('[data-id="' + id + '"]')?.scrollIntoView({ block: 'nearest' }),
     );
+  }
+  function locate(id: number) {
+    const again = id === active.id;
+    choose(id);
+    if (again) graph?.focusSelected();
   }
   function move(id: number, other: number | undefined) {
     if (other !== undefined)
@@ -216,7 +222,7 @@
               class="row"
               aria-pressed={active.id === item.id}
               disabled={draft.removal !== null}
-              onclick={() => choose(item.id)}
+              onclick={() => locate(item.id)}
             >
               <span>{query ? draft.items.indexOf(item) + 1 : index + 1}</span>
               <PackItem
@@ -278,7 +284,7 @@
           <Icon name="plus" />{t('Добавить моды')}
         </button>{/if}
     </section>
-    {#if !mobile.current}<DependencyGraph {active} {draft} {choose} />{/if}
+    {#if !mobile.current}<DependencyGraph bind:this={graph} {active} {draft} {choose} />{/if}
   {/if}
 </div>
 
