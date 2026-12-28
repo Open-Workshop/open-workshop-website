@@ -102,8 +102,11 @@
     <a class:active={page.url.pathname === '/about'} href="/about">{t('О проекте')}</a>
     <a class:active={page.url.pathname === '/apis'} href="/apis">API</a>
   </nav>
-  <form class="global-search" data-icon-trigger onsubmit={submit}>
-    <Icon name="search" size={21} /><input
+  <form class="global-search" onsubmit={submit}>
+    <button class="icon-button" type="submit" aria-label={searchHint} title={searchHint}>
+      <Icon name="search" size={21} />
+    </button>
+    <input
       aria-label={t('Найти игру, мод или модпак')}
       type="search"
       placeholder={searchHint}
@@ -225,7 +228,7 @@
   .global-search {
     display: flex;
     align-items: center;
-    padding: 0 10px;
+    padding-right: 10px;
     flex: 1;
     min-width: 70px;
     max-width: 720px;
@@ -236,11 +239,24 @@
     color: var(--muted);
     height: 34px;
   }
+  .global-search:focus-within {
+    border-color: var(--focus);
+  }
+  .global-search .icon-button {
+    flex: none;
+    height: 100%;
+    border: 0;
+    border-radius: 3px 0 0 3px;
+  }
+  .global-search .icon-button:is(:hover, :focus-visible) {
+    color: var(--text);
+  }
   .global-search input {
     border: 0;
     background: transparent;
-    width: 100%;
-    padding: 5px;
+    flex: 1;
+    min-width: 0;
+    padding: 5px 5px 5px 0;
     outline: none;
   }
   .mobile-search-toggle {

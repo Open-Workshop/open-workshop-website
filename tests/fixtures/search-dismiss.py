@@ -1,4 +1,4 @@
-"""Regression tests for closing catalog search and entity selection during a request."""
+"""Regression tests for submitting header searches and dismissing search results."""
 
 import os
 
@@ -23,6 +23,19 @@ with sync_playwright() as pw:
         page = context.new_page()
         page.set_default_timeout(7000)
         assert page.goto(base + "/?kind=mod&game=2", wait_until="networkidle").ok
+        header = page.get_by_role("banner")
+        search = header.get_by_role("searchbox")
+        submit = header.get_by_role("button", name="Search mods", exact=True)
+        search.fill(" Harmony ")
+        if width == 390:
+            submit.tap()
+        else:
+            submit.click()
+        page.wait_for_url(base + "/?kind=mod&game=2&name=Harmony")
+        expect(search).to_have_value("Harmony")
+        search.clear()
+        search.press("Enter")
+        page.wait_for_url(base + "/?kind=mod&game=2")
         if width == 390:
             page.get_by_role("button", name="Filters", exact=True).tap()
         query = page.get_by_role("searchbox", name="Find a dependency or conflict", exact=True)
