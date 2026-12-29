@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for a successful Open Workshop SvelteKit release
+
+[Timer]
+OnBootSec=90s
+OnUnitInactiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

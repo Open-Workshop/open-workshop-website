@@ -16,6 +16,32 @@ node --env-file=.env build
 
 Для разработки используйте `npm run dev` с переменными окружения из конфигурации. В CI применяется такая же сборка. Артефакт адаптера Node находится в `build/`; при развёртывании для него нужны Node.js, производственные зависимости из lock-файла и настроенное окружение.
 
+## Сборки на Base
+
+Таймер `ow-website-retention.timer` раз в минуту проверяет сборки SvelteKit в
+`/opt/ow-ci/releases/website-preview`. После 30 секунд работы процесса, проверки
+`/healthz` и совпадения версии `/_app/version.json` он сохраняет текущую и
+предыдущую рабочую сборки. Повторный запуск с той же версией сохраняет возможность
+отката. Более свежие каталоги в процессе выкладки остаются на месте.
+
+Файлы для установки находятся в [ops/retention](ops/retention). На новом сервере
+укажите в `previous` имя проверенной предыдущей сборки по резервной копии
+systemd-службы. Первая команда запуска скрипта показывает список без удаления.
+
+```sh
+cd ops/retention
+sudo install -m 755 website_retention.py /usr/local/libexec/ow-website-retention
+sudo install -m 644 ow-website-retention.service ow-website-retention.timer /etc/systemd/system/
+sudo install -d -m 700 /var/lib/ow-website-retention
+sudo systemctl daemon-reload
+sudo /usr/local/libexec/ow-website-retention --previous "${previous:?}"
+sudo /usr/local/libexec/ow-website-retention --previous "${previous:?}" --apply
+sudo systemctl enable --now ow-website-retention.timer
+```
+
+Для проверки списка в дальнейшем достаточно `sudo /usr/local/libexec/ow-website-retention`.
+История запусков доступна через `journalctl -u ow-website-retention.service`.
+
 ## Устройство приложения
 
 - `src/routes` — SSR-страницы и HTTP endpoints.
