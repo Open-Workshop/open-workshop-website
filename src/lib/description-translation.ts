@@ -38,7 +38,7 @@ async function stream(input: Description, job: Job) {
         const msg = JSON.parse(line);
         if (msg.error) throw new Error('Translation failed');
         if (msg.done && typeof msg.html === 'string') {
-          job.current = { text, html: msg.html, summary: msg.summary };
+          job.current = { text: msg.replacement ?? text, html: msg.html, summary: msg.summary };
           for (const fn of job.listeners) fn(job.current);
           return;
         }

@@ -18,10 +18,13 @@ class Mock(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-type", "application/x-ndjson")
         self.end_headers()
+        retry = "/description/" in self.path
         for row in [
             {"delta": "Тестовый "},
-            {"delta": "[b]перевод[/b]"},
-            {"done": True},
+            {"delta": "обрыв" if retry else "[b]перевод[/b]"},
+            {"done": True, "replacement": "Тестовый [b]перевод[/b]"}
+            if retry
+            else {"done": True},
         ]:
             self.wfile.write((json.dumps(row) + "\n").encode())
             self.wfile.flush()
@@ -90,6 +93,7 @@ with sync_playwright() as pw:
         has_text="перевод"
     ).first.wait_for(state="attached")
     assert hits == [("/mod/3/description/ru", "0")], hits
+    assert "обрыв" not in page.locator(".description-panel").inner_text()
     page.get_by_text("Показать оригинал", exact=True).click()
     assert "Тестовый" not in page.locator(".description-panel").inner_text()
     hits.clear()

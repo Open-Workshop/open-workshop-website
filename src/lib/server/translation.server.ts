@@ -55,7 +55,7 @@ export async function indexedDescription(
       .split('\n')
       .map((line) => JSON.parse(line));
     if (!messages.at(-1)?.done) return;
-    const text = messages.map((m) => m.delta ?? '').join('');
+    const text = messages.at(-1).replacement ?? messages.map((m) => m.delta ?? '').join('');
     if (text && text !== source) return text;
   } catch {
     return;

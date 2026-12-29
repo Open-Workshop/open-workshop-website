@@ -55,9 +55,12 @@ export const POST: RequestHandler = async (event) => {
             if (!line) continue;
             const message = JSON.parse(line);
             if (message.done) {
+              // A formatting retry replaces the incomplete first stream in one step.
+              if (typeof message.replacement === 'string') text = message.replacement;
               controller.enqueue(
                 JSON.stringify({
                   done: true,
+                  replacement: message.replacement,
                   html: renderDescription(text, brief),
                   summary: brief ? shortText(text) : '',
                 }) + '\n',
