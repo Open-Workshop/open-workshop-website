@@ -1,13 +1,15 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import AdultBadge from '#lib/ui/AdultBadge.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
   import type { CatalogCard } from '#lib/api/types.ts';
   import { shortText } from '#lib/description-codec.js';
+  import { translateWhenVisible } from '#lib/description-translation.ts';
   import CardImage from './CardImage.svelte';
   import CardMetrics from './CardMetrics.svelte';
   import Icon from '#lib/ui/Icon.svelte';
   import type { Hash } from './blurhash-client';
-  const { t } = useLanguage();
+  const { t, current } = useLanguage();
   let {
     card,
     mode = 'grid',
@@ -27,6 +29,26 @@
     selecting?: boolean;
     previewOnly?: boolean;
   } = $props();
+  let summary = $state('');
+  let shortNode = $state<HTMLDivElement>();
+  $effect(() => {
+    summary = '';
+    if (!shortNode || mode !== 'table' || previewOnly || !href) return;
+    if (page.data.indexPublic) return;
+    return translateWhenVisible(
+      shortNode,
+      {
+        kind: card.kind,
+        id: card.id,
+        field: 'short_description',
+        target: current(),
+        source: card.shortDescription,
+      },
+      (data) => {
+        summary = data?.summary ?? '';
+      },
+    );
+  });
   function click(event: MouseEvent) {
     if (!onopen || selecting || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
       return;
@@ -51,7 +73,9 @@
   </div>
   <div class="row-title">
     <strong><AdultBadge adult={card.adult} />{card.name}</strong>
-    <div class="short">{shortText(card.shortDescription, t('Описание с изображениями'))}</div>
+    <div class="short" bind:this={shortNode}>
+      {summary || shortText(card.shortDescription, t('Описание с изображениями'))}
+    </div>
     {#if card.visibility === 1 || card.visibility === 2}<span class="visibility">
         {card.visibility === 1 ? t('По ссылке') : t('Приватный')}
       </span>{/if}

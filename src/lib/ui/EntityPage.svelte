@@ -1,5 +1,6 @@
 <script lang="ts">
   import AdultBadge from '#lib/ui/AdultBadge.svelte';
+  import TranslatedDescription from './TranslatedDescription.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
   import type { loadEntity } from '#lib/server/entity.server.ts';
   import type { PublicConfig } from '#lib/config.ts';
@@ -375,9 +376,14 @@
             </p>{/if}
         </section>{/if}
       <section class="description-panel" aria-label={t('Описание')}>
-        <div class="description">
-          {@html data.description || data.shortHtml || t('<p>Описание отсутствует.</p>')}
-        </div>
+        <TranslatedDescription
+          kind={data.kind}
+          id={data.entity.id}
+          field={data.description ? 'description' : 'short_description'}
+          source={(data.description ? data.entity.description : data.entity.short_description) ??
+            ''}
+          html={data.description || data.shortHtml}
+        />
       </section>
     </div>
     <aside class="right-column">

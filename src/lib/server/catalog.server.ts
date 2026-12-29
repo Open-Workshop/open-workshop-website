@@ -1,3 +1,4 @@
+import { indexCatalog } from './translation.server';
 import { canShowAdult } from '#lib/age.ts';
 import { listGenres } from './genres.server.ts';
 import type { RequestEvent } from '@sveltejs/kit';
@@ -152,8 +153,10 @@ export async function fetchCatalog(
         },
       }),
     ).items.filter((r): r is Resource => typeof r !== 'string');
+  const items = result.items.map((entity) => toCard(entity, params.kind, event, resources));
+  await indexCatalog(event, items);
   return {
-    items: result.items.map((entity) => toCard(entity, params.kind, event, resources)),
+    items,
     pagination: result.pagination,
     query: params,
     pendingAdult,

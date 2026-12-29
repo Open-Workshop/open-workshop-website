@@ -73,7 +73,11 @@
 {/snippet}
 
 {#if mobile}<BottomSheet label={t('Просмотр карточки')} {onClose}>
-    <img class="sheet-image" src={card.logo} alt="" /><CatalogPreview {card} mobile />
+    <img class="sheet-image" src={card.logo} alt="" /><CatalogPreview
+      {card}
+      mobile
+      translate={!!href}
+    />
     {#snippet footer()}{@render actions()}{/snippet}
   </BottomSheet>
 {:else}<div
@@ -82,7 +86,7 @@
     class:row-full={mode === 'table'}
     use:placePreview
   >
-    <CatalogPreview {card} {actions} />
+    <CatalogPreview {card} {actions} translate={!!href} />
   </div>{/if}
 
 <style>

@@ -1,3 +1,4 @@
+import { indexedDescription } from './translation.server';
 import { canShowAdult } from '#lib/age.ts';
 import { error } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
@@ -96,6 +97,14 @@ export async function loadEntityPage(event: RequestEvent, kind: CatalogKind, id:
     !canShowAdult(event.locals.crawler.indexPublic, source.entity.public, event.cookies)
   )
     return { ageRequired: true as const };
+  if (
+    event.locals.crawler.indexPublic &&
+    (!('public' in source.entity) || source.entity.public === 0)
+  ) {
+    const field = source.entity.description?.trim() ? 'description' : 'short_description';
+    const result = await indexedDescription(event, kind, id, field, source.entity[field] ?? '');
+    if (result) source.entity[field] = result;
+  }
   return { ageRequired: false as const, ...(await loadEntity(event, kind, id, source)) };
 }
 
