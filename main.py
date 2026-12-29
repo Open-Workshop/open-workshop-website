@@ -1,3 +1,8 @@
+import sys
+
+if sys.version_info < (3, 13):
+    raise RuntimeError("Python 3.13 or newer is required.")
+
 from flask import Flask, abort, render_template, send_file, send_from_directory, request, make_response, redirect, jsonify, has_request_context
 from pathlib import Path
 from babel import dates
