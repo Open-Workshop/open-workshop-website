@@ -101,9 +101,14 @@ export async function loadEntityPage(event: RequestEvent, kind: CatalogKind, id:
     event.locals.crawler.indexPublic &&
     (!('public' in source.entity) || source.entity.public === 0)
   ) {
-    const field = source.entity.description?.trim() ? 'description' : 'short_description';
-    const result = await indexedDescription(event, kind, id, field, source.entity[field] ?? '');
-    if (result) source.entity[field] = result;
+    // Both fields are in the indexed HTML. The short one supplies the search snippet.
+    const fields = ['description', 'short_description'] as const;
+    await Promise.all(
+      fields.map(async (field) => {
+        const result = await indexedDescription(event, kind, id, field, source.entity[field] ?? '');
+        if (result) source.entity[field] = result;
+      }),
+    );
   }
   return { ageRequired: false as const, ...(await loadEntity(event, kind, id, source)) };
 }

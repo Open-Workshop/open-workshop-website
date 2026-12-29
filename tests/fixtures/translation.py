@@ -98,8 +98,15 @@ with sync_playwright() as pw:
             base + "/mod/3",
             headers={"x-crawler-engine": "google", "x-crawler-status": status},
         )
-        assert ("Тестовый" in response.text()) == (status != "impersonated")
-    assert hits == [("/mod/3/description/ru", "1")] * 2, hits
+        markup = response.text()
+        indexed = status != "impersonated"
+        assert ("Тестовый" in markup) == indexed
+        assert ('name="description" content="Тестовый перевод"' in markup) == indexed
+    assert (
+        sorted(hits)
+        == [("/mod/3/description/ru", "1")] * 2
+        + [("/mod/3/short_description/ru", "1")] * 2
+    ), hits
     assert not errs, errs
     print("Full stream, original and crawler SSR OK")
     browser.close()
