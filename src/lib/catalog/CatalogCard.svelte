@@ -5,6 +5,7 @@
   import type { CatalogCard } from '#lib/api/types.ts';
   import { shortText } from '#lib/description-codec.js';
   import { translateWhenVisible } from '#lib/description-translation.ts';
+  import TranslationRetry from '#lib/ui/TranslationRetry.svelte';
   import CardImage from './CardImage.svelte';
   import CardMetrics from './CardMetrics.svelte';
   import Icon from '#lib/ui/Icon.svelte';
@@ -30,8 +31,12 @@
     previewOnly?: boolean;
   } = $props();
   let summary = $state('');
+  let failed = $state(false);
+  let attempt = $state(0);
   let shortNode = $state<HTMLDivElement>();
   $effect(() => {
+    void attempt;
+    failed = false;
     summary = '';
     if (!shortNode || mode !== 'table' || previewOnly || !href) return;
     if (page.data.indexPublic) return;
@@ -45,6 +50,7 @@
         source: card.shortDescription,
       },
       (data) => {
+        failed = data === null;
         summary = data?.summary ?? '';
       },
     );
@@ -125,6 +131,7 @@
         {@render tableContent()}
       </a>
     {:else}<div class="row-content">{@render tableContent()}</div>{/if}
+    {#if failed}<TranslationRetry compact retry={() => attempt++} />{/if}
   </div>
 {/if}
 

@@ -1,11 +1,13 @@
 import json
 import threading
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
 
 base = "http://127.0.0.1:6671"
 hits = []
+interrupt = threading.Event()
 
 
 class Mock(BaseHTTPRequestHandler):
@@ -34,6 +36,9 @@ class Mock(BaseHTTPRequestHandler):
             if retry
             else {"done": True},
         ]:
+            if row.get("done") and interrupt.is_set():
+                interrupt.clear()
+                return
             self.wfile.write((json.dumps(row) + "\n").encode())
             self.wfile.flush()
             time.sleep(0.38)
@@ -81,7 +86,13 @@ with sync_playwright() as pw:
     print("Preview", hits)
     page.keyboard.press("Escape")
     hits.clear()
+    page.route(
+        "**/api/catalog/translation?*id=3&*", lambda route: route.abort(), times=1
+    )
     page.get_by_role("button", name="Таблица", exact=True).click()
+    first_row = page.locator(".catalog-table .table-row").first
+    first_row.get_by_role("button", name="Повторить перевод").click()
+    assert not page.locator(".preview-content").count()
     page.wait_for_timeout(2500)
     visible = page.locator(".catalog-table .short").evaluate_all(
         "els=>els.filter(e=>e.getBoundingClientRect().top<innerHeight&&e.getBoundingClientRect().bottom>0&&e.innerText).length"
@@ -117,6 +128,21 @@ with sync_playwright() as pw:
     page.get_by_text("Показать оригинал", exact=True).click()
     assert "Тестовый" not in page.locator(".description-panel").inner_text()
     hits.clear()
+    interrupt.set()
+    page.goto(base + "/mod/3?retry-test", wait_until="domcontentloaded")
+    panel = page.locator(".description-panel")
+    panel.evaluate("e => e.scrollIntoView({block:'start'})")
+    panel.locator(".partial strong").first.wait_for(state="attached")
+    retry = panel.get_by_role("button", name="Повторить перевод")
+    retry.wait_for()
+    assert "Не удалось перевести" in panel.inner_text()
+    assert "обрыв" not in panel.inner_text()
+    assert len(hits) == 1
+    retry.click()
+    panel.locator(".description strong").filter(has_text="перевод").first.wait_for()
+    assert not retry.count() and hits == [("/mod/3/description/ru", "0")] * 2, hits
+    print("Interrupted stream and manual retry OK")
+    hits.clear()
     for status in ["verified", "pending", "impersonated"]:
         response = ctx.request.get(
             base + "/mod/3",
@@ -133,5 +159,70 @@ with sync_playwright() as pw:
     ), hits
     assert not errs, errs
     print("Full stream, original and crawler SSR OK")
+    # Only change the local in-memory fixture, then restore it for the other suites.
+    mod_url = "http://127.0.0.1:6672/mods/3"
+    with urllib.request.urlopen(mod_url) as response:
+        original = json.load(response)["description"]
+
+    def set_description(text):
+        req = urllib.request.Request(
+            mod_url,
+            method="PATCH",
+            data=json.dumps({"description": text}).encode(),
+            headers={"content-type": "application/json"},
+        )
+        with urllib.request.urlopen(req):
+            pass
+
+    banner = "[img]https://test.invalid/banner.png[/img]"
+    try:
+        set_description("Original\n" + banner + "\n" + banner + "\nMore text\n" * 25)
+        page.route(
+            "https://test.invalid/**",
+            lambda r: r.fulfill(
+                content_type="image/svg+xml",
+                body='<svg xmlns="http://www.w3.org/2000/svg" width="160" height="48"/>',
+            ),
+        )
+        translated = "Перевод\n" + banner + "\n" + banner + "\nТекст\n" * 25
+        page.route(
+            "**/api/catalog/translation?*",
+            lambda r: r.fulfill(
+                content_type="application/x-ndjson",
+                body=json.dumps(
+                    {
+                        "done": True,
+                        "replacement": translated,
+                        "html": "<p>Перевод</p>"
+                        + '<p><img src="https://test.invalid/banner.png"></p>' * 2
+                        + "<p>Текст</p>" * 25,
+                    }
+                )
+                + "\n",
+            ),
+        )
+        go("/mod/3?media-test")
+        images = panel.locator(".description img").element_handles()
+        assert len(images) == 2
+        panel.evaluate("e=>e.scrollIntoView({block:'start'})")
+        toggle = panel.locator(".translation-line button")
+        toggle.wait_for()
+        toggle.evaluate("e=>e.scrollIntoView({block:'center'})")
+        y = page.evaluate("scrollY")
+        for label in ["Original", "Перевод"]:
+            toggle.click()
+            assert label in panel.inner_text()
+            assert abs(page.evaluate("scrollY") - y) < 2
+            assert all(
+                el.evaluate(
+                    "(e,i)=>document.querySelectorAll('.description-panel .description img')[i]===e",
+                    i,
+                )
+                for i, el in enumerate(images)
+            )
+        assert not errs, errs
+        print("Repeated image identity and scroll position OK")
+    finally:
+        set_description(original)
     browser.close()
 mock.shutdown()

@@ -532,6 +532,8 @@ export const translations = {
   Оригинал: ['Original', '原文'],
   'Машинный перевод': ['Machine translation', '机器翻译'],
   'Переводим…': ['Translating…', '翻译中…'],
+  'Не удалось перевести': ['Translation failed', '翻译失败'],
+  'Повторить перевод': ['Retry translation', '重新翻译'],
   'Показать оригинал': ['Show original', '查看原文'],
   'Показать перевод': ['Show translation', '查看译文'],
   'Язык оригинала': ['Original language', '原文语言'],

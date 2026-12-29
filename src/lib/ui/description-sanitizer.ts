@@ -45,10 +45,6 @@ function template(html: string) {
   return el;
 }
 
-export function splitHtml(html: string) {
-  return Array.from(template(html).content.children, (element) => element.outerHTML);
-}
-
 // Only the final response has passed the translator's markup checks.
 function originalResources(html: string) {
   const fragment = template(html).content;
