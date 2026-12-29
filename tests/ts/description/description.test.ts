@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toHtml } from '../../../src/lib/description-codec.js';
+import { previewText, toHtml } from '../../../src/lib/description-codec.js';
 import { renderDescription } from '../../../src/lib/server/description.server.ts';
 
 test('preserves existing BBCode blocks and inline formatting', () => {
@@ -26,6 +26,37 @@ test('renders rich short descriptions including encoded URLs and images', () => 
 test('escapes literal markup in tables', () => {
   const value = toHtml('[table]\n[tr][td]<b>text</b>[/td][/tr]\n[/table]', false);
   assert.match(value, /<td>&lt;b&gt;text&lt;\/b&gt;<\/td>/);
+});
+
+test('balances unfinished inline tags and headings without changing the next chunk', () => {
+  const prefix = '[h2]Title[/h2]\n\n[b]One [i]two[/i';
+  assert.equal(
+    toHtml(previewText(prefix), false),
+    '<h2>Title</h2><p><strong>One <em>two</em></strong></p>',
+  );
+  const complete = prefix + '] three[/b]';
+  assert.equal(previewText(complete), complete);
+  assert.equal(toHtml(previewText('[h2]Title'), false), '<h2>Title</h2>');
+  assert.equal(previewText('See [url=https://exa'), 'See ');
+  assert.equal(previewText('See [url=https://example.com][img]https://exa'), 'See ');
+  assert.equal(
+    previewText('See [url=https://example.com]name'),
+    'See [url=https://example.com]name[/url]',
+  );
+});
+
+test('previews partial list items, tables and code through the usual renderer', () => {
+  const render = (text: string) => toHtml(previewText(text), false);
+  assert.equal(
+    render('[list]\n[*] first\n[*] [b]second'),
+    '<ul><li>first</li><li><strong>second</strong></li></ul>',
+  );
+  assert.match(render('[table]\n[tr][td]item'), /<tr><td>item<\/td><\/tr><\/table>/);
+  assert.equal(render('[code]\n[b]<tag>'), '<pre><code>[b]&lt;tag&gt;</code></pre>');
+  assert.equal(
+    render('[quote=Cat]Read [u]this'),
+    '<blockquote><p><strong>Cat</strong></p><p>Read <u>this</u></p></blockquote>',
+  );
 });
 
 test('keeps one Workshop link when its formatted label is a URL', () => {

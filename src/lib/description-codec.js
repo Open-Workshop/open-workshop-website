@@ -389,6 +389,30 @@ function renderBlocks(text, short) {
   return short ? html.replace(/(?:<p><br><\/p>\s*)+/g, '') : html;
 }
 
+// Balance a display copy only. The next chunk continues the untouched source.
+function previewText(value) {
+  let text = normalizeText(value).replace(/\[\/?(?:[a-z0-9*]+(?:=[^\]\n]*)?)?$/i, '');
+  const open = [];
+  for (const match of text.matchAll(
+    /\[(\/?)(h[1-6]|b|i|u|strike|spoiler|code|url|img|list|quote|table|tr|td)(?:=[^\]\n]*)?]/gi,
+  )) {
+    const name = match[2].toLowerCase();
+    const top = open.at(-1);
+    if (top && (top.name === 'code' || top.name === 'img') && name !== top.name) continue;
+    if (match[1]) {
+      if (top?.name === name) open.pop();
+    } else if (top?.name !== 'code' && top?.name !== 'img') {
+      open.push({ name, start: match.index, end: match.index + match[0].length });
+    }
+  }
+  for (const tag of open.reverse()) {
+    // A partial address must never become an image request or a link label.
+    if (tag.name === 'img' || tag.end >= text.length) text = text.slice(0, tag.start);
+    else text += (tag.name === 'list' ? '\n' : '') + '[/' + tag.name + ']';
+  }
+  return text;
+}
+
 function shortText(value, imageLabel = '') {
   const html = renderBlocks(value || '', true);
   return (
@@ -407,6 +431,7 @@ function shortText(value, imageLabel = '') {
 }
 
 export {
+  previewText,
   normalizeText,
   normalizeUrl,
   renderBlocks as toHtml,

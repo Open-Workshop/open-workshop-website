@@ -6,7 +6,7 @@ import {
   type Extension,
 } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
-import DOMPurify from 'dompurify';
+import { sanitizeDescription } from './description-sanitizer';
 import {
   descriptionBlocks,
   findNextInlineMatch,
@@ -99,41 +99,7 @@ class PreviewWidget extends WidgetType {
       'live-bbcode-preview description' +
       (this.fragment.block ? ' block' : ' inline') +
       (this.editing ? ' block-editing' : '');
-    wrapper.innerHTML = DOMPurify.sanitize(this.fragment.html, {
-      ALLOWED_TAGS: [
-        'p',
-        'br',
-        'h1',
-        'h2',
-        'h3',
-        'h4',
-        'h5',
-        'h6',
-        'strong',
-        'em',
-        'u',
-        's',
-        'strike',
-        'a',
-        'img',
-        'span',
-        'ul',
-        'ol',
-        'li',
-        'blockquote',
-        'pre',
-        'code',
-        'table',
-        'tbody',
-        'thead',
-        'tr',
-        'td',
-        'th',
-        'hr',
-      ],
-      ALLOWED_ATTR: ['class', 'href', 'src', 'alt'],
-      ALLOW_DATA_ATTR: false,
-    });
+    wrapper.innerHTML = sanitizeDescription(this.fragment.html);
     for (const link of wrapper.querySelectorAll('a')) {
       link.removeAttribute('href');
     }

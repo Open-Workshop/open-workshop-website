@@ -20,8 +20,16 @@ class Mock(BaseHTTPRequestHandler):
         self.end_headers()
         retry = "/description/" in self.path
         for row in [
-            {"delta": "Тестовый "},
-            {"delta": "обрыв" if retry else "[b]перевод[/b]"},
+            {
+                "delta": "[h2]Заголовок[/h2]\n[list]\n[*] [b]обрыв"
+                if retry
+                else "Тестовый [b]перево"
+            },
+            {
+                "delta": "[/b]\n[*] [i]второй[/i]\n[/list]\n[img]https://other.invalid/example.png[/img]"
+                if retry
+                else "д[/b]"
+            },
             {"done": True, "replacement": "Тестовый [b]перевод[/b]"}
             if retry
             else {"done": True},
@@ -62,6 +70,10 @@ with sync_playwright() as pw:
     page.wait_for_timeout(600)
     assert not hits, hits
     page.locator(".card-button").first.click()
+    page.locator(".preview-content .partial strong").filter(
+        has_text="перево"
+    ).first.wait_for()
+    assert "[b]" not in page.locator(".preview-content .description").first.inner_text()
     page.locator(".preview-content .description strong").filter(
         has_text="перевод"
     ).first.wait_for()
@@ -88,12 +100,20 @@ with sync_playwright() as pw:
     page.locator(".description-panel").evaluate(
         "e => e.scrollIntoView({block:'start'})"
     )
-    page.locator(".description-panel .partial").wait_for(state="attached")
+    stream = page.locator(".description-panel .partial")
+    stream.locator("ul li strong").filter(has_text="обрыв").wait_for(state="attached")
+    heading = stream.locator("h2").element_handle()
+    assert heading.inner_text() == "Заголовок"
+    stream.locator("ul li em").filter(has_text="второй").wait_for(state="attached")
+    assert heading.evaluate("el => el.isConnected")
+    assert not stream.locator("img").count()
+    assert "[*" not in stream.inner_text()
     page.locator(".description-panel .description strong").filter(
         has_text="перевод"
     ).first.wait_for(state="attached")
     assert hits == [("/mod/3/description/ru", "0")], hits
     assert "обрыв" not in page.locator(".description-panel").inner_text()
+    assert not stream.count()
     page.get_by_text("Показать оригинал", exact=True).click()
     assert "Тестовый" not in page.locator(".description-panel").inner_text()
     hits.clear()

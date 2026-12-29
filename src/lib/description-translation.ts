@@ -25,6 +25,7 @@ async function stream(input: Description, job: Job) {
   });
   if (!response.ok || !response.body) throw new Error('Translation unavailable');
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let timer: number | undefined;
   let pending = '',
     text = '';
   try {
@@ -44,10 +45,16 @@ async function stream(input: Description, job: Job) {
         }
         if (typeof msg.delta === 'string') text += msg.delta;
       }
-      job.current = { text };
-      for (const fn of job.listeners) fn(job.current);
+      if (text && timer === undefined) {
+        timer = window.setTimeout(() => {
+          timer = undefined;
+          job.current = { text };
+          for (const fn of job.listeners) fn(job.current);
+        }, 100);
+      }
     }
   } finally {
+    clearTimeout(timer);
     await reader.cancel().catch(() => {});
   }
 }

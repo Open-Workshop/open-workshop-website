@@ -2,7 +2,7 @@
   import { page } from '$app/state';
   import { useLanguage } from '#lib/i18n/context.ts';
   import { translateWhenVisible, type Description } from '#lib/description-translation.ts';
-  import { shortText } from '#lib/description-codec.js';
+  import { createDescriptionPreview, splitHtml } from './description-sanitizer';
   import Icon from './Icon.svelte';
   const { current, t } = useLanguage();
   let {
@@ -20,22 +20,32 @@
   } = $props();
   let node: HTMLDivElement;
   let height = $state(0);
-  let translated = $state(''),
-    partial = $state(''),
+  let translated = $state.raw<string[]>([]),
+    partial = $state(false),
     original = $state(false);
   $effect(() => {
     let started = false;
-    translated = '';
-    partial = '';
+    translated = [];
+    partial = false;
     original = false;
     if (page.data.indexPublic) return;
+    const preview = createDescriptionPreview(html);
     return translateWhenVisible(node, { kind, id, source, field, target: current() }, (data) => {
-      if (!started && data?.text) {
+      if (!data?.text || data.html !== undefined) {
+        partial = false;
+        translated =
+          data?.html && data.text !== source ? (started ? splitHtml(data.html) : [data.html]) : [];
+        return;
+      }
+      if (!started) {
         height = node.offsetHeight;
         started = true;
       }
-      partial = data?.html === undefined ? (data?.text ?? '') : '';
-      translated = data?.text !== source ? (data?.html ?? '') : '';
+      const blocks = preview(data.text);
+      if (blocks.length) {
+        partial = true;
+        translated = blocks;
+      }
     });
   });
 </script>
@@ -45,7 +55,7 @@
   bind:this={node}
   style:min-height={partial ? height + 'px' : undefined}
 >
-  {#if translated || partial}
+  {#if translated.length || partial}
     <div class="translation-line">
       <Icon name="globe" size={15} />
       <span>{original ? t('Оригинал') : partial ? t('Переводим…') : t('Машинный перевод')}</span>
@@ -54,9 +64,10 @@
       </button>
     </div>
   {/if}
-  <div class="description">
-    {#if !original && partial}<div class="partial">{shortText(partial)}</div>
-    {:else}{@html (!original && translated) || html || t('<p>Описание отсутствует.</p>')}{/if}
+  <div class="description" class:partial={partial && !original}>
+    {#if !original && translated.length}
+      {#each translated as block}{@html block}{/each}
+    {:else}{@html html || t('<p>Описание отсутствует.</p>')}{/if}
   </div>
 </div>
 
@@ -80,9 +91,5 @@
   .translation-line button:hover {
     background: var(--control);
     color: var(--link-hover);
-  }
-  .partial {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
   }
 </style>
