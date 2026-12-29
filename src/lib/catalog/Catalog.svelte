@@ -760,7 +760,7 @@
           {activeFilters}
         </span>{/if}
     </button>
-    <div class="sort">
+    <div class="sort" role="group" aria-label={t('Сортировка')}>
       <select
         aria-label={t('Сортировка')}
         value={data.query.sort.replace(/^-/, '')}
@@ -1061,23 +1061,27 @@
     height: 34px;
     padding: 5px 10px;
   }
-  .sort {
-    gap: 4px;
-  }
   .sort select {
     min-width: 145px;
   }
+  .sort,
   .view-switch {
     gap: 0;
   }
+  .sort button,
   .view-switch button {
     border-radius: 0;
   }
+  .sort select,
   .view-switch button:first-child {
     border-radius: 4px 0 0 4px;
   }
+  .sort button,
   .view-switch button:last-child {
     border-radius: 0 4px 4px 0;
+  }
+  .sort button {
+    border-left: 0;
   }
   .view-switch .active {
     background: var(--accent);
@@ -1655,13 +1659,10 @@
       grid-row: 2;
       grid-column: 1;
       margin: 0;
-      justify-self: start;
+      max-width: 200px;
     }
     .embedded .view-switch {
       display: none;
-    }
-    .embedded .sort select {
-      width: 93px;
     }
     .embedded .table-heading,
     .embedded :global(.short),
