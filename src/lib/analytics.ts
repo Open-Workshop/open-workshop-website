@@ -14,6 +14,8 @@ let pending: [string, Props][] = [];
 let started = false;
 let disabled = false;
 const experimentKey = 'ow_website_ui_202612';
+// The same module is served to both cohorts, including full legacy page loads.
+const activityUrl = '/_app/ow-active-v1.js';
 function uiAssignment() {
   if (typeof document === 'undefined') return;
   return document.cookie
@@ -109,6 +111,15 @@ export function initAnalytics(config: PublicConfig, session: Session) {
     tracker = api;
     if (uiAssignment() === 'new') {
       track('feature_flag_exposure', { key: experimentKey, value: 'new', reason: 'variant' });
+      void import(/* @vite-ignore */ activityUrl)
+        .then(({ measureActiveTime }) => {
+          measureActiveTime((active_ms: number) => {
+            if (uiAssignment() === 'new') send('ow_ui_active', { variant: 'new', active_ms });
+          });
+        })
+        .catch(() => {
+          // A blocked analytics module must not affect navigation.
+        });
     }
     if (currentSession) applyIdentity(currentSession);
     const queued = pending;
