@@ -81,6 +81,7 @@
     };
 
     const tracker = document.createElement('script');
+    let measuring = false;
     const trackerUrl = new URL(settings.scriptUrl);
     trackerUrl.searchParams.set('siteId', settings.siteId);
     tracker.src = trackerUrl.toString();
@@ -89,6 +90,15 @@
         if (readCookie('ow_ui') === 'old') {
             sendEvent('feature_flag_exposure', { key: 'ow_website_ui_202612', value: 'old', reason: 'variant' });
             sendEvent('ow_ui_pageview', { variant: 'old' });
+            if (!measuring) {
+                measuring = true;
+                // The /_app/ route serves the same clock to both website versions.
+                import('/_app/ow-active-v1.js').then(({ measureActiveTime }) => {
+                    measureActiveTime(active_ms => {
+                        if (readCookie('ow_ui') === 'old') sendEvent('ow_ui_active', { variant: 'old', active_ms });
+                    });
+                }).catch(() => { /* analytics is optional */ });
+            }
         }
         if (userId && window.rybbit) {
             const traits = {};
