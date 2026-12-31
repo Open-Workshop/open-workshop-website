@@ -1123,12 +1123,20 @@
     padding: 0 13px 15px 0;
   }
   .filters {
+    position: relative;
     min-width: 0;
     overflow-anchor: none;
-    --fade-start: calc(100% - 56px);
-    background: linear-gradient(var(--surface) var(--fade-start), transparent);
-    border-right: 1px solid transparent;
-    border-image: linear-gradient(var(--border) var(--fade-start), transparent) 1;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+  }
+  /* The rail grows with every page. Only its last 56px need a gradient. */
+  .filters::before {
+    content: '';
+    position: absolute;
+    inset: auto -1px 0 0;
+    height: min(56px, 100%);
+    background: linear-gradient(transparent, var(--background));
+    pointer-events: none;
   }
   .filter-panel {
     position: sticky;
