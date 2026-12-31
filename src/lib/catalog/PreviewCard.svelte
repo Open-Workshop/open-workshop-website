@@ -18,12 +18,14 @@
     card,
     selected = $bindable(),
     mode = 'grid',
+    parked = false,
     hash,
     gameSelectionHref,
   }: {
     card: CatalogCard;
     selected: CatalogCard | null;
     mode?: 'grid' | 'table';
+    parked?: boolean;
     hash?: Hash;
     gameSelectionHref?: string;
   } = $props();
@@ -79,6 +81,7 @@
   {hash}
   {href}
   {expanded}
+  {parked}
   selecting={Boolean(gameSelectionHref)}
   onopen={toggle}
 />

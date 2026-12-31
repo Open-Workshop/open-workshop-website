@@ -8,13 +8,14 @@
   import EmptyCatalog from './EmptyCatalog.svelte';
   import { page } from '$app/state';
   import { goto, snapshot, invalidateAll } from '$app/navigation';
-  import { onMount, untrack, tick, type Snippet } from 'svelte';
+  import { onDestroy, onMount, untrack, tick, type Snippet } from 'svelte';
   import { navigating } from '$app/state';
   import Icon from '#lib/ui/Icon.svelte';
   import BottomSheet from '#lib/ui/BottomSheet.svelte';
   import { slidingIndicator } from '#lib/ui/tabs.ts';
   import RangeFilter from './RangeFilter.svelte';
   import { scrollCatalog } from './scroll';
+  import { catalogViewport } from './viewport';
   import FilterOptions from './FilterOptions.svelte';
   import {
     parseCatalog,
@@ -93,9 +94,13 @@
     filterOpen = false;
     filterButton?.focus({ preventScroll: true });
   }
-  let extra = $state<CatalogCard[]>([]);
+  const { parked, observe, masonry, focusCard } = catalogViewport();
+  let extra = $state.raw<CatalogCard[]>([]);
+  let hashes = $state<Record<string, Hash>>({});
+  const requested = new Set<string>();
   let extraPagination = $state<Data['pagination'] | null>(null);
   let loadingMore = $state(false);
+  let showPlaceholders = $state(false);
   let dependencyOptions = $state<Record<number, { name: string; logo?: string; adult?: boolean }>>(
     {},
   );
@@ -104,6 +109,17 @@
   });
   let loadError = $state('');
   let generation = 0;
+  let stopRestore: (() => void) | undefined;
+  onDestroy(() => stopRestore?.());
+  function resetLoading() {
+    stopRestore?.();
+    generation++;
+    hashes = {};
+    requested.clear();
+    loadingMore = false;
+    showPlaceholders = false;
+    loadError = '';
+  }
   let previousItems = untrack(() => data.items);
   let previousQuery = untrack(() => JSON.stringify(data.query));
   $effect(() => {
@@ -116,11 +132,9 @@
       return;
     }
     previousQuery = query;
-    generation++;
+    resetLoading();
     extra = [];
     extraPagination = null;
-    loadingMore = false;
-    loadError = '';
     selected = null;
   });
   let catalogMain: HTMLElement;
@@ -136,34 +150,42 @@
   }
   async function restoreAnchor(anchor: { id: number; top: number } | null) {
     if (!anchor) return;
+    const current = generation;
     await tick();
+    if (generation !== current) return;
     const node = catalogMain?.querySelector<HTMLElement>('[data-card-id="' + anchor.id + '"]');
     if (!node) return;
+    const controller = new AbortController();
     const adjust = () => {
-      if (node.isConnected) window.scrollBy(0, node.getBoundingClientRect().top - anchor.top);
+      if (!controller.signal.aborted && node.isConnected)
+        window.scrollBy(0, node.getBoundingClientRect().top - anchor.top);
     };
-    requestAnimationFrame(() => {
-      requestAnimationFrame(adjust);
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(adjust);
     });
-    let timer: ReturnType<typeof setTimeout>;
-    const cancel = () => {
-      observer.disconnect();
-      clearTimeout(timer);
-      window.removeEventListener('pointerdown', cancel);
-      window.removeEventListener('wheel', cancel);
-      window.removeEventListener('touchstart', cancel);
-    };
     const observer = new ResizeObserver(adjust);
     observer.observe(catalogMain);
-    window.addEventListener('pointerdown', cancel, { once: true });
-    window.addEventListener('wheel', cancel, { once: true });
-    window.addEventListener('touchstart', cancel, { once: true });
-    timer = setTimeout(cancel, 800);
+    // A later image resize must not undo the user's first scroll or key press.
+    stopRestore = () => {
+      controller.abort();
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      clearTimeout(timer);
+      stopRestore = undefined;
+    };
+    const timer = setTimeout(stopRestore, 800);
+    for (const event of ['pointerdown', 'wheel', 'touchstart', 'keydown'])
+      window.addEventListener(event, stopRestore, {
+        capture: true,
+        passive: true,
+        signal: controller.signal,
+      });
   }
   if (untrack(() => !picker))
     snapshot({
       capture: () => ({
-        extra: $state.snapshot(extra),
+        extra,
+        parked: [...parked],
         pagination: $state.snapshot(extraPagination),
         selected: selected?.id ?? null,
         anchor: captureAnchor(),
@@ -171,11 +193,14 @@
       }),
       restore: (saved) => {
         filterOpen = false;
+        resetLoading();
         previousItems = data.items;
         previousQuery = JSON.stringify(data.query);
         extra = saved.extra;
         extraPagination = saved.pagination;
         mode = saved.mode;
+        parked.clear();
+        for (const [id, height] of saved.parked ?? []) parked.set(id, height);
         selected = [...data.items, ...extra].find((card) => card.id === saved.selected) ?? null;
         void restoreAnchor(saved.anchor);
       },
@@ -184,20 +209,20 @@
   let allItems = $derived([...data.items, ...extra]);
   let list = $derived(hideAdded && picker ? allItems.filter((m) => !picker?.has(m.id)) : allItems);
   let placeholders = $derived(
-    loadingMore
+    showPlaceholders
       ? Math.min(
           PAGE_SIZE,
           Math.max(0, pagination.total - (pagination.page + 1) * pagination.page_size),
         )
       : 0,
   );
-  let hashes = $state<Record<string, Hash>>({});
-  let requested = new Set<string>();
   $effect(() => {
     const paths = list.map((card) => card.logo).filter((path) => !requested.has(path));
     if (!paths.length) return;
     for (const path of paths) requested.add(path);
+    const current = generation;
     void fetchBlurhashes(data.config, paths).then((items) => {
+      if (current !== generation) return;
       for (const item of items) hashes[item.path] = item;
     });
   });
@@ -355,6 +380,10 @@
     url.searchParams.set('kind', data.query.kind);
     if (data.query.author) url.searchParams.set('author_id', String(data.query.author));
     url.searchParams.set('page', String(pagination.page + 1));
+    // Fast responses do not need an entire page of animated temporary cards.
+    const pending = setTimeout(() => {
+      if (current === generation) showPlaceholders = true;
+    }, 150);
     try {
       const response = await fetch(url, {
         signal: AbortSignal.timeout(data.config.requestTimeoutMs),
@@ -372,7 +401,11 @@
       if (current === generation)
         loadError = cause instanceof Error ? cause.message : t('Ошибка загрузки');
     } finally {
-      if (current === generation) loadingMore = false;
+      clearTimeout(pending);
+      if (current === generation) {
+        loadingMore = false;
+        showPlaceholders = false;
+      }
     }
   }
   function autoLoad(node: HTMLElement, currentPage: number) {
@@ -466,8 +499,10 @@
   // Each column packs independently, so loading a cover cannot reorder the catalog.
   let masonryColumns = $state(0);
   function measureColumns(node: HTMLElement) {
+    let width = 0;
     const measure = () => {
-      if (!node.clientWidth) return;
+      if (!node.clientWidth || width === node.clientWidth) return;
+      width = node.clientWidth;
       // Ignore implicit tracks left by items assigned to columns before the grid narrowed.
       masonryColumns = getComputedStyle(node)
         .gridTemplateColumns.split(' ')
@@ -475,24 +510,6 @@
     };
     measure();
     let frame = 0;
-    const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(measure);
-    });
-    observer.observe(node);
-    return {
-      destroy: () => {
-        observer.disconnect();
-        cancelAnimationFrame(frame);
-      },
-    };
-  }
-  function masonry(node: HTMLElement) {
-    let frame = 0;
-    const measure = () => {
-      const span = 'span ' + Math.ceil((node.offsetHeight + 9) / 5);
-      if (node.style.gridRowEnd !== span) node.style.gridRowEnd = span;
-    };
     const observer = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(measure);
@@ -704,6 +721,7 @@
     {card}
     {mode}
     bind:selected
+    parked={parked.has(card.id)}
     hash={hashes[card.logo]}
     gameSelectionHref={selectingGame ? gameFilterLink(page.url, card.id) : undefined}
   />
@@ -811,6 +829,7 @@
   <svelte:element
     this={picker ? 'div' : 'main'}
     bind:this={catalogMain}
+    onfocusin={focusCard}
     class="catalog-main"
     aria-busy={isNavigating}
     class:loading={isNavigating}
@@ -836,6 +855,8 @@
             data-card-id={card.id}
             style:grid-column={masonryColumns ? (index % masonryColumns) + 1 : undefined}
             class="card"
+            style:height={parked.get(card.id)}
+            use:observe
             use:masonry
             class:selected={selected?.id === card.id}
           >
@@ -882,7 +903,12 @@
       </div>
       <div class="catalog-table">
         {#each list as card (card.id)}
-          <article data-card-id={card.id} class:selected={selected?.id === card.id}>
+          <article
+            data-card-id={card.id}
+            style:height={parked.get(card.id)}
+            use:observe
+            class:selected={selected?.id === card.id}
+          >
             {@render item(card)}
           </article>
         {/each}
@@ -1201,6 +1227,14 @@
     background: var(--card);
     align-self: start;
     grid-row-end: span 38;
+  }
+  /* Hold the previous track count while a restored cover is decoding. */
+  .card:has(:global(.media.waiting)) {
+    height: var(--restoring-height, auto);
+  }
+  /* Do not replay the entrance animation when scrolling back to a cover. */
+  article:global([data-restored]) :global(.media img) {
+    transition: none;
   }
   .skeleton-card {
     pointer-events: none;
