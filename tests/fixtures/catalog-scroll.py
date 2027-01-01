@@ -9,11 +9,34 @@ catalog = base + "/?kind=mod&game=2"
 cards = "article[data-card-id]"
 
 
+def expect_cover(card):
+    # A loaded img still owns the geometry when a bitmap is painting the cover.
+    # Check what the user sees, including after an offscreen card is restored.
+    image = card.locator("img.visible")
+    expect(image).to_have_count(1)
+    expect(card.locator(".image-skeleton")).to_have_count(0)
+    canvas = card.locator("canvas.cover.visible")
+    if not canvas.count():
+        expect(image).to_have_css("opacity", "1")
+        return
+    expect(canvas).to_have_css("opacity", "1")
+    assert canvas.evaluate("""node => {
+        const img = node.parentElement.querySelector('img');
+        const box = img.getBoundingClientRect();
+        const scale = Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight)
+            * devicePixelRatio;
+        return node.width > 0 && node.height > 0
+            && Math.abs(node.width - img.naturalWidth * scale) < 2
+            && Math.abs(node.height - img.naturalHeight * scale) < 2;
+    }""")
+
+
 def round_trip(browser, width, mode):
     mobile = width < 912
     context = browser.new_context(
         viewport={"width": width, "height": 780}, locale="en-US", has_touch=mobile,
         is_mobile=mobile, reduced_motion="reduce",
+        device_scale_factor=1.25 if mode == "grid" and not mobile else 1,
     )
     context.add_cookies([
         {"name": key, "value": value, "url": base}
@@ -27,7 +50,7 @@ def round_trip(browser, width, mode):
     page.goto(catalog, wait_until="networkidle")
     items = page.locator(cards)
     first = items.first
-    expect(first.locator("img.visible")).to_have_count(1)
+    expect_cover(first)
     first_id = first.get_attribute("data-card-id")
     first_url = first.locator("a").first.get_attribute("href")
     first_height = first.bounding_box()["height"]
@@ -41,6 +64,7 @@ def round_trip(browser, width, mode):
     ids = items.evaluate_all("nodes => nodes.map(n => n.dataset.cardId)")
     assert len(set(ids)) == len(ids) >= 60
     expect(first.locator("img")).to_have_count(0)
+    expect(first.locator("canvas")).to_have_count(0)
     assert abs(first.bounding_box()["height"] - first_height) < 1
     item = items.nth(len(ids) // 2)
     item.evaluate("el => el.scrollIntoView({block:'center'})")
@@ -67,10 +91,10 @@ def round_trip(browser, width, mode):
     for index in range(len(ids) // 2, -1, -7):
         card = items.nth(index)
         card.evaluate("el => el.scrollIntoView({block:'center'})")
-        expect(card.locator("img.visible")).to_have_count(1)
+        expect_cover(card)
         expect(card).to_have_attribute("data-card-id", ids[index])
     page.evaluate("window.scrollTo(0,0)")
-    expect(first.locator("img.visible")).to_have_count(1)
+    expect_cover(first)
     expect(first).to_have_attribute("data-card-id", first_id)
     expect(first.locator("a").first).to_have_attribute("href", first_url)
     assert items.evaluate_all("nodes => nodes.map(n => n.dataset.cardId)") == ids
@@ -84,9 +108,16 @@ def round_trip(browser, width, mode):
     last_link.evaluate("node => node.focus({preventScroll: true})")
     expect(last.locator("img")).to_have_count(1)
     expect(last_link).to_be_focused()
+    if mode == "table":
+        # A failed bitmap conversion must leave the native image visible in the grid.
+        page.evaluate("""() => {
+            window.createImageBitmap = async () => { throw new Error('test conversion failure') };
+        }""")
     page.locator(".view-switch button").nth(1 if mode == "grid" else 0).click()
     expect(first.locator(".row-toggle" if mode == "grid" else ".card-button")).to_have_count(1)
-    expect(first.locator("img.visible")).to_have_count(1)
+    expect_cover(first)
+    if mode == "table":
+        expect(first.locator("img")).to_have_css("opacity", "1")
     assert first.get_attribute("data-card-id") == first_id
     assert not errors, errors
     print(width, mode, len(ids), "cards, scroll and browser history OK")

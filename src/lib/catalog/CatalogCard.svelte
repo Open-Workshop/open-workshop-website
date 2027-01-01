@@ -70,7 +70,7 @@
 
 {#snippet grid()}
   {#if parked}{card.name}{:else}
-    <CardImage src={card.logo} {hash} />
+    <CardImage src={card.logo} {hash} storage={href ? page.data.config?.storage : undefined} />
     <div class="card-body">
       <strong>
         <AdultBadge adult={card.adult} />{card.name}

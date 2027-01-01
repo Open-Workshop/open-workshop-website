@@ -1241,7 +1241,7 @@
     height: var(--restoring-height, auto);
   }
   /* Do not replay the entrance animation when scrolling back to a cover. */
-  article:global([data-restored]) :global(.media img) {
+  article:global([data-restored]) :global(.media :is(img, .cover)) {
     transition: none;
   }
   .skeleton-card {
