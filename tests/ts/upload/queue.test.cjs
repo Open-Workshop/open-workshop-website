@@ -56,6 +56,7 @@ function makeCore(fetch, WebSocketImpl, XMLHttpRequestImpl) {
       fetch,
       setTimeout,
       clearTimeout,
+      crypto: require('node:crypto').webcrypto,
       AbortController,
       Date,
       FormData,
@@ -71,15 +72,23 @@ test('queued upload waits for durable completion, including transient errors', a
   const calls = [];
   const replies = [
     { ok: false, status: 503 },
-    { ok: true, json: async () => ({ status: 'created' }) },
+    ...['queued', 'processing', 'finalizing'].map((state) => ({
+      ok: true,
+      json: async () => ({ status: 'created', progress: { state, bytes: 42, total: 42 } }),
+    })),
     { ok: true, json: async () => ({ status: 'completed' }) },
   ];
   const core = makeCore(async (url, options) => {
     calls.push({ url, options });
     return replies.shift();
   });
-  await core.waitForUpload({ id: 'job-123' }, { intervalMs: 0, timeoutMs: 1000 });
-  assert.equal(calls.length, 3);
+  const progress = [];
+  await core.waitForUpload(
+    { id: 'job-123' },
+    { intervalMs: 0, timeoutMs: 1000, onProgress: (value) => progress.push(value.state) },
+  );
+  assert.deepEqual(progress, ['queued', 'processing', 'finalizing']);
+  assert.equal(calls.length, 5);
   assert.equal(calls[0].url, 'https://manager.example/uploads/job-123');
   assert.equal(calls[0].options.credentials, 'include');
   assert.equal(calls[0].options.cache, 'no-store');
@@ -542,4 +551,62 @@ test('upload reports real browser transfer progress', async () => {
       [8, 8],
     ],
   );
+});
+
+test('resumed POST sends only verified tail and reports progress for the complete file', async () => {
+  const { createHash } = require('node:crypto');
+  const hash = (s) => createHash('sha256').update(s).digest('hex');
+  const parts = [
+    { end: 3, sha256: hash('abc') },
+    { end: 6, sha256: hash('def') },
+  ];
+  class Socket {
+    static OPEN = 1;
+    constructor() {
+      this.readyState = 1;
+      queueMicrotask(() =>
+        this.onmessage({ data: JSON.stringify({ event: 'queue', status: 'ready', parts }) }),
+      );
+    }
+    send(message) {
+      assert.equal(message, 'status');
+      this.onmessage({ data: JSON.stringify({ event: 'queue', status: 'ready', parts }) });
+    }
+    close() {
+      this.readyState = 3;
+    }
+  }
+  const transfer = {
+    id: 'j',
+    transfer_url: 'https://storage.example/transfer/upload?token=old',
+    ws_url: 'wss://storage.example/transfer/ws/j',
+    expires_at: new Date(Date.now() + 60000).toISOString(),
+  };
+  const sent = [];
+  let conflict = false;
+  const core = makeCore(async (url, options) => {
+    if (url.includes('/prepare')) return { ok: true, json: async () => ({ retry_interval_ms: 1 }) };
+    if (url.includes('/credential')) return { ok: true, json: async () => transfer };
+    sent.push([new URL(url).searchParams.get('offset'), await options.body.text()]);
+    if (conflict) {
+      if (parts.length === 2) parts.push({ end: 8, sha256: hash('gh') });
+      return { ok: false, status: 409 };
+    }
+    return { ok: true, status: 202 };
+  }, Socket);
+  await assert.rejects(core.uploadQueued(transfer, new Blob(['abcXYZghi'])), /отличается/);
+  assert.equal(sent.length, 0);
+  const states = [];
+  await core.uploadQueued(transfer, new Blob(['abcdefghi']), { onState: (s) => states.push(s) });
+  assert.deepEqual(sent, [['6', 'ghi']]);
+  assert.ok(states.some((s) => s.bytes === 6 && s.total === 9));
+
+  // A new checkpoint is honored, a repeated conflict at the same offset stops.
+  sent.length = 0;
+  conflict = true;
+  await assert.rejects(core.uploadQueued(transfer, new Blob(['abcdefghi'])), /409/);
+  assert.deepEqual(sent, [
+    ['6', 'ghi'],
+    ['8', 'i'],
+  ]);
 });

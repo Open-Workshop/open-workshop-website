@@ -1,7 +1,8 @@
 <script lang="ts">
+  import VersionChoice from './VersionChoice.svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import Icon from '#lib/ui/Icon.svelte';
-  import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
+  import MenuSelect from '#lib/ui/MenuSelect.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
   import { bytes, reachable } from './graph.ts';
   import type { PackDraft } from './draft.svelte.ts';
@@ -107,10 +108,12 @@
       </button>
       <PackItem
         item={active}
+        build
         detail={(active.auto_added ? t('Добавлен автоматически') : t('Выбран вручную')) +
           ' · ' +
           formatSize(active.sizeDirect)}
       />
+      {#if draft.removal === null}{#key active.id}<VersionChoice {draft} item={active} />{/key}{/if}
       <h2>
         {draft.removal !== null ? t('Что изменится при удалении') : t('Зависимости')} ({deps.length})
       </h2>
@@ -118,6 +121,7 @@
         <button class="dep" disabled={draft.removal !== null} onclick={() => choose(dep.id)}>
           <PackItem
             item={dep}
+            build={draft.removal === null}
             detail={draft.removal !== null
               ? draft.remaining.includes(dep)
                 ? t('Останется в сборке')
@@ -158,29 +162,18 @@
       <div class="split">
         <b>{t('Порядок загрузки')}</b>
         {#if mobile.current}<span class="muted">{formatSize(bytes(draft.items))}</span>{/if}
+        <MenuSelect
+          label={t('Способ добавления')}
+          value={source}
+          disabled={draft.removal !== null}
+          options={[
+            { value: 'all', label: t('Все') + '  ·  ' + matches.length },
+            { value: 'manual', label: t('Выбранные') + '  ·  ' + (matches.length - automatic) },
+            { value: 'auto', label: t('Зависимости') + '  ·  ' + automatic },
+          ]}
+          onchange={(value) => filterSource(value as Source)}
+        />
       </div>
-      <SegmentedControl
-        stretch
-        label={t('Способ добавления')}
-        value={source}
-        disabled={draft.removal !== null}
-        options={[
-          { value: 'all', label: t('Все'), count: matches.length },
-          {
-            value: 'manual',
-            label: t('Выбранные'),
-            count: matches.length - automatic,
-            title: t('Моды, добавленные вручную'),
-          },
-          {
-            value: 'auto',
-            label: t('Зависимости'),
-            count: automatic,
-            title: t('Зависимости, добавленные автоматически'),
-          },
-        ]}
-        onchange={filterSource}
-      />
       <label class="find">
         <Icon name="search" size={17} /><input
           type="search"
@@ -192,13 +185,14 @@
       <div class="rows" bind:this={list}>
         {#each rows as item, index (item.id)}
           {@const dependencies = draft.dependencies.get(item.id)?.length ?? 0}
-          {@const info = dependencies
+          {@const extra = dependencies
             ? dependencies +
               ' ' +
               plural(dependencies, t('зависимость'), t('зависимости'), t('зависимостей'))
             : mobile.current
               ? formatSize(item.sizeDirect)
               : ''}
+          {@const info = active.id === item.id ? formatSize(item.sizeDirect) : extra}
           <div
             class="order"
             data-order
@@ -237,6 +231,8 @@
             >
               <PackItem
                 {item}
+                build
+                version={mobile.current || active.id !== item.id || !item.buildTags?.length}
                 detail={source === 'all' && item.auto_added
                   ? [t('Добавлен автоматически'), info].filter(Boolean).join(' · ')
                   : info}
@@ -252,6 +248,9 @@
               <Icon name="minus" size={17} />
             </button>
           </div>
+          {#if !mobile.current && active.id === item.id && draft.removal === null}
+            {#key item.id}<VersionChoice {draft} {item} />{/key}
+          {/if}
         {:else}<p class="muted">{t('Ничего не найдено')}</p>{/each}
       </div>
       {#if mobile.current}<button class="primary" onclick={pick}>
@@ -268,7 +267,7 @@
   .composition {
     display: grid;
     height: var(--builder-height);
-    grid-template-columns: 27% minmax(0, 1fr);
+    grid-template-columns: minmax(360px, 31%) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     padding: 20px var(--side);
     gap: 24px;
@@ -301,11 +300,17 @@
     height: 38px;
   }
   .split {
+    flex-wrap: wrap;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 4px;
     padding-bottom: 12px;
+  }
+  .split :global(.toggle) {
+    border: 0;
+    color: var(--link);
+    min-width: 104px;
   }
   .rows {
     overflow: auto;
@@ -347,7 +352,7 @@
     flex: 1;
     min-width: 0;
     color: var(--text);
-    min-height: 48px;
+    min-height: 60px;
   }
   .order .remove {
     padding-inline: 8px;
@@ -390,6 +395,12 @@
     }
     .split {
       font-size: 13px;
+    }
+  }
+  @media (min-width: 913px) {
+    section {
+      border-right: 1px solid var(--border);
+      padding-right: 20px;
     }
   }
   @media (max-width: 912px) {

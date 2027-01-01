@@ -2,6 +2,16 @@
 import type { IconDefinition } from './icon-motion.ts';
 
 export const icons: Record<string, IconDefinition> = {
+  clock: {
+    trigger: 'static',
+    ms: 0,
+    parts: [{ d: 'M12 2.5a9.5 9.5 0 1 1 0 19a9.5 9.5 0 1 1 0-19ZM12 6.5V12L16 14.5' }],
+  },
+  pause: {
+    trigger: 'static',
+    ms: 0,
+    parts: [{ d: 'M7.5 5V19M16.5 5V19', width: 4 }],
+  },
   fit: {
     trigger: 'hover',
     ms: 380,

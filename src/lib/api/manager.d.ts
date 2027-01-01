@@ -159,7 +159,27 @@ export interface paths {
         patch: operations["patch_game_games__game_id__patch"];
         trace?: never;
     };
-    "/mods/build/conflicts": {
+    "/mods/build/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Builds
+         * @description Check exact files, optionally resolve missing dependencies and suggest a stable order. Never writes the selection.
+         */
+        post: operations["check_builds_mods_build_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mods/{mod_id}/sizes": {
         parameters: {
             query?: never;
             header?: never;
@@ -167,10 +187,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Find conflicts in a mod set
-         * @description Returns the conflict graph for the supplied `mods_ids` list. Nodes are the requested mods and edges link conflicting mods.
+         * Get mod sizes across versions
+         * @description Authors, moderators of this game and site admins only.
+         *
+         *     Counts every completed build across releases, including withdrawn files and
+         *     drafts. Direct and unpacked bytes count each file. Torrent bytes count each
+         *     distinct compressed chunk or whole JAR once. An unknown total is null.
          */
-        get: operations["find_mod_set_conflicts_mods_build_conflicts_get"];
+        get: operations["get_mod_sizes_mods__mod_id__sizes_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -179,7 +203,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/mods/build/dependencies/missing": {
+    "/mods/{mod_id}/builds/{build_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -187,12 +211,137 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Find missing dependencies in a mod set
-         * @description Returns the dependency graph for the supplied `mods_ids` list. Nested required dependencies are traversed transitively, and nodes with `selected=false` are the mods that still need to be added. If `game_id` is set, all selected mods must belong to that game and only dependencies of that game are traversed.
+         * Get mod build
+         * @description Read the exact file pinned by a modpack, including its current rules.
          */
-        get: operations["find_mod_set_missing_dependencies_mods_build_dependencies_missing_get"];
+        get: operations["get_build_mods__mod_id__builds__build_id__get"];
         put?: never;
         post?: never;
+        /**
+         * Permanently delete a mod build
+         * @description Remove an unreferenced file and its metadata. Storage cleanup runs after commit.
+         *
+         *     Requires version editing and mod deletion rights. An unfinished transfer must be
+         *     cancelled separately. The last published build cannot be removed.
+         */
+        delete: operations["delete_build_mods__mod_id__builds__build_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update mod build
+         * @description Edit a build atomically. Renaming requires version access and a completed upload.
+         *
+         *     Editing any unpublished build also requires version access. Editing never publishes a file.
+         *     Send edit_revision as revision (0 for a new build). A stale edit returns 409.
+         *     The limit applies to add + update + remove, not the existing rule count.
+         *     Each update supplies an ID and only changed fields. Nested tags use add/remove.
+         *     Alternative group IDs are local to this build.
+         */
+        patch: operations["edit_build_mods__mod_id__builds__build_id__patch"];
+        trace?: never;
+    };
+    "/mods/{mod_id}/versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get mod version
+         * @description Read one release and its files by permanent version ID.
+         */
+        get: operations["get_version_mods__mod_id__versions__version_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Rename Version
+         * @description Rename a release without changing order, file keys or references.
+         */
+        patch: operations["rename_version_mods__mod_id__versions__version_id__patch"];
+        trace?: never;
+    };
+    "/mods/{mod_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Versions
+         * @description Read versions by descending release order. Editor mode includes unpublished files.
+         */
+        get: operations["list_versions_mods__mod_id__versions_get"];
+        put?: never;
+        /**
+         * Create mod version
+         * @description Create an unpublished version. Replaying a request key returns the original version.
+         */
+        post: operations["create_version_mods__mod_id__versions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mods/{mod_id}/resolve-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve a published mod file
+         * @description Authorize the exact live object again at download time, without counting it twice.
+         */
+        post: operations["resolve_file_mods__mod_id__resolve_file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mods/{mod_id}/builds/{build_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish
+         * @description Publish a processed draft or restore a withdrawn file in its original release.
+         */
+        post: operations["publish_mods__mod_id__builds__build_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mods/{mod_id}/builds/{build_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw
+         * @description Withdraw a file without redirecting existing pins or renumbering releases.
+         */
+        post: operations["withdraw_mods__mod_id__builds__build_id__withdraw_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -212,11 +361,11 @@ export interface paths {
          *
          *     Set `show_not_public=true` together with `author_id` or `user` to include non-public mods for that author when access allows it and the mod can still be shown in the catalog.
          *
-         *     Use filters for IDs, tags, independent mods, dependency rules, conflict exclusions, source fields, game, size ranges, and `include` to opt into extra fields such as `description`, `dates`, `game`, `tags`, `dependencies`, `conflicts`, `authors`, and `resources`.
+         *     Use filters for IDs, tags, independent mods, dependency rules, conflict exclusions, source fields, game, size ranges, and `include` to opt into extra fields such as `description`, `dates`, `game`, `tags`, `builds`, `authors`, and `resources`.
+         *
+         *     The returned version_id and build_id identify the newest published build of the latest release matching all dependency, conflict and size filters. Tags filter the mod itself. Card sizes and file dates describe that same build.
          *
          *     Sorting also supports `rating`, which uses the approval percentage stored in the database.
-         *
-         *     When `include=conflicts` is requested, `scope` controls whether the response includes outgoing conflicts, incoming conflicts, or both directions merged together.
          *
          *     Dependency filters accept bare mod IDs as `any`, or explicit rules such as `123:required`, `123:optional`, and `123:any` so each mod can be configured independently.
          */
@@ -268,16 +417,14 @@ export interface paths {
          * Get mod
          * @description Returns a mod by ID.
          *
-         *     Use `include` to opt into extra fields such as `description`, `dates`, `game`, `tags`, `dependencies`, `conflicts`, `authors`, and `resources`.
-         *
-         *     When `include=conflicts` is used, `scope` controls whether the response includes outgoing conflicts, incoming conflicts, or both directions merged together.
+         *     Use `include` to opt into extra fields such as `description`, `dates`, `game`, `tags`, `builds`, `authors`, and `resources`.
          */
         get: operations["get_mod_mods__mod_id__get"];
         put?: never;
         post?: never;
         /**
          * Delete mod
-         * @description Deletes a mod and all related storage resources and associations.
+         * @description Deletes the mod and its associations. Queues its files for deletion after commit.
          */
         delete: operations["delete_mod_mods__mod_id__delete"];
         options?: never;
@@ -324,7 +471,7 @@ export interface paths {
         put?: never;
         /**
          * Get mod download URL
-         * @description Registers a download event and returns a one-shot storage download URL for the mod archive.
+         * @description Registers a download event and returns a storage download URL for the specified published build.
          */
         post: operations["download_url_mods__mod_id__download_url_post"];
         delete?: never;
@@ -345,48 +492,6 @@ export interface paths {
          * @description Returns all tags attached to a mod.
          */
         get: operations["get_mod_tags_mods__mod_id__tags_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/mods/{mod_id}/dependencies": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List mod dependencies
-         * @description Returns all dependency relations attached to a mod, including optional ones.
-         */
-        get: operations["get_mod_dependencies_mods__mod_id__dependencies_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/mods/{mod_id}/conflicts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List mod conflicts
-         * @description Returns conflicting mod IDs attached to a mod.
-         *
-         *     Use `scope` to choose outgoing conflicts, incoming conflicts, or both directions merged together.
-         */
-        get: operations["get_mod_conflicts_mods__mod_id__conflicts_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -460,19 +565,19 @@ export interface paths {
         };
         /**
          * Get modpack mods
-         * @description Returns the list of mods stored in the modpack, including auto-added flags.
+         * @description Return visible pins in load order. Unpublished files retain their pin with available=false and no file metadata. Reading a private draft requires edit permission.
          */
         get: operations["get_modpack_mods_modpacks__modpack_id__mods_get"];
-        /**
-         * Replace modpack mods
-         * @description Replaces the stored mod list for a modpack. All mods must belong to its game.
-         */
-        put: operations["put_modpack_mods_modpacks__modpack_id__mods_put"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Edit modpack mods
+         * @description Apply changes to the published composition or private draft. Positions are zero-based in the final list. Omitted positions preserve relative order. New members append by default.
+         */
+        patch: operations["patch_modpack_mods_modpacks__modpack_id__mods_patch"];
         trace?: never;
     };
     "/modpacks/{modpack_id}/tags": {
@@ -833,7 +938,7 @@ export interface paths {
          * @description Creates a temporary upload job and returns Storage transfer URLs.
          *
          *     Supported kinds:
-         *     - `mod_archive`
+         *     - `mod_archive` requires a filename matching the archive format, request_id and either mode=create with version_id or mode=replace with build_id. Replacing a published or withdrawn build keeps its publication status.
          *     - `resource_image`
          *     - `profile_avatar`
          *
@@ -850,6 +955,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mods/{mod_id}/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List pending build uploads for the mod editor
+         * @description Includes replacements. Only editors with version access may read progress. Reading never renews a transfer or returns transfer credentials.
+         */
+        get: operations["build_uploads_mods__mod_id__uploads_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/uploads/{upload_id}": {
         parameters: {
             query?: never;
@@ -859,11 +984,39 @@ export interface paths {
         };
         /**
          * Get upload status
-         * @description Returns the current upload job status and its expiration time.
+         * @description Includes live Storage progress while an archive is pending.
          */
         get: operations["get_upload_uploads__upload_id__get"];
         put?: never;
         post?: never;
+        /**
+         * Cancel an unfinished archive upload
+         * @description Discard a staging build or cancel a replacement without changing the original file or publication status.
+         *
+         *     Active receivers and files already accepted for processing cannot be canceled.
+         */
+        delete: operations["cancel_archive_uploads__upload_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/uploads/{upload_id}/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restart an expired or failed transfer on the same build
+         * @description Restart a released transfer without losing the build's tags or rules.
+         *
+         *     Loader must have retired the ticket or reported a terminal failure.
+         */
+        post: operations["restart_archive_uploads__upload_id__restart_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -918,11 +1071,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /**
-         * Assign game mod moderator
-         * @description Assigns a revocable mod moderation role for one game. Requires an administrator.
-         */
-        put: operations["put_game_mod_moderator_games__game_id__mod_moderators__user_id__put"];
+        put?: never;
         post?: never;
         /**
          * Revoke game mod moderator
@@ -931,7 +1080,11 @@ export interface paths {
         delete: operations["delete_game_mod_moderator_games__game_id__mod_moderators__user_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Assign game mod moderator
+         * @description Assigns a revocable mod moderation role for one game. Requires an administrator.
+         */
+        patch: operations["patch_game_mod_moderator_games__game_id__mod_moderators__user_id__patch"];
         trace?: never;
     };
     "/games/{game_id}/authors/{author_id}": {
@@ -977,62 +1130,6 @@ export interface paths {
          * @description Removes a genre association from a game.
          */
         delete: operations["delete_game_genre_games__game_id__genres__genre_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/mods/{mod_id}/dependencies/{dependency_mod_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Update mod dependency
-         * @description Creates or updates a dependency between two mods and stores whether it is optional.
-         */
-        put: operations["upsert_mod_dependency_mods__mod_id__dependencies__dependency_mod_id__put"];
-        /**
-         * Add mod dependency
-         * @description Adds a dependency between two mods. Optional dependencies can be updated with PUT on the same resource.
-         */
-        post: operations["upsert_mod_dependency_mods__mod_id__dependencies__dependency_mod_id__post"];
-        /**
-         * Remove mod dependency
-         * @description Removes a dependency between two mods.
-         */
-        delete: operations["delete_mod_dependency_mods__mod_id__dependencies__dependency_mod_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/mods/{mod_id}/conflicts/{conflict_mod_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Update mod conflict
-         * @description Creates a conflicting relation between two mods and keeps the operation idempotent.
-         */
-        put: operations["upsert_mod_conflict_mods__mod_id__conflicts__conflict_mod_id__put"];
-        /**
-         * Add mod conflict
-         * @description Adds a conflicting relation between two mods.
-         */
-        post: operations["upsert_mod_conflict_mods__mod_id__conflicts__conflict_mod_id__post"];
-        /**
-         * Remove mod conflict
-         * @description Removes a conflicting relation between two mods.
-         */
-        delete: operations["delete_mod_conflict_mods__mod_id__conflicts__conflict_mod_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1095,7 +1192,12 @@ export interface paths {
         };
         /**
          * Get catalog statistics
-         * @description Returns anonymous aggregated catalog statistics for the UI.
+         * @description Count listed mods and their published builds across all versions.
+         *
+         *     Administrators can include all mods and completed files, including private
+         *     mods, drafts and withdrawn builds. Each mod counts once even without files.
+         *     Torrent bytes count unique payloads across mods. Unknown totals are null.
+         *     User and resource totals are site-wide.
          */
         get: operations["get_catalog_statistics_catalog_statistics_get"];
         put?: never;
@@ -1312,26 +1414,6 @@ export interface paths {
         patch: operations["patch_profile_rights_profiles__user_id__rights_patch"];
         trace?: never;
     };
-    "/profiles/{user_id}/rights/permissions/{code}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Set an individual permission override
-         * @description Set a permission to true or false, or use null to inherit it from the account's rights set.
-         */
-        put: operations["put_profile_permission_profiles__user_id__rights_permissions__code__put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/profiles/{user_id}/password": {
         parameters: {
             query?: never;
@@ -1460,6 +1542,333 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BuildDetail */
+        BuildDetail: {
+            /** Id */
+            id: number;
+            /** Version Id */
+            version_id: number;
+            /** Mod Id */
+            mod_id: number;
+            /** Filename */
+            filename: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "staging" | "draft" | "published" | "withdrawn";
+            /** Pack Format */
+            pack_format: string;
+            /** Content Hash */
+            content_hash?: string | null;
+            /** Size Direct */
+            size_direct?: number | null;
+            /** Size Torrent */
+            size_torrent?: number | null;
+            /** Size Unpacked */
+            size_unpacked?: number | null;
+            /** Published At */
+            published_at?: string | null;
+            /** File Replaced At */
+            file_replaced_at?: string | null;
+            relation_counts?: components["schemas"]["RelationCounts"] | null;
+            /**
+             * Edit Revision
+             * @default 0
+             */
+            edit_revision: number;
+            /** Tag Ids */
+            tag_ids: number[];
+            /** Relations */
+            relations: (components["schemas"]["BuildRelationRead"] | components["schemas"]["HiddenBuildTarget"])[];
+        };
+        /** BuildEdge */
+        BuildEdge: {
+            /** Build Id */
+            build_id: number;
+            /** Target Build Id */
+            target_build_id: number;
+            /** Relation Id */
+            relation_id: number;
+        };
+        /** BuildEdit */
+        BuildEdit: {
+            /** Revision */
+            revision: number;
+            /** Filename */
+            filename?: string | null;
+            tag_ids?: components["schemas"]["TagChanges"] | null;
+            relations?: components["schemas"]["RuleChanges"] | null;
+        };
+        /** BuildEdited */
+        BuildEdited: {
+            /** Revision */
+            revision: number;
+            /**
+             * Added Ids
+             * @description Rule IDs in the order of relations.add.
+             */
+            added_ids: number[];
+        };
+        /** BuildNode */
+        BuildNode: {
+            /** Tag Ids */
+            tag_ids: number[];
+            /** Filename */
+            filename?: string | null;
+            /** Version Name */
+            version_name?: string | null;
+            /** Size Direct */
+            size_direct?: number | null;
+            /** Mod Id */
+            mod_id: number;
+            /** Build Id */
+            build_id: number;
+            /** Version Id */
+            version_id: number;
+            /** Selected */
+            selected: boolean;
+        };
+        /** BuildRead */
+        BuildRead: {
+            /** Id */
+            id: number;
+            /** Version Id */
+            version_id: number;
+            /** Mod Id */
+            mod_id: number;
+            /** Filename */
+            filename: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "staging" | "draft" | "published" | "withdrawn";
+            /** Pack Format */
+            pack_format: string;
+            /** Content Hash */
+            content_hash?: string | null;
+            /** Size Direct */
+            size_direct?: number | null;
+            /** Size Torrent */
+            size_torrent?: number | null;
+            /** Size Unpacked */
+            size_unpacked?: number | null;
+            /** Published At */
+            published_at?: string | null;
+            /** File Replaced At */
+            file_replaced_at?: string | null;
+        };
+        /** BuildRelationRead */
+        BuildRelationRead: {
+            /** Target Filename */
+            target_filename?: string | null;
+            /** Lower Version Name */
+            lower_version_name?: string | null;
+            /** Upper Version Name */
+            upper_version_name?: string | null;
+            /** Id */
+            id: number;
+            /** Build Id */
+            build_id: number;
+            /** Target Mod Id */
+            target_mod_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "required" | "optional" | "conflict" | "unstable";
+            /** Target Build Id */
+            target_build_id?: number | null;
+            /** Any Of Group Id */
+            any_of_group_id?: number | null;
+            /** Lower Version Id */
+            lower_version_id?: number | null;
+            /** Upper Version Id */
+            upper_version_id?: number | null;
+            /** Lower Inclusive */
+            lower_inclusive: boolean;
+            /** Upper Inclusive */
+            upper_inclusive: boolean;
+            /** Target Load Order */
+            target_load_order?: ("before" | "after") | null;
+            /** Order Strength */
+            order_strength?: ("required" | "recommended") | null;
+            /** Target Build Tag Ids */
+            target_build_tag_ids: number[];
+            /** Warning */
+            warning?: "PRIVATE_TARGET" | null;
+        };
+        /** BuildReport */
+        BuildReport: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "invalid" | "incomplete" | "choice";
+            /** Nodes */
+            nodes?: components["schemas"]["BuildNode"][];
+            /** Tags */
+            tags?: components["schemas"]["TagRead"][];
+            /** Edges */
+            edges?: components["schemas"]["BuildEdge"][];
+            /** Build Ids */
+            build_ids?: number[];
+            /** Warnings */
+            warnings: {
+                [key: string]: unknown;
+            }[];
+            /** Errors */
+            errors: {
+                [key: string]: unknown;
+            }[];
+            /** Added */
+            added?: number[];
+            /** Choices */
+            choices?: number[];
+            /** Code */
+            code?: string | null;
+            /**
+             * Incomplete Search
+             * @default false
+             */
+            incomplete_search: boolean;
+        };
+        /** BuildSizes */
+        BuildSizes: {
+            /** Builds Count */
+            builds_count: number;
+            /** Size Direct */
+            size_direct: number | null;
+            /** Size Torrent */
+            size_torrent: number | null;
+            /** Size Unpacked */
+            size_unpacked: number | null;
+        };
+        /** BuildUploadListResponse */
+        BuildUploadListResponse: {
+            /** Items */
+            items: components["schemas"]["BuildUploadRead"][];
+            pagination: components["schemas"]["Pagination"];
+        };
+        /** BuildUploadRead */
+        BuildUploadRead: {
+            work?: components["schemas"]["UploadWork"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "receiving" | "paused" | "queued" | "processing" | "finalizing" | "interrupted" | "expired" | "recovering" | "failed" | "unavailable";
+            /**
+             * Bytes
+             * @description Bytes confirmed by Storage, excluding incomplete parts.
+             */
+            bytes: number;
+            /**
+             * Total
+             * @description Original file size in bytes, if known.
+             */
+            total?: number | null;
+            /**
+             * Resume Seconds
+             * @description Seconds remaining until the paused upload expires. Reading does not extend it.
+             */
+            resume_seconds?: number | null;
+            /** Id */
+            id: string;
+            /** Build Id */
+            build_id: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "create" | "replace";
+            /** Filename */
+            filename: string;
+        };
+        /** CardBuild */
+        CardBuild: {
+            /** Id */
+            id: number;
+            /** Version Id */
+            version_id: number;
+            /** Mod Id */
+            mod_id: number;
+            /** Filename */
+            filename: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "staging" | "draft" | "published" | "withdrawn";
+            /** Pack Format */
+            pack_format: string;
+            /** Content Hash */
+            content_hash?: string | null;
+            /** Size Direct */
+            size_direct?: number | null;
+            /** Size Torrent */
+            size_torrent?: number | null;
+            /** Size Unpacked */
+            size_unpacked?: number | null;
+            /** Published At */
+            published_at?: string | null;
+            /** File Replaced At */
+            file_replaced_at?: string | null;
+            relation_counts?: components["schemas"]["RelationCounts"] | null;
+            /**
+             * Edit Revision
+             * @default 0
+             */
+            edit_revision: number;
+            /** Tag Ids */
+            tag_ids: number[];
+            /** Relations */
+            relations: (components["schemas"]["BuildRelationRead"] | components["schemas"]["HiddenBuildTarget"])[];
+            /** Version Name */
+            version_name: string;
+        };
+        /** CatalogStatistics */
+        CatalogStatistics: {
+            /** Mods Count */
+            mods_count: number;
+            /** Builds Count */
+            builds_count: number;
+            /** Users Count */
+            users_count: number;
+            /** Database Size Direct Bytes */
+            database_size_direct_bytes: number | null;
+            /** Database Size Torrent Bytes */
+            database_size_torrent_bytes: number | null;
+            /** Database Size Unpacked Bytes */
+            database_size_unpacked_bytes: number | null;
+            /** Resources Size Bytes */
+            resources_size_bytes: number;
+        };
+        /** CheckBuilds */
+        CheckBuilds: {
+            /** Game Id */
+            game_id: number;
+            /** Build Ids */
+            build_ids: number[];
+            /** Mod Ids */
+            mod_ids?: number[];
+            /**
+             * Resolve
+             * @default false
+             */
+            resolve: boolean;
+            /**
+             * Sort
+             * @description Suggest a stable load order. Defaults to the value of resolve.
+             */
+            sort?: boolean;
+        };
+        /** FileLookup */
+        FileLookup: {
+            /** File Ref */
+            file_ref: string;
+        };
         /** GameCreate */
         GameCreate: {
             /** Name */
@@ -1496,8 +1905,7 @@ export interface components {
         GameModeratorUpsert: {
             /** Rights Set Id */
             rights_set_id?: number | null;
-            /** Permissions Override */
-            permissions_override?: string | null;
+            permissions_override?: components["schemas"]["PermissionChanges"] | null;
         };
         /** GamePatch */
         GamePatch: {
@@ -1620,12 +2028,13 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
-        /** IntCollectionRead */
-        IntCollectionRead: {
-            /** Count */
-            count: number;
-            /** Items */
-            items: number[];
+        /** HiddenBuildTarget */
+        HiddenBuildTarget: {
+            /**
+             * Warning
+             * @constant
+             */
+            warning: "INACCESSIBLE_TARGET";
         };
         /** IntRangeRead */
         IntRangeRead: {
@@ -1652,6 +2061,31 @@ export interface components {
             items: components["schemas"]["RightsSetRead"][];
             pagination: components["schemas"]["Pagination"];
         };
+        /** MemberAdd */
+        MemberAdd: {
+            /** Build Id */
+            build_id: number;
+            /** Mod Id */
+            mod_id: number;
+            /**
+             * Auto Added
+             * @default false
+             */
+            auto_added: boolean;
+            /** Sort Order */
+            sort_order?: number | null;
+        };
+        /** MemberUpdate */
+        MemberUpdate: {
+            /** Mod Id */
+            mod_id: number;
+            /** Build Id */
+            build_id?: number | null;
+            /** Auto Added */
+            auto_added?: boolean | null;
+            /** Sort Order */
+            sort_order?: number | null;
+        };
         /** ModAuthorUpsert */
         ModAuthorUpsert: {
             /**
@@ -1660,38 +2094,13 @@ export interface components {
              */
             owner: boolean;
         };
-        /** ModBuildConflictGraphRead */
-        ModBuildConflictGraphRead: {
-            /** Nodes */
-            nodes: components["schemas"]["ModBuildNodeRead"][];
-            /** Edges */
-            edges: components["schemas"]["ModBuildEdgeRead"][];
-        };
-        /** ModBuildDependencyGraphRead */
-        ModBuildDependencyGraphRead: {
-            /** Nodes */
-            nodes: components["schemas"]["ModBuildNodeRead"][];
-            /** Edges */
-            edges: components["schemas"]["ModBuildEdgeRead"][];
-        };
-        /** ModBuildEdgeRead */
-        ModBuildEdgeRead: {
-            /** Source Mod Id */
-            source_mod_id: number;
-            /** Target Mod Id */
-            target_mod_id: number;
-        };
-        /** ModBuildNodeRead */
-        ModBuildNodeRead: {
-            /** Mod Id */
-            mod_id: number;
-            /** Mod Name */
-            mod_name: string;
-            /** Selected */
-            selected: boolean;
-        };
         /** ModCreate */
         ModCreate: {
+            /**
+             * Publish Stub
+             * @default false
+             */
+            publish_stub: boolean;
             /** Name */
             name: string;
             /** Short Description */
@@ -1728,39 +2137,14 @@ export interface components {
              */
             without_author: boolean;
         };
-        /** ModDependencyCollectionRead */
-        ModDependencyCollectionRead: {
-            /** Count */
-            count: number;
-            /** Items */
-            items: components["schemas"]["ModDependencyRead"][];
-        };
-        /** ModDependencyRead */
-        ModDependencyRead: {
-            /** Mod Id */
-            mod_id: number;
-            /**
-             * Optional
-             * @default false
-             */
-            optional: boolean;
-        };
-        /** ModDependencyUpsert */
-        ModDependencyUpsert: {
-            /**
-             * Optional
-             * @default false
-             */
-            optional: boolean;
-        };
         /** ModDownloadUrlRead */
         ModDownloadUrlRead: {
             /** Mod Id */
             mod_id: number;
+            /** Build Id */
+            build_id: number;
             /** Download Url */
             download_url: string;
-            /** Filename */
-            filename: string;
             /** Expires At */
             expires_at?: string | null;
         };
@@ -1862,6 +2246,16 @@ export interface components {
             current_vote?: number | null;
             /** Downloads */
             downloads?: number | null;
+            /**
+             * Version Id
+             * @description Release of the selected card build.
+             */
+            version_id?: number | null;
+            /**
+             * Build Id
+             * @description Published file used for card sizes and dates.
+             */
+            build_id?: number | null;
             /** Size Direct */
             size_direct?: number | null;
             /** Size Torrent */
@@ -1870,19 +2264,17 @@ export interface components {
             size_unpacked?: number | null;
             /** Created At */
             created_at?: string | null;
-            /** File Updated At */
-            file_updated_at?: string | null;
+            /** File Published At */
+            file_published_at?: string | null;
+            /** File Replaced At */
+            file_replaced_at?: string | null;
             /** Updated At */
             updated_at?: string | null;
-            /** File */
-            file?: {
-                [key: string]: unknown;
-            } | string | null;
             game?: components["schemas"]["GameRead"] | null;
             /** Tags */
             tags?: components["schemas"]["TagRead"][] | null;
-            dependencies?: components["schemas"]["ModDependencyCollectionRead"] | null;
-            conflicts?: components["schemas"]["IntCollectionRead"] | null;
+            /** Builds */
+            builds?: components["schemas"]["CardBuild"][] | null;
             /** Authors */
             authors?: {
                 [key: string]: {
@@ -1936,6 +2328,19 @@ export interface components {
         };
         /** ModpackModRead */
         ModpackModRead: {
+            /**
+             * Available
+             * @description The pinned build is currently published.
+             */
+            available: boolean;
+            /** Filename */
+            filename?: string | null;
+            /** Version Name */
+            version_name?: string | null;
+            /** Size Direct */
+            size_direct?: number | null;
+            /** Build Id */
+            build_id: number;
             /** Mod Id */
             mod_id: number;
             /**
@@ -1949,27 +2354,25 @@ export interface components {
              */
             auto_added: boolean;
         };
-        /** ModpackModUpsert */
-        ModpackModUpsert: {
-            /** Mod Id */
-            mod_id: number;
-            /**
-             * Auto Added
-             * @default false
-             */
-            auto_added: boolean;
+        /** ModpackModsPatch */
+        ModpackModsPatch: {
+            /** Revision */
+            revision: number;
+            /** Add */
+            add?: components["schemas"]["MemberAdd"][];
+            /** Update */
+            update?: components["schemas"]["MemberUpdate"][];
+            /** Remove */
+            remove?: number[];
         };
         /** ModpackModsRead */
         ModpackModsRead: {
+            /** Revision */
+            revision: number;
             /** Modpack Id */
             modpack_id: number;
             /** Items */
             items: components["schemas"]["ModpackModRead"][];
-        };
-        /** ModpackModsUpsert */
-        ModpackModsUpsert: {
-            /** Items */
-            items?: components["schemas"]["ModpackModUpsert"][];
         };
         /** ModpackPatch */
         ModpackPatch: {
@@ -2077,6 +2480,19 @@ export interface components {
             has_next: boolean;
             /** Has Previous */
             has_previous: boolean;
+        };
+        /** PermissionChanges */
+        PermissionChanges: {
+            /** Add */
+            add?: {
+                [key: string]: boolean;
+            };
+            /** Update */
+            update?: {
+                [key: string]: boolean;
+            };
+            /** Remove */
+            remove?: string[];
         };
         /** PermissionDefinitionCreate */
         PermissionDefinitionCreate: {
@@ -2193,11 +2609,6 @@ export interface components {
             /** Mute Until */
             mute_until?: string | null;
         };
-        /** ProfilePermissionPatch */
-        ProfilePermissionPatch: {
-            /** Value */
-            value: boolean | null;
-        };
         /** ProfilePrivateRead */
         ProfilePrivateRead: {
             /** Last Username Reset */
@@ -2257,8 +2668,7 @@ export interface components {
             admin?: boolean | null;
             /** Rights Set Id */
             rights_set_id?: number | null;
-            /** Permissions Override */
-            permissions_override?: string | null;
+            permissions_override?: components["schemas"]["PermissionChanges"] | null;
         };
         /** ProfileRightsRead */
         ProfileRightsRead: {
@@ -2287,6 +2697,11 @@ export interface components {
             username: string;
             /** Grade */
             grade: string;
+        };
+        /** Publish */
+        Publish: {
+            /** Before Version Id */
+            before_version_id?: number | null;
         };
         /** RatingHistoryListResponse */
         RatingHistoryListResponse: {
@@ -2326,6 +2741,29 @@ export interface components {
              * @enum {integer}
              */
             value: -1 | 0 | 1;
+        };
+        /** RelationCounts */
+        RelationCounts: {
+            /** Required */
+            required: number;
+            /** Optional */
+            optional: number;
+            /** Conflicts */
+            conflicts: number;
+            /** Requirements */
+            requirements: number;
+        };
+        /** Rename */
+        Rename: {
+            /** Name */
+            name: string;
+        };
+        /** ResolvedFile */
+        ResolvedFile: {
+            /** Filename */
+            filename: string;
+            /** Pack Format */
+            pack_format: string;
         };
         /** ResourceCreate */
         ResourceCreate: {
@@ -2397,8 +2835,7 @@ export interface components {
         RightsSetPatch: {
             /** Name */
             name?: string | null;
-            /** Permissions */
-            permissions?: string | null;
+            permissions?: components["schemas"]["PermissionChanges"] | null;
         };
         /** RightsSetRead */
         RightsSetRead: {
@@ -2410,6 +2847,75 @@ export interface components {
             permissions: string;
             /** Is Default */
             is_default: boolean;
+        };
+        /** Rule */
+        Rule: {
+            /** Target Mod Id */
+            target_mod_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "required" | "optional" | "conflict" | "unstable";
+            /** Target Build Id */
+            target_build_id?: number | null;
+            /** Lower Version Id */
+            lower_version_id?: number | null;
+            /**
+             * Lower Inclusive
+             * @default false
+             */
+            lower_inclusive: boolean;
+            /** Upper Version Id */
+            upper_version_id?: number | null;
+            /**
+             * Upper Inclusive
+             * @default false
+             */
+            upper_inclusive: boolean;
+            /** Target Build Tag Ids */
+            target_build_tag_ids?: number[];
+            /** Any Of Group Id */
+            any_of_group_id?: number | null;
+            /** Target Load Order */
+            target_load_order?: ("before" | "after") | null;
+            /** Order Strength */
+            order_strength?: ("required" | "recommended") | null;
+        };
+        /** RuleChanges */
+        RuleChanges: {
+            /** Add */
+            add?: components["schemas"]["Rule"][];
+            /** Update */
+            update?: components["schemas"]["RuleUpdate"][];
+            /** Remove */
+            remove?: number[];
+        };
+        /** RuleUpdate */
+        RuleUpdate: {
+            /** Id */
+            id: number;
+            /** Target Mod Id */
+            target_mod_id?: number | null;
+            /** Kind */
+            kind?: ("required" | "optional" | "conflict" | "unstable") | null;
+            /** Target Build Id */
+            target_build_id?: number | null;
+            /** Lower Version Id */
+            lower_version_id?: number | null;
+            /** Lower Inclusive */
+            lower_inclusive?: boolean | null;
+            /** Upper Version Id */
+            upper_version_id?: number | null;
+            /** Upper Inclusive */
+            upper_inclusive?: boolean | null;
+            target_build_tag_ids?: components["schemas"]["TagChanges"] | null;
+            /** Any Of Group Id */
+            any_of_group_id?: number | null;
+            /** Target Load Order */
+            target_load_order?: ("before" | "after") | null;
+            /** Order Strength */
+            order_strength?: ("required" | "recommended") | null;
         };
         /** SessionCreate */
         SessionCreate: {
@@ -2451,6 +2957,13 @@ export interface components {
              * Format: date-time
              */
             refresh_expires_at: string;
+        };
+        /** TagChanges */
+        TagChanges: {
+            /** Add */
+            add?: number[];
+            /** Remove */
+            remove?: number[];
         };
         /** TagCreate */
         TagCreate: {
@@ -2603,6 +3116,14 @@ export interface components {
         };
         /** UploadCreate */
         UploadCreate: {
+            /** Version Id */
+            version_id?: number | null;
+            /** Build Id */
+            build_id?: number | null;
+            /** Filename */
+            filename?: string | null;
+            /** Request Id */
+            request_id?: string | null;
             /**
              * Kind
              * @enum {string}
@@ -2634,8 +3155,34 @@ export interface components {
              */
             resource_sort_order?: number | null;
         };
+        /** UploadProgress */
+        UploadProgress: {
+            work?: components["schemas"]["UploadWork"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "receiving" | "paused" | "queued" | "processing" | "finalizing" | "interrupted" | "expired" | "recovering" | "failed" | "unavailable";
+            /**
+             * Bytes
+             * @description Bytes confirmed by Storage, excluding incomplete parts.
+             */
+            bytes: number;
+            /**
+             * Total
+             * @description Original file size in bytes, if known.
+             */
+            total?: number | null;
+            /**
+             * Resume Seconds
+             * @description Seconds remaining until the paused upload expires. Reading does not extend it.
+             */
+            resume_seconds?: number | null;
+        };
         /** UploadRead */
         UploadRead: {
+            /** Build Id */
+            build_id?: number | null;
             /** Id */
             id: string;
             /** Kind */
@@ -2661,8 +3208,47 @@ export interface components {
         UploadStatusRead: {
             /** Status */
             status: string;
+            progress?: components["schemas"]["UploadProgress"] | null;
             /** Expires At */
             expires_at?: string | null;
+        };
+        /** UploadWork */
+        UploadWork: {
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "restoring" | "checking" | "unpacking" | "checking_jar" | "preparing" | "storing" | "retrying" | "publishing" | "waiting";
+            /**
+             * Attempt
+             * @description Processing attempts started, zero while first queued.
+             */
+            attempt: number;
+            /**
+             * Elapsed Seconds
+             * @description Time since acceptance, including queue and retries.
+             */
+            elapsed_seconds: number;
+            /**
+             * Processed Bytes
+             * @description Source bytes restored or checked, or decoded bytes when unpacking.
+             */
+            processed_bytes?: number | null;
+            /**
+             * Files
+             * @description Regular files fully decoded.
+             */
+            files?: number | null;
+            /**
+             * Verified Bytes
+             * @description New compressed bytes verified for this job alone.
+             */
+            verified_bytes?: number | null;
+            /**
+             * Write Bytes
+             * @description Total new compressed bytes for this archive after deduplication.
+             */
+            write_bytes?: number | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -2676,6 +3262,69 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VersionCreate */
+        VersionCreate: {
+            /** Name */
+            name: string;
+            /** Request Id */
+            request_id: string;
+        };
+        /** VersionDetail */
+        VersionDetail: {
+            /** Id */
+            id: number;
+            /** Mod Id */
+            mod_id: number;
+            /** Name */
+            name: string;
+            /** Version Order */
+            version_order: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "published" | "withdrawn";
+            /** Published At */
+            published_at: string | null;
+            /** Builds */
+            builds: components["schemas"]["BuildDetail"][];
+        };
+        /** VersionPagination */
+        VersionPagination: {
+            /** Page Size */
+            page_size: number;
+            /** Has Next */
+            has_next: boolean;
+            /**
+             * Next
+             * @description Pass this version ID as before_id.
+             */
+            next: number | null;
+        };
+        /** VersionRead */
+        VersionRead: {
+            /** Id */
+            id: number;
+            /** Mod Id */
+            mod_id: number;
+            /** Name */
+            name: string;
+            /** Version Order */
+            version_order: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "published" | "withdrawn";
+            /** Published At */
+            published_at: string | null;
+        };
+        /** VersionsPage */
+        VersionsPage: {
+            /** Items */
+            items: components["schemas"]["VersionDetail"][];
+            pagination: components["schemas"]["VersionPagination"];
         };
     };
     responses: never;
@@ -3704,68 +4353,4395 @@ export interface operations {
             };
         };
     };
-    find_mod_set_conflicts_mods_build_conflicts_get: {
+    check_builds_mods_build_check_post: {
         parameters: {
-            query?: {
-                /** @description Mod IDs to analyze for mutual conflicts. */
-                mods_ids?: number[];
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckBuilds"];
+            };
+        };
         responses: {
-            /** @description Conflict graph. */
+            /** @description Successful Response */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ModBuildConflictGraphRead"];
+                    "application/json": components["schemas"]["BuildReport"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Недействительный ключ сессии (не авторизован). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Unauthorized.",
+                     *       "instance": "",
+                     *       "code": "UNAUTHORIZED"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Нехватка прав. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Forbidden.",
+                     *       "instance": "",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Version or build not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "Not Found",
+                     *       "instance": "",
+                     *       "code": "BUILD_NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The requested change conflicts with the current release or its rules. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Conflict",
+                     *       "instance": "",
+                     *       "code": "INVALID_BUILD"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Invalid fields or combination of build constraints. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "title": "Unprocessable Content",
+                     *       "status": 422,
+                     *       "detail": "Unprocessable Content",
+                     *       "instance": "",
+                     *       "code": "VALIDATION_ERROR"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Build check capacity reached. Retry after the indicated delay. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Too Many Requests",
+                     *       "status": 429,
+                     *       "detail": "Too Many Requests",
+                     *       "instance": "",
+                     *       "code": "BUILD_CHECK_BUSY"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
     };
-    find_mod_set_missing_dependencies_mods_build_dependencies_missing_get: {
+    get_mod_sizes_mods__mod_id__sizes_get: {
         parameters: {
-            query?: {
-                /** @description Mod IDs to analyze for missing required dependencies. */
-                mods_ids?: number[];
-                /** @description Scope the graph to one game. */
-                game_id?: number | null;
-            };
+            query?: never;
             header?: never;
-            path?: never;
+            path: {
+                mod_id: number;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Dependency graph. */
+            /** @description Successful Response */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ModBuildDependencyGraphRead"];
+                    "application/json": components["schemas"]["BuildSizes"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Недействительный ключ сессии (не авторизован). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Unauthorized.",
+                     *       "instance": "",
+                     *       "code": "UNAUTHORIZED"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Нехватка прав. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Forbidden.",
+                     *       "instance": "",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Version or build not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "Not Found",
+                     *       "instance": "",
+                     *       "code": "BUILD_NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The requested change conflicts with the current release or its rules. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Conflict",
+                     *       "instance": "",
+                     *       "code": "INVALID_BUILD"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Invalid fields or combination of build constraints. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "title": "Unprocessable Content",
+                     *       "status": 422,
+                     *       "detail": "Unprocessable Content",
+                     *       "instance": "",
+                     *       "code": "VALIDATION_ERROR"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    get_build_mods__mod_id__builds__build_id__get: {
+        parameters: {
+            query?: {
+                editor?: boolean;
+                /** @description Preview up to this many public targets per category with totals. Omit for complete rules. */
+                relation_limit?: number | null;
+            };
+            header?: never;
+            path: {
+                mod_id: number;
+                build_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildDetail"];
+                };
+            };
+            /** @description Недействительный ключ сессии (не авторизован). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Unauthorized.",
+                     *       "instance": "",
+                     *       "code": "UNAUTHORIZED"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Нехватка прав. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Forbidden.",
+                     *       "instance": "",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Version or build not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "Not Found",
+                     *       "instance": "",
+                     *       "code": "BUILD_NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The requested change conflicts with the current release or its rules. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Conflict",
+                     *       "instance": "",
+                     *       "code": "INVALID_BUILD"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Invalid fields or combination of build constraints. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unprocessable Content",
+                     *       "status": 422,
+                     *       "detail": "Unprocessable Content",
+                     *       "instance": "",
+                     *       "code": "VALIDATION_ERROR"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    delete_build_mods__mod_id__builds__build_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mod_id: number;
+                build_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Недействительный ключ сессии (не авторизован). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Unauthorized.",
+                     *       "instance": "",
+                     *       "code": "UNAUTHORIZED"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Нехватка прав. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Forbidden.",
+                     *       "instance": "",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Version or build not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "Not Found",
+                     *       "instance": "",
+                     *       "code": "BUILD_NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The requested change conflicts with the current release or its rules. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Conflict",
+                     *       "instance": "",
+                     *       "code": "INVALID_BUILD"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Invalid fields or combination of build constraints. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unprocessable Content",
+                     *       "status": 422,
+                     *       "detail": "Unprocessable Content",
+                     *       "instance": "",
+                     *       "code": "VALIDATION_ERROR"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    edit_build_mods__mod_id__builds__build_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mod_id: number;
+                build_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuildEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildEdited"];
+                };
+            };
+            /** @description Недействительный ключ сессии (не авторизован). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Unauthorized.",
+                     *       "instance": "",
+                     *       "code": "UNAUTHORIZED"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Нехватка прав. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Forbidden.",
+                     *       "instance": "",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Version or build not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "Not Found",
+                     *       "instance": "",
+                     *       "code": "BUILD_NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The requested change conflicts with the current release or its rules. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Conflict",
+                     *       "instance": "",
+                     *       "code": "INVALID_BUILD"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Invalid fields or combination of build constraints. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unprocessable Content",
+                     *       "status": 422,
+                     *       "detail": "Unprocessable Content",
+                     *       "instance": "",
+                     *       "code": "VALIDATION_ERROR"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    get_version_mods__mod_id__versions__version_id__get: {
+        parameters: {
+            query?: {
+                editor?: boolean;
+                /** @description Preview up to this many public targets per category with totals. Omit for complete rules. */
+                relation_limit?: number | null;
+            };
+            header?: never;
+            path: {
+                mod_id: number;
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionDetail"];
+                };
+            };
+            /** @description Недействительный ключ сессии (не авторизован). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Unauthorized.",
+                     *       "instance": "",
+                     *       "code": "UNAUTHORIZED"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Нехватка прав. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Forbidden.",
+                     *       "instance": "",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Version or build not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "Not Found",
+                     *       "instance": "",
+                     *       "code": "BUILD_NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The requested change conflicts with the current release or its rules. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Conflict",
+                     *       "instance": "",
+                     *       "code": "INVALID_BUILD"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Invalid fields or combination of build constraints. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unprocessable Content",
+                     *       "status": 422,
+                     *       "detail": "Unprocessable Content",
+                     *       "instance": "",
+                     *       "code": "VALIDATION_ERROR"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    rename_version_mods__mod_id__versions__version_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mod_id: number;
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Rename"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionRead"];
+                };
+            };
+            /** @description Недействительный ключ сессии (не авторизован). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Unauthorized.",
+                     *       "instance": "",
+                     *       "code": "UNAUTHORIZED"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Нехватка прав. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Forbidden.",
+                     *       "instance": "",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Version or build not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "Not Found",
+                     *       "instance": "",
+                     *       "code": "BUILD_NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The requested change conflicts with the current release or its rules. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Conflict",
+                     *       "instance": "",
+                     *       "code": "INVALID_BUILD"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Invalid fields or combination of build constraints. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unprocessable Content",
+                     *       "status": 422,
+                     *       "detail": "Unprocessable Content",
+                     *       "instance": "",
+                     *       "code": "VALIDATION_ERROR"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_versions_mods__mod_id__versions_get: {
+        parameters: {
+            query?: {
+                tag_ids?: number[];
+                before_id?: number | null;
+                limit?: number;
+                editor?: boolean;
+                /** @description Preview up to this many public targets per category with totals. Omit for complete rules. */
+                relation_limit?: number | null;
+            };
+            header?: never;
+            path: {
+                mod_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionsPage"];
+                };
+            };
+            /** @description Недействительный ключ сессии (не авторизован). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Unauthorized.",
+                     *       "instance": "",
+                     *       "code": "UNAUTHORIZED"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Нехватка прав. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Forbidden.",
+                     *       "instance": "",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Version or build not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "Not Found",
+                     *       "instance": "",
+                     *       "code": "BUILD_NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The requested change conflicts with the current release or its rules. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Conflict",
+                     *       "instance": "",
+                     *       "code": "INVALID_BUILD"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Invalid fields or combination of build constraints. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unprocessable Content",
+                     *       "status": 422,
+                     *       "detail": "Unprocessable Content",
+                     *       "instance": "",
+                     *       "code": "VALIDATION_ERROR"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    create_version_mods__mod_id__versions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mod_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionRead"];
+                };
+            };
+            /** @description Недействительный ключ сессии (не авторизован). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Unauthorized.",
+                     *       "instance": "",
+                     *       "code": "UNAUTHORIZED"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Нехватка прав. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Forbidden.",
+                     *       "instance": "",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Version or build not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "Not Found",
+                     *       "instance": "",
+                     *       "code": "BUILD_NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The requested change conflicts with the current release or its rules. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Conflict",
+                     *       "instance": "",
+                     *       "code": "INVALID_BUILD"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Invalid fields or combination of build constraints. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unprocessable Content",
+                     *       "status": 422,
+                     *       "detail": "Unprocessable Content",
+                     *       "instance": "",
+                     *       "code": "VALIDATION_ERROR"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    resolve_file_mods__mod_id__resolve_file_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mod_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileLookup"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolvedFile"];
+                };
+            };
+            /** @description Недействительный ключ сессии (не авторизован). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Unauthorized.",
+                     *       "instance": "",
+                     *       "code": "UNAUTHORIZED"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Нехватка прав. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Forbidden.",
+                     *       "instance": "",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Version or build not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "Not Found",
+                     *       "instance": "",
+                     *       "code": "BUILD_NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The requested change conflicts with the current release or its rules. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Conflict",
+                     *       "instance": "",
+                     *       "code": "INVALID_BUILD"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Invalid fields or combination of build constraints. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unprocessable Content",
+                     *       "status": 422,
+                     *       "detail": "Unprocessable Content",
+                     *       "instance": "",
+                     *       "code": "VALIDATION_ERROR"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    publish_mods__mod_id__builds__build_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mod_id: number;
+                build_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Publish"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildRead"];
+                };
+            };
+            /** @description Недействительный ключ сессии (не авторизован). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Unauthorized.",
+                     *       "instance": "",
+                     *       "code": "UNAUTHORIZED"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Нехватка прав. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Forbidden.",
+                     *       "instance": "",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Version or build not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "Not Found",
+                     *       "instance": "",
+                     *       "code": "BUILD_NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The requested change conflicts with the current release or its rules. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Conflict",
+                     *       "instance": "",
+                     *       "code": "INVALID_BUILD"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Invalid fields or combination of build constraints. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unprocessable Content",
+                     *       "status": 422,
+                     *       "detail": "Unprocessable Content",
+                     *       "instance": "",
+                     *       "code": "VALIDATION_ERROR"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    withdraw_mods__mod_id__builds__build_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mod_id: number;
+                build_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildRead"];
+                };
+            };
+            /** @description Недействительный ключ сессии (не авторизован). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Unauthorized.",
+                     *       "instance": "",
+                     *       "code": "UNAUTHORIZED"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Нехватка прав. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Forbidden.",
+                     *       "instance": "",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Version or build not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "Not Found",
+                     *       "instance": "",
+                     *       "code": "BUILD_NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The requested change conflicts with the current release or its rules. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Conflict",
+                     *       "instance": "",
+                     *       "code": "INVALID_BUILD"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Invalid fields or combination of build constraints. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unprocessable Content",
+                     *       "status": 422,
+                     *       "detail": "Unprocessable Content",
+                     *       "instance": "",
+                     *       "code": "VALIDATION_ERROR"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -3785,6 +8761,8 @@ export interface operations {
                 tags?: number[];
                 /** @description Exclude any mod that has one of these tags. */
                 excluded_tags?: number[];
+                relation_build_id?: number | null;
+                relation_kind?: ("required" | "optional" | "conflicts") | null;
                 /** @description Only return mods without any required or optional dependencies. */
                 independent?: boolean;
                 /** @description Dependency filters. Use bare mod IDs as `any`, or explicit rules like `123:required`, `123:optional`, or `123:any`. */
@@ -3821,10 +8799,8 @@ export interface operations {
                 size_unpacked_max?: number | null;
                 /** @description Case-insensitive substring filter for the mod name. */
                 name?: string | null;
-                /** @description Controls which conflict directions are returned when `include=conflicts` is used: outgoing, incoming, or the merged union of both. */
-                scope?: "outgoing" | "incoming" | "all";
                 /** @description Additional fields to include in each mod object. */
-                include?: ("short_description" | "description" | "dates" | "game" | "tags" | "dependencies" | "conflicts" | "authors" | "resources")[];
+                include?: ("short_description" | "description" | "dates" | "game" | "tags" | "builds" | "authors" | "resources")[];
             };
             header?: {
                 /** @description Display genres, tags and groups in this language if translated. */
@@ -4267,10 +9243,10 @@ export interface operations {
     get_mod_mods__mod_id__get: {
         parameters: {
             query?: {
-                /** @description Controls which conflict directions are returned when `include=conflicts` is used: outgoing, incoming, or the merged union of both. */
-                scope?: "outgoing" | "incoming" | "all";
+                /** @description Preview up to this many public targets per category with totals. Omit for complete rules. */
+                relation_limit?: number | null;
                 /** @description Additional fields to include in the mod object. */
-                include?: ("short_description" | "description" | "dates" | "game" | "tags" | "dependencies" | "conflicts" | "authors" | "resources")[];
+                include?: ("short_description" | "description" | "dates" | "game" | "tags" | "builds" | "authors" | "resources")[];
             };
             header?: {
                 /** @description Display genres, tags and groups in this language if translated. */
@@ -5208,7 +10184,9 @@ export interface operations {
     };
     download_url_mods__mod_id__download_url_post: {
         parameters: {
-            query?: never;
+            query: {
+                build_id: number;
+            };
             header?: never;
             path: {
                 mod_id: number;
@@ -5459,473 +10437,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TagListResponse"];
-                };
-            };
-            /** @description Недействительный ключ сессии (не авторизован). */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "title": "Unauthorized",
-                     *       "status": 401,
-                     *       "detail": "Unauthorized.",
-                     *       "instance": "",
-                     *       "code": "UNAUTHORIZED"
-                     *     }
-                     */
-                    "application/problem+json": {
-                        /**
-                         * Type
-                         * @description URI that identifies the problem type.
-                         */
-                        type?: string | null;
-                        /**
-                         * Title
-                         * @description Short human-readable summary.
-                         */
-                        title: string;
-                        /**
-                         * Status
-                         * @description HTTP status code for the problem response.
-                         */
-                        status: number;
-                        /**
-                         * Detail
-                         * @description Human-readable explanation.
-                         */
-                        detail: string;
-                        /**
-                         * Instance
-                         * @description URI that identifies this specific occurrence.
-                         */
-                        instance: string;
-                        /**
-                         * Code
-                         * @description Stable machine-readable error code.
-                         */
-                        code: string;
-                        /**
-                         * Context
-                         * @description Extra structured context for troubleshooting.
-                         */
-                        context?: {
-                            [key: string]: unknown;
-                        } | null;
-                        /**
-                         * Trace Id
-                         * @description Tracing identifier.
-                         */
-                        trace_id?: string | null;
-                        /**
-                         * Request Id
-                         * @description Request identifier.
-                         */
-                        request_id?: string | null;
-                    };
-                    "application/json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Нехватка прав. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "title": "Forbidden",
-                     *       "status": 403,
-                     *       "detail": "Forbidden.",
-                     *       "instance": "",
-                     *       "code": "FORBIDDEN"
-                     *     }
-                     */
-                    "application/problem+json": {
-                        /**
-                         * Type
-                         * @description URI that identifies the problem type.
-                         */
-                        type?: string | null;
-                        /**
-                         * Title
-                         * @description Short human-readable summary.
-                         */
-                        title: string;
-                        /**
-                         * Status
-                         * @description HTTP status code for the problem response.
-                         */
-                        status: number;
-                        /**
-                         * Detail
-                         * @description Human-readable explanation.
-                         */
-                        detail: string;
-                        /**
-                         * Instance
-                         * @description URI that identifies this specific occurrence.
-                         */
-                        instance: string;
-                        /**
-                         * Code
-                         * @description Stable machine-readable error code.
-                         */
-                        code: string;
-                        /**
-                         * Context
-                         * @description Extra structured context for troubleshooting.
-                         */
-                        context?: {
-                            [key: string]: unknown;
-                        } | null;
-                        /**
-                         * Trace Id
-                         * @description Tracing identifier.
-                         */
-                        trace_id?: string | null;
-                        /**
-                         * Request Id
-                         * @description Request identifier.
-                         */
-                        request_id?: string | null;
-                    };
-                    "application/json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Mod not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "title": "Not Found",
-                     *       "status": 404,
-                     *       "detail": "Mod not found.",
-                     *       "instance": "",
-                     *       "code": "MOD_NOT_FOUND"
-                     *     }
-                     */
-                    "application/problem+json": {
-                        /**
-                         * Type
-                         * @description URI that identifies the problem type.
-                         */
-                        type?: string | null;
-                        /**
-                         * Title
-                         * @description Short human-readable summary.
-                         */
-                        title: string;
-                        /**
-                         * Status
-                         * @description HTTP status code for the problem response.
-                         */
-                        status: number;
-                        /**
-                         * Detail
-                         * @description Human-readable explanation.
-                         */
-                        detail: string;
-                        /**
-                         * Instance
-                         * @description URI that identifies this specific occurrence.
-                         */
-                        instance: string;
-                        /**
-                         * Code
-                         * @description Stable machine-readable error code.
-                         */
-                        code: string;
-                        /**
-                         * Context
-                         * @description Extra structured context for troubleshooting.
-                         */
-                        context?: {
-                            [key: string]: unknown;
-                        } | null;
-                        /**
-                         * Trace Id
-                         * @description Tracing identifier.
-                         */
-                        trace_id?: string | null;
-                        /**
-                         * Request Id
-                         * @description Request identifier.
-                         */
-                        request_id?: string | null;
-                    };
-                    "application/json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_mod_dependencies_mods__mod_id__dependencies_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                mod_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Dependency collection with optional flags. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ModDependencyCollectionRead"];
-                };
-            };
-            /** @description Недействительный ключ сессии (не авторизован). */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "title": "Unauthorized",
-                     *       "status": 401,
-                     *       "detail": "Unauthorized.",
-                     *       "instance": "",
-                     *       "code": "UNAUTHORIZED"
-                     *     }
-                     */
-                    "application/problem+json": {
-                        /**
-                         * Type
-                         * @description URI that identifies the problem type.
-                         */
-                        type?: string | null;
-                        /**
-                         * Title
-                         * @description Short human-readable summary.
-                         */
-                        title: string;
-                        /**
-                         * Status
-                         * @description HTTP status code for the problem response.
-                         */
-                        status: number;
-                        /**
-                         * Detail
-                         * @description Human-readable explanation.
-                         */
-                        detail: string;
-                        /**
-                         * Instance
-                         * @description URI that identifies this specific occurrence.
-                         */
-                        instance: string;
-                        /**
-                         * Code
-                         * @description Stable machine-readable error code.
-                         */
-                        code: string;
-                        /**
-                         * Context
-                         * @description Extra structured context for troubleshooting.
-                         */
-                        context?: {
-                            [key: string]: unknown;
-                        } | null;
-                        /**
-                         * Trace Id
-                         * @description Tracing identifier.
-                         */
-                        trace_id?: string | null;
-                        /**
-                         * Request Id
-                         * @description Request identifier.
-                         */
-                        request_id?: string | null;
-                    };
-                    "application/json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Нехватка прав. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "title": "Forbidden",
-                     *       "status": 403,
-                     *       "detail": "Forbidden.",
-                     *       "instance": "",
-                     *       "code": "FORBIDDEN"
-                     *     }
-                     */
-                    "application/problem+json": {
-                        /**
-                         * Type
-                         * @description URI that identifies the problem type.
-                         */
-                        type?: string | null;
-                        /**
-                         * Title
-                         * @description Short human-readable summary.
-                         */
-                        title: string;
-                        /**
-                         * Status
-                         * @description HTTP status code for the problem response.
-                         */
-                        status: number;
-                        /**
-                         * Detail
-                         * @description Human-readable explanation.
-                         */
-                        detail: string;
-                        /**
-                         * Instance
-                         * @description URI that identifies this specific occurrence.
-                         */
-                        instance: string;
-                        /**
-                         * Code
-                         * @description Stable machine-readable error code.
-                         */
-                        code: string;
-                        /**
-                         * Context
-                         * @description Extra structured context for troubleshooting.
-                         */
-                        context?: {
-                            [key: string]: unknown;
-                        } | null;
-                        /**
-                         * Trace Id
-                         * @description Tracing identifier.
-                         */
-                        trace_id?: string | null;
-                        /**
-                         * Request Id
-                         * @description Request identifier.
-                         */
-                        request_id?: string | null;
-                    };
-                    "application/json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Mod not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "title": "Not Found",
-                     *       "status": 404,
-                     *       "detail": "Mod not found.",
-                     *       "instance": "",
-                     *       "code": "MOD_NOT_FOUND"
-                     *     }
-                     */
-                    "application/problem+json": {
-                        /**
-                         * Type
-                         * @description URI that identifies the problem type.
-                         */
-                        type?: string | null;
-                        /**
-                         * Title
-                         * @description Short human-readable summary.
-                         */
-                        title: string;
-                        /**
-                         * Status
-                         * @description HTTP status code for the problem response.
-                         */
-                        status: number;
-                        /**
-                         * Detail
-                         * @description Human-readable explanation.
-                         */
-                        detail: string;
-                        /**
-                         * Instance
-                         * @description URI that identifies this specific occurrence.
-                         */
-                        instance: string;
-                        /**
-                         * Code
-                         * @description Stable machine-readable error code.
-                         */
-                        code: string;
-                        /**
-                         * Context
-                         * @description Extra structured context for troubleshooting.
-                         */
-                        context?: {
-                            [key: string]: unknown;
-                        } | null;
-                        /**
-                         * Trace Id
-                         * @description Tracing identifier.
-                         */
-                        trace_id?: string | null;
-                        /**
-                         * Request Id
-                         * @description Request identifier.
-                         */
-                        request_id?: string | null;
-                    };
-                    "application/json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_mod_conflicts_mods__mod_id__conflicts_get: {
-        parameters: {
-            query?: {
-                /** @description Controls which conflict directions are returned: outgoing, incoming, or the merged union of both. */
-                scope?: "outgoing" | "incoming" | "all";
-            };
-            header?: never;
-            path: {
-                mod_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Conflict collection. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["IntCollectionRead"];
                 };
             };
             /** @description Недействительный ключ сессии (не авторизован). */
@@ -7201,7 +11712,9 @@ export interface operations {
     };
     get_modpack_mods_modpacks__modpack_id__mods_get: {
         parameters: {
-            query?: never;
+            query?: {
+                draft?: boolean;
+            };
             header?: never;
             path: {
                 modpack_id: number;
@@ -7217,6 +11730,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModpackModsRead"];
+                };
+            };
+            /** @description Недействительный ключ сессии (не авторизован). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Unauthorized.",
+                     *       "instance": "",
+                     *       "code": "UNAUTHORIZED"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Нехватка прав. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Forbidden.",
+                     *       "instance": "",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Modpack not found. */
@@ -7286,20 +11933,80 @@ export interface operations {
                     "application/json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Invalid fields or combination of build constraints. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "title": "Unprocessable Content",
+                     *       "status": 422,
+                     *       "detail": "Unprocessable Content",
+                     *       "instance": "",
+                     *       "code": "VALIDATION_ERROR"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
     };
-    put_modpack_mods_modpacks__modpack_id__mods_put: {
+    patch_modpack_mods_modpacks__modpack_id__mods_patch: {
         parameters: {
-            query?: never;
+            query?: {
+                draft?: boolean;
+            };
             header?: never;
             path: {
                 modpack_id: number;
@@ -7308,7 +12015,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ModpackModsUpsert"];
+                "application/json": components["schemas"]["ModpackModsPatch"];
             };
         };
         responses: {
@@ -7589,13 +12296,138 @@ export interface operations {
                     "application/json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Invalid fields or combination of build constraints. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "title": "Unprocessable Content",
+                     *       "status": 422,
+                     *       "detail": "Unprocessable Content",
+                     *       "instance": "",
+                     *       "code": "VALIDATION_ERROR"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Build check capacity reached. Retry after the indicated delay. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Too Many Requests",
+                     *       "status": 429,
+                     *       "detail": "Too Many Requests",
+                     *       "instance": "",
+                     *       "code": "BUILD_CHECK_BUSY"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -12893,24 +17725,162 @@ export interface operations {
             };
         };
     };
-    get_upload_uploads__upload_id__get: {
+    build_uploads_mods__mod_id__uploads_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Zero-based page index. */
+                page?: number;
+                page_size?: number;
+            };
             header?: never;
             path: {
-                upload_id: string;
+                mod_id: number;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Upload job status. */
+            /** @description Successful Response */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UploadStatusRead"];
+                    "application/json": components["schemas"]["BuildUploadListResponse"];
+                };
+            };
+            /** @description Недействительный ключ сессии (не авторизован). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Unauthorized.",
+                     *       "instance": "",
+                     *       "code": "UNAUTHORIZED"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Нехватка прав. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Forbidden.",
+                     *       "instance": "",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Upload job not found. */
@@ -12991,6 +17961,968 @@ export interface operations {
             };
         };
     };
+    get_upload_uploads__upload_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Upload job status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadStatusRead"];
+                };
+            };
+            /** @description Недействительный ключ сессии (не авторизован). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Unauthorized.",
+                     *       "instance": "",
+                     *       "code": "UNAUTHORIZED"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Нехватка прав. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Forbidden.",
+                     *       "instance": "",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Upload job not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "Upload not found.",
+                     *       "instance": "",
+                     *       "code": "UPLOAD_NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_archive_uploads__upload_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Недействительный ключ сессии (не авторизован). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Unauthorized.",
+                     *       "instance": "",
+                     *       "code": "UNAUTHORIZED"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Нехватка прав. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Forbidden.",
+                     *       "instance": "",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Upload job not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "Upload not found.",
+                     *       "instance": "",
+                     *       "code": "UPLOAD_NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The upload changed or cannot be restarted while active (UPLOAD_NOT_EXPIRED). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Upload is no longer pending.",
+                     *       "instance": "",
+                     *       "code": "UPLOAD_NOT_PENDING"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The transfer service could not confirm the requested operation. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Service Unavailable",
+                     *       "status": 503,
+                     *       "detail": "Storage unavailable.",
+                     *       "instance": "",
+                     *       "code": "STORAGE_UNAVAILABLE"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    restart_archive_uploads__upload_id__restart_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadRead"];
+                };
+            };
+            /** @description Недействительный ключ сессии (не авторизован). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Unauthorized.",
+                     *       "instance": "",
+                     *       "code": "UNAUTHORIZED"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Нехватка прав. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Forbidden.",
+                     *       "instance": "",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Upload job not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "Upload not found.",
+                     *       "instance": "",
+                     *       "code": "UPLOAD_NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The upload changed or cannot be restarted while active (UPLOAD_NOT_EXPIRED). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Upload is no longer pending.",
+                     *       "instance": "",
+                     *       "code": "UPLOAD_NOT_PENDING"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The transfer service could not confirm the requested operation. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Service Unavailable",
+                     *       "status": 503,
+                     *       "detail": "Storage unavailable.",
+                     *       "instance": "",
+                     *       "code": "STORAGE_UNAVAILABLE"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     renew_upload_credential_uploads__upload_id__credential_post: {
         parameters: {
             query?: never;
@@ -13011,6 +18943,274 @@ export interface operations {
                     "application/json": components["schemas"]["UploadRead"];
                 };
             };
+            /** @description Недействительный ключ сессии (не авторизован). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Unauthorized.",
+                     *       "instance": "",
+                     *       "code": "UNAUTHORIZED"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Нехватка прав. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Forbidden.",
+                     *       "instance": "",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Upload job not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Not Found",
+                     *       "status": 404,
+                     *       "detail": "Upload not found.",
+                     *       "instance": "",
+                     *       "code": "UPLOAD_NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The upload changed or cannot be restarted while active (UPLOAD_NOT_EXPIRED). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Upload is no longer pending.",
+                     *       "instance": "",
+                     *       "code": "UPLOAD_NOT_PENDING"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -13018,6 +19218,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The transfer service could not confirm the requested operation. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Service Unavailable",
+                     *       "status": 503,
+                     *       "detail": "Storage unavailable.",
+                     *       "instance": "",
+                     *       "code": "STORAGE_UNAVAILABLE"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -13056,7 +19323,7 @@ export interface operations {
             };
         };
     };
-    put_game_mod_moderator_games__game_id__mod_moderators__user_id__put: {
+    delete_game_mod_moderator_games__game_id__mod_moderators__user_id__delete: {
         parameters: {
             query?: never;
             header?: never;
@@ -13066,11 +19333,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GameModeratorUpsert"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             204: {
@@ -13090,7 +19353,7 @@ export interface operations {
             };
         };
     };
-    delete_game_mod_moderator_games__game_id__mod_moderators__user_id__delete: {
+    patch_game_mod_moderator_games__game_id__mod_moderators__user_id__patch: {
         parameters: {
             query?: never;
             header?: never;
@@ -13100,7 +19363,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GameModeratorUpsert"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {
@@ -13221,194 +19488,6 @@ export interface operations {
             path: {
                 game_id: number;
                 genre_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    upsert_mod_dependency_mods__mod_id__dependencies__dependency_mod_id__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                mod_id: number;
-                dependency_mod_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ModDependencyUpsert"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    upsert_mod_dependency_mods__mod_id__dependencies__dependency_mod_id__post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                mod_id: number;
-                dependency_mod_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ModDependencyUpsert"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_mod_dependency_mods__mod_id__dependencies__dependency_mod_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                mod_id: number;
-                dependency_mod_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    upsert_mod_conflict_mods__mod_id__conflicts__conflict_mod_id__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                mod_id: number;
-                conflict_mod_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    upsert_mod_conflict_mods__mod_id__conflicts__conflict_mod_id__post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                mod_id: number;
-                conflict_mod_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_mod_conflict_mods__mod_id__conflicts__conflict_mod_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                mod_id: number;
-                conflict_mod_id: number;
             };
             cookie?: never;
         };
@@ -13558,7 +19637,9 @@ export interface operations {
     };
     get_catalog_statistics_catalog_statistics_get: {
         parameters: {
-            query?: never;
+            query?: {
+                include_unpublished?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -13571,7 +19652,150 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CatalogStatistics"];
+                };
+            };
+            /** @description Недействительный ключ сессии (не авторизован). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "Unauthorized.",
+                     *       "instance": "",
+                     *       "code": "UNAUTHORIZED"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Требуются права администратора. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Forbidden",
+                     *       "status": 403,
+                     *       "detail": "Admin privileges required.",
+                     *       "instance": "",
+                     *       "code": "ADMIN_REQUIRED"
+                     *     }
+                     */
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @description URI that identifies the problem type.
+                         */
+                        type?: string | null;
+                        /**
+                         * Title
+                         * @description Short human-readable summary.
+                         */
+                        title: string;
+                        /**
+                         * Status
+                         * @description HTTP status code for the problem response.
+                         */
+                        status: number;
+                        /**
+                         * Detail
+                         * @description Human-readable explanation.
+                         */
+                        detail: string;
+                        /**
+                         * Instance
+                         * @description URI that identifies this specific occurrence.
+                         */
+                        instance: string;
+                        /**
+                         * Code
+                         * @description Stable machine-readable error code.
+                         */
+                        code: string;
+                        /**
+                         * Context
+                         * @description Extra structured context for troubleshooting.
+                         */
+                        context?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /**
+                         * Trace Id
+                         * @description Tracing identifier.
+                         */
+                        trace_id?: string | null;
+                        /**
+                         * Request Id
+                         * @description Request identifier.
+                         */
+                        request_id?: string | null;
+                    };
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -14292,42 +20516,6 @@ export interface operations {
         };
         responses: {
             /** @description Updated profile rights. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProfileRightsRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    put_profile_permission_profiles__user_id__rights_permissions__code__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                user_id: number;
-                code: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ProfilePermissionPatch"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
             200: {
                 headers: {
                     [name: string]: unknown;

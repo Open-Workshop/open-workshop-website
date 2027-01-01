@@ -1,10 +1,21 @@
-import type { M, CatalogCard } from '#lib/api/types.ts';
+import type { CatalogCard, M } from '#lib/api/types.ts';
 
-export type Edge = M['ModBuildEdgeRead'];
+export type Edge = { source_mod_id: number; target_mod_id: number };
 export type Entry = Pick<CatalogCard, 'id' | 'name' | 'logo' | 'sizeDirect' | 'adult'> & {
   auto_added: boolean;
+  build_id?: number;
+  filename?: string | null;
+  version_name?: string | null;
+  buildTags?: M['TagRead'][];
 };
-export type Composition = { items: Entry[]; edges: Edge[]; conflicts: Edge[]; missing: Entry[] };
+export type Composition = {
+  items: Entry[];
+  edges: Edge[];
+  conflicts: Edge[];
+  missing: Entry[];
+  issues?: string[];
+  warnings?: string[];
+};
 
 export function bytes(rows: Entry[]) {
   return rows.reduce((sum, m) => sum + (m.sizeDirect ?? 0), 0);
@@ -32,8 +43,11 @@ export function branch(items: Entry[], edges: Edge[], id: number) {
   const forward = connections(edges),
     reverse = connections(edges, true);
   const own = reachable(forward, [id]);
-  const relatives = reachable(reverse, own);
-  const related = reachable(forward, relatives);
+  // On large packs a single shared library can pull most of the pack into a
+  // branch. Keep the dependencies and all consumers of the selected mod.
+  // Keep the wider context for small branches of up to 16 cards.
+  const context = reachable(forward, reachable(reverse, own));
+  const related = context.size <= 16 ? context : new Set([...own, ...reachable(reverse, [id])]);
   const shared = new Set([...own].filter((key) => (reverse.get(key)?.length ?? 0) > 1));
   return { own, shared, items: items.filter((m) => related.has(m.id)) };
 }
@@ -63,14 +77,14 @@ export function chunks<T>(values: T[], size: number) {
   return groups;
 }
 
-// Manager accepts up to 90 ids. Splitting into disjoint requests would miss cross-batch conflicts.
-export function* conflictBatches(ids: number[]) {
-  if (ids.length < 2) return;
-  if (ids.length <= 90) {
-    yield ids;
-    return;
-  }
-  const parts = chunks(ids, 45);
-  for (let i = 0; i < parts.length; i++)
-    for (let j = i + 1; j < parts.length; j++) yield [...parts[i], ...parts[j]];
+export function sameComposition(left: Entry[], right: Entry[]) {
+  return (
+    left.length === right.length &&
+    left.every(
+      (item, i) =>
+        item.id === right[i].id &&
+        item.build_id === right[i].build_id &&
+        item.auto_added === right[i].auto_added,
+    )
+  );
 }

@@ -35,6 +35,8 @@ export function toCard(
   return {
     adult,
     id: entity.id,
+    versionId: mod?.version_id ?? undefined,
+    buildId: mod?.build_id ?? undefined,
     kind,
     name: entity.name,
     shortDescription,
@@ -116,6 +118,8 @@ export async function fetchCatalog(
             show_not_public: params.showNotPublic,
             tags: params.tags,
             excluded_tags: params.excludedTags,
+            relation_build_id: params.relation?.build,
+            relation_kind: params.relation?.kind,
             independent: params.independent || undefined,
             dependencies: params.independent ? undefined : params.dependencies.map(String),
             excluded_dependencies: params.independent

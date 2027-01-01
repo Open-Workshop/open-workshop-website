@@ -1,8 +1,25 @@
 <script lang="ts">
   import type { Entry } from './graph.ts';
+  import { localizedName } from '#lib/tag-groups.ts';
+  import { useLanguage } from '#lib/i18n/context.ts';
   import AdultBadge from '#lib/ui/AdultBadge.svelte';
   import { fallbackImage } from '#lib/config.ts';
-  let { item, detail }: { item: Entry; detail?: string } = $props();
+  const { current } = useLanguage();
+  let {
+    item,
+    detail,
+    build = false,
+    version = true,
+  }: { item: Entry; detail?: string; build?: boolean; version?: boolean } = $props();
+  let subtitle = $derived(
+    [
+      build && version && item.version_name,
+      ...(build ? (item.buildTags?.map((tag) => localizedName(tag, current())) ?? []) : []),
+      detail,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  );
 </script>
 
 <span class="mod-item" title={item.name}>
@@ -15,8 +32,10 @@
     }}
   />
   <span>
-    <strong><AdultBadge adult={item.adult} />{item.name}</strong>{#if detail}<small>
-        {detail}
+    <strong><AdultBadge adult={item.adult} />{item.name}</strong>{#if subtitle}<small
+        title={subtitle}
+      >
+        {subtitle}
       </small>{/if}
   </span>
 </span>
@@ -50,6 +69,9 @@
     overflow: hidden;
   }
   small {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 12px;
     display: block;
     color: var(--muted);

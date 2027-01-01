@@ -23,7 +23,7 @@ with sync_playwright() as pw:
                 'X-Crawler-Status': status, 'X-Crawler-Engine': 'none' if ordinary else 'test_local',
             })
             ctx.add_cookies([{'name': k, 'value': v, 'url': site}
-                             for k, v in [('ow_ui','new'), ('cooks','1'), ('ow_language','ru')]])
+                             for k, v in [('cooks','1'), ('ow_language','ru')]])
             page = ctx.new_page()
             page.set_default_timeout(5000)
             scripts = []
@@ -31,6 +31,12 @@ with sync_playwright() as pw:
                 scripts.append(route.request.url)
                 route.fulfill(content_type='application/javascript', body='window.analyticsLoaded = true')
             page.route('**/analytics-test.js*', tracker)
+            assert 'Disallow: /mod/*/download' in ctx.request.get(site + '/robots.txt').text()
+            if index:
+                url = site + '/mod/3/download?build=100003'
+                for request in (ctx.request.get, ctx.request.head):
+                    denied = request(url, max_redirects=0)
+                    assert denied.status == 403 and 'location' not in denied.headers
             for path in ['/mod/3', '/modpack/1', '/mod/4', '/mod/5', '/?kind=mod&adult=1']:
                 response = page.goto(site + path, wait_until='networkidle')
                 html = response.text()
@@ -38,15 +44,19 @@ with sync_playwright() as pw:
                 assert response.status == 200 and (marker in html) == reveal, (status, path, page.title())
                 if path.startswith('/mod'):
                     assert ('name="rating" content="adult"' in html) and ('property="og:image"' in html) == reveal
+                    if index:
+                        assert '/download?build=' not in html
+                        expect(page.locator('a[href*="/download?build="], .pack-download')).to_have_count(0)
                 expect(page.locator(gate)).to_have_count(0 if reveal else 1)
                 assert bool(scripts) == ordinary, (status, scripts)
                 assert not any(c['name'] == 'ow_age_confirmed' for c in ctx.cookies())
-            if status == 'impersonated':
+            if not index:
                 page.locator(gate + ' button.primary').click()
                 expect(page.locator(gate)).to_have_count(0)
                 page.goto(site + '/mod/3', wait_until='networkidle')
                 expect(page.locator('.description-panel')).to_contain_text(marker)
-                assert not scripts
+                expect(page.locator('a.download:visible')).to_have_attribute('href', '/mod/3/download?build=100003')
+                assert bool(scripts) == ordinary
             print('PASS', status, flush=True)
             ctx.close()
     finally:

@@ -884,6 +884,9 @@
             ],
             "title": "Username Change Available At"
           },
+          "publish_stub": {
+            "$ref": "#/components/schemas/BaseRight"
+          },
           "edit": {
             "$ref": "#/components/schemas/GameEditResponse"
           },
@@ -893,6 +896,7 @@
         },
         "type": "object",
         "required": [
+          "publish_stub",
           "edit",
           "delete"
         ],
@@ -947,6 +951,11 @@
           "mute_until": "2026-02-07T18:20:45",
           "owner_id": 7,
           "password_change_available_at": "2026-02-07T18:20:45",
+          "publish_stub": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
           "username_change_available_at": "2026-03-09T18:20:45"
         }
       },
@@ -1291,6 +1300,9 @@
           },
           "download": {
             "$ref": "#/components/schemas/BaseRight"
+          },
+          "sizes": {
+            "$ref": "#/components/schemas/BaseRight"
           }
         },
         "type": "object",
@@ -1299,7 +1311,8 @@
           "catalog",
           "edit",
           "delete",
-          "download"
+          "download",
+          "sizes"
         ],
         "title": "ModResponse",
         "example": {
@@ -1372,6 +1385,11 @@
           "mute_until": "2026-02-07T18:20:45",
           "owner_id": 7,
           "password_change_available_at": "2026-02-07T18:20:45",
+          "sizes": {
+            "reason": "Это право доступно этой учетной записи",
+            "reason_code": "allowed",
+            "value": true
+          },
           "username_change_available_at": "2026-03-09T18:20:45"
         }
       },

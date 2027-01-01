@@ -13,26 +13,10 @@ let tracker: Tracker | undefined;
 let pending: [string, Props][] = [];
 let started = false;
 let disabled = false;
-const experimentKey = 'ow_website_ui_202612';
-// The same module is served to both cohorts, including full legacy page loads.
-const activityUrl = '/_app/ow-active-v1.js';
-function uiAssignment() {
-  if (typeof document === 'undefined') return;
-  return document.cookie
-    .split('; ')
-    .find((part) => part.startsWith('ow_ui='))
-    ?.slice(6);
-}
 export function trackInterfacePage(language: Language, confirmed: boolean) {
-  const assignment = uiAssignment();
-  const props = { ui_language: language, language_source: confirmed ? 'saved' : 'auto' };
-  // Keep the experiment's existing page count and exclude manual comparison links.
-  if (assignment === 'new') track('ow_ui_pageview', { variant: 'new', ...props });
-  else if (!assignment) track('ow_language_view', props);
+  track('ow_language_view', { ui_language: language, language_source: confirmed ? 'saved' : 'auto' });
 }
 export function trackLanguageChoice(from: Language, to: Language, picker: LanguagePicker) {
-  const assignment = uiAssignment();
-  if (assignment && assignment !== 'new') return;
   track('ow_language_choice', {
     previous_language: from,
     ui_language: to,
@@ -51,8 +35,6 @@ function send(name: string, properties: Props) {
   if (pending.length < 30) pending.push([name, properties]);
 }
 export function track(name: string, properties: Props = {}) {
-  if (name === 'mod_download_click' && uiAssignment() === 'new')
-    send('ow_ui_download', { ...properties, variant: 'new' });
   send(name, properties);
 }
 let currentSession: Session | undefined;
@@ -109,18 +91,6 @@ export function initAnalytics(config: PublicConfig, session: Session) {
   function ready(api: Tracker) {
     if (tracker) return;
     tracker = api;
-    if (uiAssignment() === 'new') {
-      track('feature_flag_exposure', { key: experimentKey, value: 'new', reason: 'variant' });
-      void import(/* @vite-ignore */ activityUrl)
-        .then(({ measureActiveTime }) => {
-          measureActiveTime((active_ms: number) => {
-            if (uiAssignment() === 'new') send('ow_ui_active', { variant: 'new', active_ms });
-          });
-        })
-        .catch(() => {
-          // A blocked analytics module must not affect navigation.
-        });
-    }
     if (currentSession) applyIdentity(currentSession);
     const queued = pending;
     pending = [];

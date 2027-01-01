@@ -4,7 +4,7 @@
   import AdultBadge from '#lib/ui/AdultBadge.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
   import { placePopup } from './anchored-popup';
-  import { onDestroy, untrack } from 'svelte';
+  import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
   import { createSearchRequest } from './search-request.ts';
   import type { PublicConfig } from '#lib/config.ts';
   import { managerClient, checked } from '#lib/api/browser.ts';
@@ -25,6 +25,7 @@
     disabled = false,
     excludedIds = [],
     selected,
+    beside,
   }: {
     config: PublicConfig;
     kind: CatalogKind | 'profile' | 'tag' | 'genre';
@@ -32,6 +33,7 @@
     onselect: (value: Picked) => void;
     excludedIds?: number[];
     selected?: Picked | null;
+    beside?: Snippet;
     placeholder?: string;
     disabled?: boolean;
   } = $props();
@@ -41,6 +43,7 @@
     id: number;
     name: string;
     logo?: string;
+    summary?: string | null;
     adult?: boolean;
     profile?: AvatarProfile;
     group?: M['TagRead']['group'];
@@ -53,11 +56,16 @@
       adult?: boolean;
       public?: number;
       resources?: Resource[] | null;
+      short_description?: string | null;
     }[],
   ): Picked[] {
     return items.map((item) => ({
       id: item.id,
       name: item.name,
+      summary:
+        item.adult && !canShowAdult(page.data.indexPublic, item.public)
+          ? null
+          : item.short_description,
       adult: item.adult,
       logo:
         item.adult && !canShowAdult(page.data.indexPublic, item.public)
@@ -79,16 +87,18 @@
     pending = false;
   }
   function outside(event: PointerEvent) {
+    if (beside) return;
     if (open && !root?.contains(event.target as Node)) close();
   }
   function focusout(event: FocusEvent) {
+    if (beside) return;
     if (!root?.contains(event.relatedTarget as Node)) {
       close();
       if (selected) query = '';
     }
   }
   function keydown(event: KeyboardEvent) {
-    if (event.key === 'Escape' && open) {
+    if (event.key === 'Escape' && open && !beside) {
       event.preventDefault();
       event.stopPropagation();
       close();
@@ -122,6 +132,15 @@
     results = [];
   });
 
+  onMount(() => {
+    if (beside) {
+      input.focus();
+      if (!open) search();
+    }
+  });
+  function popup(node: HTMLElement) {
+    if (!beside) return placePopup(node, { input, close, minWidth: 220 });
+  }
   function search() {
     if (disabled) return;
     pending = true;
@@ -150,7 +169,11 @@
             checked(
               await client.GET('/mods', {
                 params: {
-                  query: { ...common, game_id: gameId ?? undefined, include: ['resources'] },
+                  query: {
+                    ...common,
+                    game_id: gameId ?? undefined,
+                    include: ['resources', 'short_description'],
+                  },
                 },
                 signal,
               }),
@@ -226,32 +249,37 @@
 <svelte:window onpointerdown={outside} />
 <div
   class="picker"
+  class:inline={!!beside}
   class:game={kind === 'game'}
   class:selectable={selected !== undefined}
   bind:this={root}
   onfocusout={focusout}
 >
-  <input
-    type="search"
-    bind:this={input}
-    role="combobox"
-    aria-autocomplete="list"
-    aria-expanded={open}
-    aria-controls={open ? listId : undefined}
-    aria-activedescendant={open && results.length && !pending
-      ? listId + '-' + selectedIndex
-      : undefined}
-    onkeydown={keydown}
-    aria-label={selected && !open ? placeholder + ': ' + selected.name : placeholder}
-    placeholder={selected && !open ? '' : placeholder}
-    onclick={() => {
-      if (!open) search();
-    }}
-    bind:value={query}
-    {disabled}
-    onfocus={search}
-    oninput={search}
-  />
+  <div class="searchbox">
+    {#if beside}<b>{placeholder}</b><Icon name="search" size={18} />{/if}
+    <input
+      type="search"
+      bind:this={input}
+      role="combobox"
+      aria-autocomplete="list"
+      aria-expanded={open}
+      aria-controls={open ? listId : undefined}
+      aria-activedescendant={open && results.length && !pending
+        ? listId + '-' + selectedIndex
+        : undefined}
+      onkeydown={keydown}
+      aria-label={selected && !open ? placeholder + ': ' + selected.name : placeholder}
+      placeholder={selected && !open ? '' : placeholder}
+      onclick={() => {
+        if (!open) search();
+      }}
+      bind:value={query}
+      {disabled}
+      onfocus={search}
+      oninput={search}
+    />
+  </div>
+  {#if beside}{@render beside()}<b>{t('Результаты поиска')}</b>{/if}
   {#if selected !== undefined}
     <span class="selection" class:empty={!selected || open} aria-hidden="true">
       {#if selected && !open}
@@ -263,8 +291,8 @@
   {/if}
   {#if open}<div
       class="results"
-      popover="manual"
-      use:placePopup={{ input, close, minWidth: 220 }}
+      popover={beside ? undefined : 'manual'}
+      use:popup
       id={listId}
       role="listbox"
       aria-label={placeholder}
@@ -293,7 +321,8 @@
                 <AdultBadge adult={result.adult} />{kind === 'tag' || kind === 'genre'
                   ? localizedName(result, language())
                   : result.name}
-              </span>{/if}
+                {#if result.summary}<small class="summary">{result.summary}</small>{/if}
+              </span>{#if beside}<Icon name="summary" size={17} />{/if}{/if}
             {#if kind === 'tag'}<small>
                 {result.group ? localizedName(result.group, language()) : t('Основные')}
               </small>{/if}
@@ -302,6 +331,14 @@
 </div>
 
 <style>
+  .summary {
+    display: block;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
   .picker {
     position: relative;
     min-width: 0;
@@ -346,7 +383,7 @@
     justify-content: flex-end;
     color: var(--muted);
   }
-  input:disabled + .selection {
+  .searchbox:has(input:disabled) + .selection {
     opacity: 0.6;
   }
   .results {
@@ -386,5 +423,70 @@
   }
   .choice.highlight {
     background: var(--control);
+  }
+  .inline {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 20px 16px;
+  }
+  .inline > .searchbox {
+    position: relative;
+    display: grid;
+    gap: 7px;
+    min-width: 0;
+  }
+  .inline .searchbox :global(svg) {
+    position: absolute;
+    bottom: 11px;
+    left: 11px;
+    color: var(--muted);
+  }
+  .inline input {
+    padding-left: 36px;
+    background: var(--background);
+    min-width: 0;
+    height: 40px;
+  }
+  .inline > b,
+  .inline .results {
+    grid-column: 1/-1;
+  }
+  .inline .results {
+    position: static;
+    background: none;
+    border: 0;
+    padding: 0;
+    box-shadow: none;
+    max-height: 274px;
+    min-height: 180px;
+    margin-top: -10px;
+    scrollbar-width: thin;
+  }
+  .inline .choice {
+    --thumb-width: 44px;
+    --thumb-height: 44px;
+    min-height: 67px;
+    padding: 8px 11px;
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+    font-weight: bold;
+  }
+  .inline .choice :global(svg) {
+    color: var(--link);
+  }
+  .inline .choice.highlight,
+  .inline .choice:hover:enabled {
+    background: #243345;
+  }
+  .inline .summary {
+    font-size: 14px;
+    font-weight: 400;
+    margin-top: 2px;
+  }
+  @media (max-width: 570px) {
+    .inline {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+    }
   }
 </style>

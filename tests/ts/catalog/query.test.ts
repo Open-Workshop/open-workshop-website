@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCatalog, catalogKind, gameFilterLink, profileGamePickerLink, profileGamePickerReturn } from '../../../src/lib/catalog/query.ts';
+import {
+  parseCatalog,
+  relationCatalogLink,
+  catalogKind,
+  gameFilterLink,
+  profileGamePickerLink,
+  profileGamePickerReturn,
+} from '../../../src/lib/catalog/query.ts';
 
 test('changing games preserves the author collection and clears game-specific filters', () => {
   const url = new URL(
@@ -11,10 +18,7 @@ test('changing games preserves the author collection and clears game-specific fi
   assert.equal(picker.searchParams.get('select_game'), '1');
   assert.equal(profileGamePickerReturn(picker), url.pathname + url.search);
   picker.searchParams.set('name', 'Factorio');
-  assert.equal(
-    gameFilterLink(picker, 5),
-    '/user/1/mods?show_not_public=true&sort=-rating&game=5',
-  );
+  assert.equal(gameFilterLink(picker, 5), '/user/1/mods?show_not_public=true&sort=-rating&game=5');
   assert.equal(gameFilterLink(picker), '/user/1/mods?show_not_public=true&sort=-rating');
   assert.equal(
     gameFilterLink(new URL('https://example.test/user/1/modpacks?select_game=1'), 5),
@@ -34,7 +38,7 @@ test('normalizes old sort and list syntax into Manager filters', () => {
       'sgame=no&game=2&sort=-update&tags=1_2,2&excluded_tags=3&size_direct_min=1024',
     ),
   );
-  assert.equal(query.sort, '-file_updated_at');
+  assert.equal(query.sort, '-file_date');
   assert.deepEqual(query.tags, [1, 2]);
   assert.deepEqual(query.excludedTags, [3]);
   assert.equal(query.directMin, 1024);
@@ -74,4 +78,19 @@ test('normalizes reversed size bounds for old links', () => {
   assert.equal(query.torrentMax, undefined);
   assert.equal(query.unpackedMin, undefined);
   assert.equal(query.unpackedMax, 42);
+});
+
+test('catalog follows outgoing links of the selected build and clears them on game change', () => {
+  for (const kind of ['required', 'optional', 'conflicts'] as const) {
+    const url = new URL(relationCatalogLink(27, 986, kind), 'https://example.test');
+    assert.deepEqual(parseCatalog(url.searchParams).relation, { build: 986, kind });
+    assert.equal(parseCatalog(url.searchParams).dependencies.length, 0);
+    const picker = new URL(profileGamePickerLink(url), url);
+    const other = new URL(gameFilterLink(picker, 28), url);
+    assert.equal(parseCatalog(other.searchParams).relation, undefined);
+  }
+  assert.equal(
+    parseCatalog(new URLSearchParams('kind=mod&relation_kind=optional')).relation,
+    undefined,
+  );
 });

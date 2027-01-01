@@ -32,7 +32,7 @@ with sync_playwright() as pw:
     assert page.get_by_role("heading", name="Harmony").is_visible()
     assert not page.get_by_role("button", name="Нравится", exact=True).first.is_enabled()
     with page.expect_download() as downloaded:
-        page.get_by_role("link", name="Скачать архив").first.click()
+        page.get_by_role("link", name="Скачать файл").first.click()
     assert downloaded.value.suggested_filename == "Harmony.tar.zst"
     assert page.goto(base + "/mod/3/edit").status == 403
     assert page.goto(base + "/user/17/settings").status == 403
@@ -59,7 +59,6 @@ with sync_playwright() as pw:
     assert page.locator(".cm-content strong").inner_text() == "Fixture"
     page.go_forward()
     page.wait_for_url('**/mod/3/edit')
-    page.get_by_text("Мод #999999", exact=True).wait_for()
     # Opening the formatting guide or revealing BBCode must preserve the draft.
     editor = page.get_by_role('textbox', name='Полное описание')
     image_url = page.locator('.media-tile.cover img').get_attribute('src')
@@ -112,8 +111,8 @@ with sync_playwright() as pw:
     assert entity["description"] == source
     assert entity["short_description"] == "[b]Fixture[/b]"
     assert entity["authors"]["99"]["owner"] is False
-    assert entity["dependencies"]["items"][0]["mod_id"] == 999999
-    assert entity["conflicts"]["items"] == [999998]
+    versions = page.request.get("http://127.0.0.1:6672/mods/3/versions?editor=true").json()
+    assert versions["items"][0]["builds"][0]["relations"] == [{"warning": "INACCESSIBLE_TARGET"}]
     assert page.get_by_role("heading", name="Медиа", exact=True).is_visible()
     media_url = "http://127.0.0.1:6672/mods/3"
     initial_media = page.request.get(media_url).json()["resources"]
@@ -209,8 +208,103 @@ with sync_playwright() as pw:
     assert page.get_by_role('heading',name='Публикация').is_visible()
     assert page.locator('.parameter-tag-group').filter(has_text='Версии').count() == 1
     assert page.get_by_role('checkbox',name='Контент 18+',exact=False).is_visible()
-    page.get_by_role('button',name='Версия',exact=True).click()
+    page.get_by_role('button',name='Версии и билды',exact=True).click()
     page.wait_for_url('**?tab=version')
+    build_tags = page.locator('.area .tags')
+    rename = page.get_by_role('button', name='Переименовать файл', exact=True)
+    rename.click()
+    field = page.get_by_role('textbox', name='Имя файла', exact=True)
+    original = field.input_value()
+    apply_name = page.get_by_role('button', name='Применить к черновику', exact=True)
+    field.fill('../bad')
+    assert apply_name.is_disabled()
+    field.fill('Новый мод 1.2')
+    apply_name.click()
+    page.locator('.detail h2').get_by_text('Новый мод 1.2.zip', exact=True).wait_for()
+    page.locator('.versions button.file').get_by_text('Новый мод 1.2.zip', exact=True).wait_for()
+    rename.click()
+    field.fill(original)
+    field.press('Enter')
+    page.locator('.detail h2').get_by_text(original + '.zip', exact=True).wait_for()
+    # Publication changes stay local until the editor is saved.
+    versions = page.locator('.versions')
+    old = versions.locator('button.file').filter(has_text='old-harmony.zip')
+    old.click()
+    rename.click()
+    field.fill('Hidden build')
+    field.press('Enter')
+    page.locator('.detail h2').get_by_text('Hidden build.zip', exact=True).wait_for()
+    assert page.get_by_role('button', name='Сохранить', exact=True).is_enabled()
+    assert versions.get_by_text('Снят с публикации', exact=True).first.is_visible()
+    rename.click()
+    field.fill('old-harmony')
+    field.press('Enter')
+    build_tags.get_by_role('combobox').fill('gamep')
+    page.get_by_role('option', name='Gameplay', exact=True).click()
+    build_tags.get_by_role('button', name='Gameplay', exact=True).click()
+    assert versions.get_by_role('button', name='Добавить связь', exact=True).is_enabled()
+    versions.get_by_role('button', name='Заменить файл', exact=True).click()
+    page.get_by_role('dialog').get_by_text('Билд останется снятым с публикации').wait_for()
+    page.keyboard.press('Escape')
+    versions.get_by_role('button', name='Опубликовать повторно').click()
+    old.get_by_text('Будет опубликован', exact=False).wait_for()
+    versions.get_by_role('button', name='Отменить публикацию').click()
+    delete_build = versions.get_by_role('button', name='Удалить билд', exact=True)
+    delete_build.click()
+    prompt = page.get_by_role('dialog', name='Удалить билд?')
+    prompt.get_by_role('button', name='Отмена', exact=True).click()
+    delete_build.click()
+    prompt.get_by_role('button', name='Удалить билд', exact=True).click()
+    old.get_by_text('Будет удалён').wait_for()
+    versions.get_by_role('button', name='Отменить удаление').click()
+    assert page.get_by_role('button', name='Сохранить', exact=True).is_disabled()
+    versions.locator('button.file').first.click()
+    assert not delete_build.count()
+    build_tags.scroll_into_view_if_needed()
+    box = build_tags.bounding_box()
+    page.mouse.click(box['x'] + box['width'] - 4, box['y'] + box['height'] / 2)
+    options = page.get_by_role('listbox', name='Добавить тег')
+    options.get_by_role('group', name='Основные').get_by_text('Gameplay', exact=True).wait_for()
+    versions = options.get_by_role('group', name='Версии')
+    versions.get_by_role('option', name='1.6').wait_for()
+    page.keyboard.press('ArrowDown')
+    page.keyboard.press('ArrowDown')
+    page.keyboard.press('Enter')
+    build_tags.get_by_role('button', name='1.6', exact=True).click()
+    build_tags.get_by_role('combobox').fill('верс')
+    assert options.get_by_role('option').count() == 1
+    versions.get_by_role('option', name='1.6').click()
+    build_tags.get_by_role('button', name='1.6', exact=True).click()
+    build_tags.get_by_role('combobox').click()
+    page.keyboard.type('gamep')
+    page.get_by_role('option', name='Gameplay', exact=True).wait_for()
+    page.keyboard.press('Enter')
+    chip = build_tags.get_by_role('button', name='Gameplay', exact=True)
+    chip.wait_for()
+    assert build_tags.get_by_role('combobox').input_value() == ''
+    chip.click()
+    assert chip.count() == 0
+    assert build_tags.get_by_role('combobox').get_attribute('aria-expanded') == 'false'
+    # Switching files must leave other versions open until explicitly collapsed.
+    versions_list = page.locator('.versions details')
+    page.get_by_role('button', name='Новая версия', exact=True).click()
+    dialog = page.locator('dialog[open]').last
+    dialog.get_by_label('Название версии').fill('2.0.0')
+    dialog.locator('input[type=file]').set_input_files({
+        'name': 'draft.zip', 'mimeType': 'application/zip', 'buffer': b'local draft',
+    })
+    dialog.get_by_role('button', name='Создать черновик', exact=True).click()
+    versions_list.first.locator('button.file').wait_for()
+    assert page.locator('.versions details[open]').count() == 2
+    for version in (versions_list.last, versions_list.first):
+        version.locator('button.file').first.click()
+        assert version.locator('button.file').first.get_attribute('aria-pressed') == 'true'
+        assert page.locator('.versions details[open]').count() == 2
+    versions_list.last.locator('summary b').click()
+    assert page.locator('.versions details[open]').count() == 1
+    page.locator('.versions').get_by_role('button', name='Убрать', exact=True).click()
+    versions_list.first.locator('button.file[aria-pressed=true]').wait_for()
+    assert versions_list.count() == 1
     assert page.get_by_text('Изменения сохранены').count() == 0
     page.goto(base + "/mod/3")
     assert page.get_by_role("heading", name="Harmony fixture").is_visible()
@@ -300,7 +394,7 @@ with sync_playwright() as pw:
     # The visible input is localized, and the same draft survives a failed upload.
     page.goto(base + "/mod/add")
     page.locator(".cm-content").wait_for(state="attached")
-    page.get_by_role("textbox", name="Название").fill("Upload fixture")
+    page.get_by_role("textbox", name="Название *", exact=True).fill("Upload fixture")
     page.get_by_role("combobox", name="Выбрать игру").fill("RimWorld")
     page.get_by_role("option", name="RimWorld", exact=False).first.click()
     brief = page.get_by_role('textbox', name='Краткое описание')
@@ -313,20 +407,38 @@ with sync_playwright() as pw:
     link_dialog.wait_for(state='hidden')
     assert page.url.endswith('/mod/add')
     assert brief.is_enabled()
-    page.get_by_role('textbox', name='Название').focus()
+    page.get_by_role('textbox', name='Название *', exact=True).focus()
     assert brief.locator('a').inner_text() == 'Real upload'
     brief.fill('[b]Real upload[/b]')
-    page.locator('input[type="file"]').set_input_files({"name":"bad.zip","mimeType":"application/zip","buffer":b"reject fixture"})
-    page.get_by_role("button", name="Загрузить мод", exact=True).click()
-    page.get_by_role("alert").wait_for()
-    assert not page.get_by_role("textbox", name="Название").is_enabled()
-    assert not page.get_by_role("textbox", name="Краткое описание").is_enabled()
+    page.get_by_placeholder("1.0.0").fill("1.0.0")
+    # A slow first build must not hold up the next transfer. Retry only the rejected file.
+    sent = []
+    def track_transfers(request):
+        if request.method == 'POST' and '/transfer/upload?' in request.url:
+            sent.append('transfer')
+        elif request.method == 'GET' and '/uploads/' in request.url:
+            sent.append('poll')
+    page.on('request', track_transfers)
     archive=io.BytesIO()
     with zipfile.ZipFile(archive, "w") as z: z.writestr("test.txt","fixture")
+    page.locator('input[type="file"]').set_input_files({"name":"first.zip","mimeType":"application/zip","buffer":archive.getvalue()})
+    page.get_by_text('first.zip',exact=True).wait_for()
+    page.locator('input[type="file"]').set_input_files({"name":"bad.zip","mimeType":"application/zip","buffer":b"reject fixture"})
+    page.get_by_role("button", name="Создать черновик", exact=True).click()
+    page.get_by_role("alert").wait_for()
+    assert not page.get_by_role("textbox", name="Название *", exact=True).is_enabled()
+    assert not page.get_by_role("textbox", name="Краткое описание").is_enabled()
+    assert sent[:2] == ['transfer', 'transfer']
+    remove_files = page.get_by_role("button", name="Убрать файл")
+    assert remove_files.count() == 2 and remove_files.first.is_disabled()
+    remove_files.last.click()
     page.locator('input[type="file"]').set_input_files({"name":"good.zip","mimeType":"application/zip","buffer":archive.getvalue()})
     page.get_by_role("button", name="Повторить загрузку").click()
-    page.wait_for_url("**/mod/*/edit")
+    page.wait_for_url("**/mod/*/edit?tab=version")
+    page.get_by_role("button", name="Основное").click()
     assert page.get_by_role("textbox", name="Название").input_value() == "Upload fixture"
+    page.remove_listener('request', track_transfers)
+    assert sent.count('transfer') == 3
     result=page.request.get("http://127.0.0.1:6672/mods?name=Upload%20fixture&show_not_public=true").json()
     assert len(result["items"]) == 1
     page.locator('.account-toggle').click()
@@ -375,21 +487,24 @@ with sync_playwright() as pw:
     page.wait_for_url('**?tab=composition')
     page.locator('.node.kept').wait_for()
     assert page.locator('.node').count()==5
-    # The source buttons filter one ordered list. Search narrows all three counts.
-    sources = page.get_by_role('group', name='Способ добавления')
+    # All three source filters apply to the same ordered list.
+    sources = page.get_by_role('button', name='Способ добавления')
     rows = page.locator('.order')
-    assert sources.locator('button[aria-pressed=true]').inner_text().split() == ['Все', '8']
+    def select_source(name):
+        sources.click()
+        page.get_by_role('option', name=name, exact=True).click()
+    assert sources.inner_text().split() == ['Все', '·', '8']
     assert rows.count() == 8
-    sources.get_by_role('button', name='Зависимости 3').click()
+    select_source('Зависимости · 3')
     assert rows.count() == 3
     find = page.get_by_role('searchbox', name='Найти в составе')
     find.fill('Character Editor')
     assert rows.count() == 0 and not page.locator('.graph').count()
-    sources.get_by_role('button', name='Выбранные 1').click()
+    select_source('Выбранные · 1')
     assert rows.count() == 1 and 'Character Editor' in rows.first.inner_text()
     find.clear()
     assert rows.count() == 5
-    sources.get_by_role('button', name='Все 8').click()
+    select_source('Все · 8')
     assert rows.count() == 8
     pack_button('На весь экран').click()
     page.wait_for_function('''() => {
@@ -470,6 +585,7 @@ with sync_playwright() as pw:
     assert len(writes)==1
     items=writes[0].post_data_json['items']
     assert len(items)==8 and sum(item['auto_added'] for item in items)==3
+    assert all(item['build_id'] == 100000 + item['mod_id'] for item in items)
     assert items[0]['mod_id']==152
     page.reload(wait_until='networkidle')
     assert 'Vanilla Expanded Framework' in rows.first.inner_text()

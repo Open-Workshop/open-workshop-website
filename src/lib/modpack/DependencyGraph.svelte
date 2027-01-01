@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Graph, layout } from '@dagrejs/dagre';
+  import { diagramFor } from './layout.ts';
   import { untrack } from 'svelte';
   import { canvasGestures, fitView, transformView, type View, type Point } from '#lib/ui/canvas.ts';
   import { useLanguage } from '#lib/i18n/context.ts';
@@ -33,132 +33,23 @@
           : 'other';
   }
   function detail(item: Entry) {
-    const size = formatSize(item.sizeDirect);
     if (preview && !item.auto_added)
       return retained.has(item.id) ? t('Останется в сборке') : t('Убрать из сборки');
-    if (item.id === active.id) return t('Выбран') + ' · ' + size;
-    if (related.shared.has(item.id)) return t('Общая зависимость') + ' · ' + size;
-    return size;
+    return item.version_name ? undefined : formatSize(item.sizeDirect);
   }
-  function route(points: { x: number; y: number }[]) {
-    // Draw the arrowhead in the path coordinate system so browser zoom scales it with the line.
-    const tip = points.at(-1)!;
-    const tail = points.at(-2)!;
-    const orthogonal = points.length === 3 && tip.y - points[0].y > 32;
-    const angle =
-      orthogonal && Math.abs(tip.x - points[0].x) >= 4
-        ? Math.PI / 2
-        : Math.atan2(tip.y - tail.y, tip.x - tail.x);
-    const arrow = [-1, 1].map((side) => [
-      tip.x - 7 * Math.cos(angle) + side * 4 * Math.sin(angle),
-      tip.y - 7 * Math.sin(angle) - side * 4 * Math.cos(angle),
-    ]);
-    const head = ['M', ...arrow[0], 'L', tip.x, tip.y, 'L', ...arrow[1]].join(' ');
-    return connector(points) + ' ' + head;
-  }
-  function connector(points: { x: number; y: number }[]) {
-    // Keep the short links orthogonal, with rounded corners between adjacent ranks.
-    if (points.length === 3) {
-      const [a, , b] = points;
-      const dx = b.x - a.x,
-        dy = b.y - a.y;
-      if (Math.abs(dx) < 4) return 'M' + a.x + ' ' + a.y + ' L' + b.x + ' ' + b.y;
-      if (dy > 32) {
-        const r = Math.min(10, Math.abs(dx) / 2),
-          dir = Math.sign(dx),
-          mid = (a.y + b.y) / 2;
-        return [
-          'M',
-          a.x,
-          a.y,
-          'V',
-          mid - r,
-          'Q',
-          a.x,
-          mid,
-          a.x + dir * r,
-          mid,
-          'H',
-          b.x - dir * r,
-          'Q',
-          b.x,
-          mid,
-          b.x,
-          mid + r,
-          'V',
-          b.y,
-        ].join(' ');
-      }
+  const diagram = $derived(diagramFor(visible, draft.current.edges));
+  let hover = $state<number>();
+  const focus = $derived(hover ?? active.id);
+  const links = $derived.by(() => {
+    const direct = [],
+      branch = [],
+      background = [];
+    for (const edge of diagram.lines) {
+      if (edge.id === focus || edge.target === focus) direct.push(edge);
+      else if (related.own.has(edge.id)) branch.push(edge);
+      else background.push(edge);
     }
-    const [first, ...rest] = points;
-    let path = 'M' + first.x + ' ' + first.y;
-    for (let i = 0; i < rest.length; i++) {
-      const current = rest[i],
-        next = rest[i + 1];
-      if (!next) {
-        path += ' L' + current.x + ' ' + current.y;
-        break;
-      }
-      path +=
-        ' Q' +
-        current.x +
-        ' ' +
-        current.y +
-        ' ' +
-        (next.x + current.x) / 2 +
-        ' ' +
-        (next.y + current.y) / 2;
-    }
-    return path;
-  }
-  let diagram = $derived.by(() => {
-    const g = new Graph();
-    g.setGraph({ rankdir: 'TB', nodesep: 34, ranksep: 86, marginx: 24, marginy: 20 });
-    const ids = new Set(visible.map((m) => m.id));
-    const edges = draft.current.edges.filter(
-      (e) => ids.has(e.source_mod_id) && ids.has(e.target_mod_id),
-    );
-    const linked = new Set(edges.flatMap((e) => [e.source_mod_id, e.target_mod_id]));
-    const joined = visible.filter((m) => linked.has(m.id)),
-      single = visible.filter((m) => !linked.has(m.id));
-    for (const item of joined)
-      g.setNode(String(item.id), {
-        width: item.auto_added ? 240 : 288,
-        height: item.auto_added ? 64 : 74,
-      });
-    for (const e of edges) g.setEdge(String(e.source_mod_id), String(e.target_mod_id), {});
-    if (joined.length) layout(g);
-    // Keep world positions stable on resize. Balance the loose cards below the graph
-    // for a landscape viewport instead of growing a long strip below the fold.
-    const top = g.graph().height ?? 0;
-    const linkedWidth = g.graph().width ?? 0;
-    let columns = 1;
-    while (
-      columns < single.length &&
-      columns * 306 < 2 * (top + Math.ceil(single.length / columns) * 88)
-    )
-      columns++;
-    const w = Math.max(linkedWidth, single.length ? columns * 306 + 20 : 0);
-    const offset = (w - linkedWidth) / 2;
-    const h = top + (single.length ? Math.ceil(single.length / columns) * 88 + 28 : 0);
-    const nodes = joined
-      .map((item) => {
-        const node = g.node(String(item.id));
-        return { item, ...node, x: node.x + offset };
-      })
-      .concat(
-        single.map((item, i) => ({
-          item,
-          x: w / 2 + ((i % columns) - (columns - 1) / 2) * 306,
-          y: top + 53 + Math.floor(i / columns) * 88,
-          width: 286,
-          height: 74,
-        })),
-      );
-    const lines = g
-      .edges()
-      .map((e) => ({ path: route(g.edge(e).points), id: Number(e.v), target: Number(e.w) }));
-    return { w, h, nodes, lines, offset };
+    return { direct, branch, background };
   });
   let fit = $derived(fitView(width, height, diagram.w, diagram.h));
   // A different branch gets a fresh camera. Clicking another mod within
@@ -248,28 +139,27 @@
       style:transform={'translate(' + view.x + 'px,' + view.y + 'px) scale(' + view.scale + ')'}
     >
       <svg width={diagram.w} height={diagram.h} aria-hidden="true">
-        <g transform={'translate(' + diagram.offset + ',0)'}>
-          {#each diagram.lines as line}
-            {@const color = preview
-              ? retained.has(line.target)
-                ? 'kept'
-                : 'removed'
-              : related.shared.has(line.id)
-                ? 'kept'
-                : related.own.has(line.id)
-                  ? 'own'
-                  : 'other'}
-            <path
-              class={color}
-              d={line.path}
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              fill="none"
-            />
-          {/each}
-        </g>
+        {#each [links.background, links.branch, links.direct] as group, i}
+          <g class:muted={i === 0 && !preview && visible.length > 10}>
+            {#each group as line}
+              <path
+                class={preview
+                  ? retained.has(line.target)
+                    ? 'kept'
+                    : 'removed'
+                  : i === 2 || i === 1
+                    ? 'own'
+                    : 'other'}
+                d={line.path}
+                stroke="currentColor"
+                stroke-width={i === 2 ? 2 : 1.45}
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                fill="none"
+              />
+            {/each}
+          </g>
+        {/each}
       </svg>
       {#each diagram.nodes as node (node.item.id)}
         <button
@@ -282,9 +172,11 @@
             if (e.currentTarget.matches(':focus-visible')) reveal(node);
           }}
           disabled={preview}
+          onpointerenter={() => (hover = node.item.id)}
+          onpointerleave={() => (hover = undefined)}
           onclick={() => choose(node.item.id)}
         >
-          <PackItem item={node.item} detail={detail(node.item)} />
+          <PackItem build={!preview} item={node.item} detail={detail(node.item)} />
         </button>
       {/each}
     </div>
@@ -447,6 +339,14 @@
   }
   .node :global(img) {
     pointer-events: none;
+  }
+  g.muted {
+    opacity: 0.33;
+  }
+  .plane svg {
+    display: block;
+    pointer-events: none;
+    overflow: visible;
   }
   .node {
     position: absolute;

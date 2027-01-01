@@ -36,6 +36,24 @@ const game = {
   mods_downloads: 93000,
   resources: [{ ...resource(7000001, 'games'), id: 7000001, owner_id: 2 }],
 };
+function fileFor(mod, filename = mod.name + '.zip') {
+  return {
+    id: 100000 + mod.id,
+    mod_id: mod.id,
+    version_id: mod.id,
+    version_name: '1.0.0',
+    filename,
+    status: 'published',
+    pack_format: 'zip',
+    size_direct: mod.size_direct,
+    size_unpacked: mod.size_unpacked,
+    size_torrent: mod.size_torrent,
+    published_at: '2026-03-01T10:00:00Z',
+    file_replaced_at: null,
+    tag_ids: [],
+    relations: [],
+  };
+}
 const mods = source.mods.map((mod) => ({
   ...mod,
   resources: [
@@ -46,9 +64,10 @@ const mods = source.mods.map((mod) => ({
       )
       .map((r) => ({ ...r, url: logo(r.id + 10000000) })),
   ],
-  dependencies: { count: 0, items: [] },
+  builds: [fileFor(mod)],
   created_at: '2025-03-16T15:00:00Z',
-  file_updated_at: '2026-03-01T10:00:00Z',
+  file_replaced_at: null,
+  file_published_at: '2026-03-01T10:00:00Z',
   updated_at: '2026-03-05T10:00:00Z',
 }));
 const pack = {
@@ -128,6 +147,7 @@ const uploadedFiles = new Map();
 const games = [game];
 const packs = [pack];
 const packItems = new Map();
+const packRevisions = new Map();
 const harmony = mods.find((m) => m.id === 3);
 if (harmony) {
   harmony.resources.push({
@@ -138,12 +158,14 @@ if (harmony) {
     sort_order: 1,
   });
   harmony.authors = { 17: { owner: true }, 99: { owner: false } };
-  harmony.dependencies = { count: 1, items: [{ mod_id: 999999, optional: false }] };
-  harmony.conflicts = { count: 1, items: [999998] };
 }
-const packEntries = mods
-  .slice(0, 4)
-  .map((mod, sort_order) => ({ mod_id: mod.id, sort_order, auto_added: false }));
+const packEntries = mods.slice(0, 4).map((mod, sort_order) => ({
+  mod_id: mod.id,
+  build_id: mod.builds[0].id,
+  available: true,
+  sort_order,
+  auto_added: false,
+}));
 const resources = () => [...mods, ...games, ...packs].flatMap((m) => m.resources);
 const right = (value) => ({
   value,
@@ -247,6 +269,10 @@ const server = createServer(async (req, res) => {
     const bytes = Buffer.concat(chunks);
     if (operation.kind === 'mod_archive' && bytes.toString().startsWith('reject'))
       return send({ detail: 'Архив повреждён' }, 422);
+    if (operation.kind === 'mod_archive') {
+      const mod = mods.find((m) => m.id === operation.owner_id);
+      mod.builds = [{ ...fileFor(mod, operation.filename), status: 'draft', published_at: null }];
+    }
     if (operation.kind === 'resource_image')
       uploadedFiles.set('/uploaded/' + operation.resource_id, bytes);
     operation.status = 'completed';
@@ -286,7 +312,9 @@ const server = createServer(async (req, res) => {
       info: right(true),
       catalog: right(true),
       download: right(true),
+      ...(path.startsWith('/mod/') ? { sizes: right(auth) } : {}),
       delete: right(auth),
+      publish_stub: right(auth),
       edit: Object.fromEntries(entityEdit.map((key) => [key, right(auth)])),
     });
   if (/^\/profile\/\d+$/.test(path))
@@ -329,10 +357,10 @@ const server = createServer(async (req, res) => {
       size_unpacked: { min: 0, max: 1000000000 },
       tag_groups: [],
     });
-  if (path === '/mods/build/dependencies/missing') {
-    const ids = url.searchParams.getAll('mods_ids').map(Number);
-    const reachable = new Set(ids);
-    const edges = [];
+  if (path === '/mods/build/check') {
+    const reachable = new Set([...body.build_ids.map((id) => id - 100000), ...body.mod_ids]);
+    const edges = [],
+      errors = [];
     for (const id of reachable) {
       for (const [parent, child] of [
         [1, 4],
@@ -340,25 +368,68 @@ const server = createServer(async (req, res) => {
         [5, 6],
         [6, 7],
       ]) {
-        if (id !== mods[parent].id) continue;
-        reachable.add(mods[child].id);
-        edges.push({ source_mod_id: id, target_mod_id: mods[child].id });
+        if (id !== mods[parent]?.id) continue;
+        const target = mods[child].id;
+        if (!reachable.has(target) && !body.resolve) {
+          errors.push({
+            code: 'MISSING_DEPENDENCY',
+            build_id: 100000 + id,
+            alternatives: [{ target_mod_id: target }],
+          });
+          continue;
+        }
+        reachable.add(target);
+        edges.push({ build_id: 100000 + id, target_build_id: 100000 + target });
       }
     }
-    const nodes = mods
-      .filter((m) => reachable.has(m.id))
-      .map((m) => ({ mod_id: m.id, mod_name: m.name, selected: ids.includes(m.id) }));
-    return send({ nodes, edges });
+    if ([mods[0], mods[8]].every((m) => reachable.has(m?.id))) {
+      errors.push({ code: 'CONFLICT', build_id: 100000 + mods[0].id, target_mod_id: mods[8].id });
+    }
+    const nodes = [...reachable].map((id) => {
+      const mod = mods.find((m) => m.id === id);
+      const {
+        id: build_id,
+        filename,
+        version_name,
+        version_id,
+        size_direct,
+        tag_ids,
+      } = mod.builds[0];
+      return { mod_id: id, build_id, filename, version_name, version_id, size_direct, tag_ids };
+    });
+    return send({ nodes, edges, errors, status: errors.length ? 'invalid' : 'ok', warnings: [] });
   }
-  if (path === '/mods/build/conflicts') {
-    const ids = url.searchParams.getAll('mods_ids').map(Number);
-    const pair = [mods[0], mods[8]];
-    const conflict = pair.every((m) => ids.includes(m.id));
+  if (/^\/mods\/\d+\/uploads$/.test(path) && req.method === 'GET') return send(list([], url));
+  if (/^\/mods\/\d+\/versions$/.test(path)) {
+    const mod = mods.find((m) => m.id === Number(path.split('/')[2]));
+    if (!mod) return send({}, 404);
+    if (req.method === 'POST') {
+      mod.version_name = body.name;
+      return send({ id: mod.id, name: body.name }, 201);
+    }
+    const builds = structuredClone(mod.builds);
+    if (mod.id === 3 && url.searchParams.get('editor') === 'true') {
+      builds[0].relations.push({ warning: 'INACCESSIBLE_TARGET' });
+      builds.push({
+        ...builds[0],
+        id: 9831,
+        filename: 'old-harmony.zip',
+        status: 'withdrawn',
+        relations: [],
+      });
+    }
     return send({
-      nodes: pair
-        .filter((m) => ids.includes(m.id))
-        .map((m) => ({ mod_id: m.id, mod_name: m.name, selected: true })),
-      edges: conflict ? [{ source_mod_id: pair[0].id, target_mod_id: pair[1].id }] : [],
+      items: [
+        {
+          id: mod.id,
+          mod_id: mod.id,
+          name: mod.version_name ?? '1.0.0',
+          builds,
+          version_order: 1,
+          status: 'published',
+        },
+      ],
+      pagination: { next: null },
     });
   }
   if (path === '/mods') {
@@ -370,15 +441,19 @@ const server = createServer(async (req, res) => {
         rating: 0,
         votes_count: 0,
         authors: { 17: { owner: true } },
-        dependencies: { count: 0, items: [] },
-        conflicts: { count: 0, items: [] },
+        builds: [],
         ...body,
       };
       mods.push(m);
       return send(m, 201);
     }
     const independent = url.searchParams.get('independent') === 'true';
-    return send(list(independent ? mods.filter((item) => !item.dependencies?.count) : mods, url));
+    return send(
+      list(
+        independent ? mods.filter((item) => ![mods[1], mods[5], mods[6]].includes(item)) : mods,
+        url,
+      ),
+    );
   }
   if (/^\/mods\/\d+$/.test(path)) {
     const id = Number(path.split('/').pop()),
@@ -395,8 +470,6 @@ const server = createServer(async (req, res) => {
       game,
       authors: mod.authors ?? { 17: { owner: true } },
       tags: tagList,
-      conflicts: mod.conflicts ?? { count: 0, items: [] },
-      dependencies: mod.dependencies,
     });
   }
   if (path === '/modpacks') {
@@ -424,19 +497,32 @@ const server = createServer(async (req, res) => {
     if (req.method === 'PATCH') Object.assign(p, body);
     return send(p);
   }
-  if (/^\/modpacks\/\d+\/mods$/.test(path) && path !== '/modpacks/1/mods') {
+  if (/^\/modpacks\/\d+\/mods$/.test(path)) {
     const id = Number(path.split('/')[2]);
-    if (req.method === 'PUT') packItems.set(id, body.items);
-    return send({ modpack_id: id, items: packItems.get(id) ?? [] });
-  }
-  if (path === '/modpacks/1/mods') {
-    if (req.method === 'PUT')
-      packEntries.splice(
-        0,
-        packEntries.length,
-        ...body.items.map((item, sort_order) => ({ ...item, sort_order })),
-      );
-    return send({ modpack_id: 1, items: packEntries });
+    const items = id === 1 ? packEntries : (packItems.get(id) ?? []);
+    const revision = packRevisions.get(id) ?? 0;
+    if (req.method === 'PATCH') {
+      if (body.revision !== revision) return send({ code: 'STALE_EDIT' }, 409);
+      const old = new Map(items.map((item) => [item.mod_id, item]));
+      for (const mid of body.remove) old.delete(mid);
+      const moved = new Map();
+      for (const change of [...body.add, ...body.update]) {
+        const item = { ...old.get(change.mod_id), ...change, available: true };
+        if (change.sort_order != null) {
+          old.delete(change.mod_id);
+          moved.set(change.sort_order, item);
+        } else old.set(change.mod_id, item);
+      }
+      const rest = old.values();
+      const next = Array.from({ length: old.size + moved.size }, (_, sort_order) => ({
+        ...(moved.get(sort_order) ?? rest.next().value),
+        sort_order,
+      }));
+      items.splice(0, items.length, ...next);
+      packItems.set(id, items);
+      packRevisions.set(id, revision + 1);
+    }
+    return send({ modpack_id: id, revision: packRevisions.get(id) ?? 0, items });
   }
   if (path === '/resources') {
     if (req.method === 'POST') {
@@ -558,6 +644,7 @@ const server = createServer(async (req, res) => {
         url: 'http://127.0.0.1:6672/uploaded/' + rid,
       });
     }
+    if (body.kind === 'mod_archive') upload.build_id = 100000 + body.owner_id;
     uploads.set(id, upload);
     return send(upload, 201);
   }
@@ -618,13 +705,27 @@ const server = createServer(async (req, res) => {
     const [, , game, , user] = path.split('/');
     const game_id = Number(game);
     const user_id = Number(user);
+    const old = moderators.find((item) => item.game_id === game_id && item.user_id === user_id);
+    const rules = Object.fromEntries(
+      (old?.permissions_override ?? '')
+        .split(',')
+        .filter(Boolean)
+        .map((v) => v.split('=')),
+    );
+    const changes = body?.permissions_override;
+    for (const key of changes?.remove ?? []) delete rules[key];
+    for (const [key, value] of Object.entries({ ...changes?.add, ...changes?.update }))
+      rules[key] = Number(value);
     moderators = moderators.filter((item) => item.game_id !== game_id || item.user_id !== user_id);
-    if (req.method === 'PUT')
+    if (req.method === 'PATCH')
       moderators.push({
         game_id,
         user_id,
-        rights_set_id: body.rights_set_id ?? 1,
-        permissions_override: body.permissions_override,
+        rights_set_id: body.rights_set_id ?? old?.rights_set_id ?? 1,
+        permissions_override:
+          Object.entries(rules)
+            .map(([k, v]) => k + '=' + v)
+            .join(',') || null,
       });
     res.writeHead(204).end();
     return;
@@ -695,7 +796,7 @@ const server = createServer(async (req, res) => {
       {
         mod_id: 3,
         download_url: 'http://127.0.0.1:6672/archive.tar.zst',
-        filename: 'Harmony.tar.zst',
+        build_id: Number(url.searchParams.get('build_id')),
       },
       201,
     );

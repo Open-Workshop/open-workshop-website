@@ -53,7 +53,7 @@ async function database() {
     .execute(
       'CREATE TABLE IF NOT EXISTS ' +
         table +
-        ' (id INT NOT NULL PRIMARY KEY, date_update_file DATETIME NOT NULL)',
+        ' (id INT NOT NULL PRIMARY KEY, last_modified DATETIME NOT NULL)',
     )
     .then(() => {})
     .catch((cause) => {
@@ -137,7 +137,7 @@ export async function recordEvent(payload: unknown) {
     await db.execute(
       'INSERT INTO ' +
         table +
-        ' (id,date_update_file) VALUES (?,?) ON DUPLICATE KEY UPDATE date_update_file=VALUES(date_update_file)',
+        ' (id,last_modified) VALUES (?,?) ON DUPLICATE KEY UPDATE last_modified=VALUES(last_modified)',
       [id, timestamp],
     );
   // Invalidate even when retrying a committed event whose earlier cache update failed.
@@ -226,16 +226,14 @@ export async function sitemapPart(shard: number) {
         // Keyset paging limits memory and allows the first bytes to leave before MySQL responds.
         while (true) {
           const [rows] = await db.execute<
-            (RowDataPacket & { id: number; date_update_file: string })[]
+            (RowDataPacket & { id: number; last_modified: string })[]
           >(
-            'SELECT id,date_update_file FROM ' +
-              table +
-              ' WHERE id>? AND id<? ORDER BY id LIMIT 1000',
+            'SELECT id,last_modified FROM ' + table + ' WHERE id>? AND id<? ORDER BY id LIMIT 1000',
             [after, end],
           );
           if (!rows.length) break;
           chunk = rows
-            .map((row) => entry(origin + '/mod/' + row.id, row.date_update_file.slice(0, 10)))
+            .map((row) => entry(origin + '/mod/' + row.id, row.last_modified.slice(0, 10)))
             .join('');
           await file.writeFile(chunk);
           yield Buffer.from(chunk);

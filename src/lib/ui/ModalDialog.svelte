@@ -82,6 +82,15 @@
 </dialog>
 
 <style>
+  dialog:where(.build-modal, .rule-dialog, .files-dialog) {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    max-height: calc(var(--ui-viewport-height) * 0.93);
+    max-width: calc(100vw / var(--ui-scale) - 24px);
+    overscroll-behavior: contain;
+  }
   dialog::backdrop {
     background: #000a;
   }

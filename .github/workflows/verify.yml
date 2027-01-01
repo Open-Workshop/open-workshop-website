@@ -3,7 +3,7 @@ on:
   pull_request:
   push:
     branches:
-      - redesign/sveltekit
+      - main
 permissions:
   contents: read
 jobs:
@@ -20,8 +20,8 @@ jobs:
       - run: npm test
       - run: python3 -m unittest discover -s ops/retention
       - run: npm run build
-      - name: Package SvelteKit preview release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/redesign/sveltekit'
+      - name: Package SvelteKit release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           npm prune --omit=dev
           mkdir -p release/bin
@@ -30,7 +30,7 @@ jobs:
           cp -a build node_modules release/
           tar -C release -czf website-preview.tgz .
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push' && github.ref == 'refs/heads/redesign/sveltekit'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           name: website-preview
           path: website-preview.tgz

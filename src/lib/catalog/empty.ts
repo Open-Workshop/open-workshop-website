@@ -11,6 +11,13 @@ export interface FilterChip {
   search?: boolean;
 }
 
+export function relationLabel(relation: NonNullable<CatalogQuery['relation']>, t: Translator) {
+  if (relation.kind === 'required') return t('Обязательные зависимости билда #{0}', relation.build);
+  if (relation.kind === 'optional')
+    return t('Необязательные зависимости билда #{0}', relation.build);
+  return t('Конфликты билда #{0}', relation.build);
+}
+
 export function filterChips(
   query: CatalogQuery,
   tags: Label[],
@@ -53,6 +60,11 @@ export function filterChips(
       remove: { adult: null },
     });
   if (query.kind === 'mod') {
+    if (query.relation)
+      chips.push({
+        label: relationLabel(query.relation, t),
+        remove: { relation_build_id: null, relation_kind: null },
+      });
     if (query.independent)
       chips.push({ label: t('Независимые моды'), remove: { independents: null, depen: null } });
     else {

@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { permissionChanges } from '#lib/api/permission-changes.ts';
+  import UploadProgress from '#lib/ui/UploadProgress.svelte';
+  import type { UploadState } from '#lib/api/upload-progress.ts';
   import Icon from '#lib/ui/Icon.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
   import FilePicker from '#lib/ui/FilePicker.svelte';
@@ -29,8 +32,7 @@
   let busy = $state(false);
   let message = $state('');
   let failed = $state(false);
-  let stage = $state('');
-  let progress = $state(0);
+  let upload = $state<UploadState>();
   let initialized = $state(0);
   let allowLeave = false;
   let profileDirty = $derived(
@@ -88,7 +90,7 @@
       message = cause instanceof Error ? cause.message : t('Ошибка сохранения');
     } finally {
       busy = false;
-      stage = '';
+      upload = undefined;
     }
   }
   function saveProfile() {
@@ -119,10 +121,7 @@
           data.config,
           { kind: 'profile_avatar', owner_type: 'profile', owner_id: p.id, mode: 'replace' },
           avatar,
-          (s, v) => {
-            stage = s;
-            progress = v;
-          },
+          (state) => (upload = state),
         );
         avatar = null;
       } else if (avatarRemoved && edit.avatar.value) {
@@ -165,10 +164,23 @@
   }
   function saveRights() {
     return run(async () => {
+      const old = data.profile.rights;
+      const permissions_override = permissionChanges(
+        old?.permissions_override,
+        rightsOverride,
+        t('Проверьте коды прав и значения 0 или 1.'),
+      );
+      const changeAdmin = admin !== (old?.admin ?? false);
+      const changeRole = rightsId !== (old?.rights_set_id ?? null);
+      if (!changeAdmin && !changeRole && !permissions_override) return;
       checked(
         await client.PATCH('/profiles/{user_id}/rights', {
           params: { path: { user_id: p.id } },
-          body: { admin, rights_set_id: rightsId, permissions_override: rightsOverride },
+          body: {
+            admin: changeAdmin ? admin : undefined,
+            rights_set_id: changeRole ? rightsId : undefined,
+            permissions_override,
+          },
         }),
       );
     });
@@ -258,9 +270,7 @@
                 type="datetime-local"
                 bind:value={muteUntil}
               />
-            </label>{/if}{#if stage}<div>
-              {stage}<progress max="100" value={progress}></progress>
-            </div>{/if}<button
+            </label>{/if}{#if upload}<UploadProgress state={upload} />{/if}<button
             class="primary"
             onclick={saveProfile}
             disabled={busy || !profileDirty}
@@ -405,11 +415,6 @@
   .danger {
     color: var(--danger);
     border-color: var(--danger);
-  }
-  progress {
-    display: block;
-    width: 100%;
-    accent-color: var(--success);
   }
   @media (max-width: 480px) {
     .avatar-row > div {

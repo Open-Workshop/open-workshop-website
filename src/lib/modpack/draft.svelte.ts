@@ -1,10 +1,11 @@
+import { releases } from '#lib/builds/files.ts';
 import type { CatalogCard } from '#lib/api/types.ts';
 import { managerClient, checked } from '#lib/api/browser.ts';
 import { fallbackImage } from '#lib/config.ts';
 import { canShowAdult } from '#lib/age.ts';
 import {
   chunks,
-  conflictBatches,
+  sameComposition,
   connections,
   reachable,
   reordered,
@@ -13,15 +14,6 @@ import {
   type Edge,
   type Composition,
 } from './graph.ts';
-
-function sameComposition(left: Entry[], right: Entry[]) {
-  return (
-    left.length === right.length &&
-    left.every(
-      (item, index) => item.id === right[index].id && item.auto_added === right[index].auto_added,
-    )
-  );
-}
 
 function empty(items: Entry[] = []): Composition {
   return { items, edges: [], missing: [], conflicts: [] };
@@ -38,66 +30,106 @@ async function analyze(
   roots: number[],
   signal: AbortSignal,
 ) {
-  const ids = new Set(items.map((item) => item.id));
-  const links = new Map<string, Edge>();
-  const absent = new Map<number, Entry>();
-  for (const mods_ids of chunks([...ids], 90)) {
-    const graph = checked(
-      await client.GET('/mods/build/dependencies/missing', {
-        params: { query: { mods_ids, game_id } },
-        signal,
-      }),
-    )!;
-    for (const edge of graph.edges) links.set(edge.source_mod_id + ':' + edge.target_mod_id, edge);
-    for (const { mod_id: id, mod_name: name } of graph.nodes) {
-      if (!ids.has(id))
-        absent.set(id, {
-          id,
-          name,
-          logo: fallbackImage,
-          auto_added: true,
-          sizeDirect: null,
-          adult: false,
-        });
-    }
+  if (!items.length) return empty();
+  const members = new Map(items.map((item) => [item.id, { ...item }]));
+  const mod_ids = items.filter((m) => !m.build_id).map((m) => m.id);
+  const build_ids = items.flatMap((m) => (m.build_id ? [m.build_id] : []));
+  const report = checked(
+    await client.POST('/mods/build/check', {
+      body: {
+        game_id,
+        build_ids,
+        mod_ids,
+        resolve: !!roots.length || !!mod_ids.length,
+        sort: !!roots.length,
+      },
+      signal,
+    }),
+  )!;
+  const nodes = report.nodes ?? [];
+  const byBuild = new Map(nodes.map((n) => [n.build_id, n.mod_id]));
+  const edges: Edge[] = (report.edges ?? []).map((e) => ({
+    source_mod_id: byBuild.get(e.build_id)!,
+    target_mod_id: byBuild.get(e.target_build_id)!,
+  }));
+  const missing = new Map<number, Entry>();
+  const conflicts: Edge[] = [];
+  const issues: string[] = [];
+  for (const problem of report.errors) {
+    const source = byBuild.get(Number(problem.build_id)),
+      target = Number(problem.target_mod_id);
+    if (problem.code === 'CONFLICT' && source && target && members.has(target))
+      conflicts.push({ source_mod_id: source, target_mod_id: target });
+    else if (problem.code === 'MISSING_DEPENDENCY' && Array.isArray(problem.alternatives)) {
+      for (const rule of problem.alternatives) {
+        const id = rule.target_mod_id;
+        if (members.has(id)) issues.push('INCOMPATIBLE');
+        else
+          missing.set(id, {
+            id,
+            name: '',
+            logo: fallbackImage,
+            auto_added: true,
+            sizeDirect: null,
+            adult: false,
+          });
+      }
+    } else issues.push(String(problem.code));
   }
-  const edges = [...links.values()];
-  const needed = reachable(connections(edges), roots);
-  const added = [...absent.values()].filter((item) => needed.has(item.id));
-  for (const batch of chunks(
-    added.map((m) => m.id),
-    50,
-  )) {
+  if (report.status === 'invalid' && !conflicts.length && !missing.size && !issues.length)
+    issues.push('INVALID');
+  if (report.status === 'incomplete' || report.incomplete_search) issues.push('INCOMPLETE');
+  const more = nodes.filter((n) => !members.has(n.mod_id)).map((n) => n.mod_id);
+  for (const batch of chunks([...new Set([...more, ...missing.keys()])], 50)) {
     const result = checked(
       await client.GET('/mods', {
-        params: { query: { ids: batch, page_size: 50, adult: -1, include: ['resources'] } },
+        params: {
+          query: {
+            ids: batch,
+            page_size: 50,
+            adult: -1,
+            show_not_public: true,
+            include: ['resources'],
+          },
+        },
         signal,
       }),
     )!;
     for (const mod of result.items) {
-      const entry = absent.get(mod.id);
-      if (!entry) continue;
-      entry.sizeDirect = mod.size_direct ?? null;
-      entry.adult = mod.adult;
-      if (!entry.adult || canShowAdult(false, mod.public))
-        entry.logo = mod.resources?.find((r) => r.type === 'logo')?.url ?? fallbackImage;
+      const entry: Entry = {
+        id: mod.id,
+        name: mod.name,
+        auto_added: true,
+        sizeDirect: mod.size_direct ?? null,
+        adult: mod.adult,
+        logo:
+          mod.adult && !canShowAdult(false, mod.public)
+            ? fallbackImage
+            : (mod.resources?.find((r) => r.type === 'logo')?.url ?? fallbackImage),
+      };
+      if (missing.has(mod.id)) missing.set(mod.id, entry);
+      else members.set(mod.id, entry);
     }
   }
-  const next = items.concat(added);
-  const conflicts = new Map<string, Edge>();
-  for (const mods_ids of conflictBatches(next.map((m) => m.id))) {
-    const result = checked(
-      await client.GET('/mods/build/conflicts', { params: { query: { mods_ids } }, signal }),
-    )!;
-    for (const e of result.edges)
-      conflicts.set([e.source_mod_id, e.target_mod_id].sort().join(':'), e);
+  const tags = new Map(report.tags?.map((t) => [t.id, t]));
+  for (const n of nodes) {
+    const entry = members.get(n.mod_id);
+    if (!entry) throw new Error('Unavailable build');
+    Object.assign(entry, {
+      build_id: n.build_id,
+      filename: n.filename,
+      version_name: n.version_name,
+      buildTags: n.tag_ids.flatMap((id) => tags.get(id) ?? []),
+      sizeDirect: n.size_direct ?? entry.sizeDirect,
+    });
   }
-  return {
-    items: next,
-    edges,
-    conflicts: [...conflicts.values()],
-    missing: [...absent.values()].filter((m) => !needed.has(m.id)),
-  };
+  const next =
+    nodes.length === members.size
+      ? nodes.map((n) => members.get(n.mod_id)!)
+      : [...members.values()];
+  const warnings = report.warnings.map((r) => String(r.code));
+  if (report.status === 'choice') warnings.push('CHOICE');
+  return { items: next, edges, conflicts, missing: [...missing.values()], issues, warnings };
 }
 
 export class PackDraft {
@@ -144,7 +176,7 @@ export class PackDraft {
   }
   reset(
     game: number,
-    entries: { mod_id: number; auto_added: boolean }[],
+    entries: import('#lib/api/types.ts').M['ModpackModRead'][],
     cards: CatalogCard[],
     timeout = 10000,
   ) {
@@ -152,12 +184,30 @@ export class PackDraft {
     this.stop();
     this.game = game;
     const available = new Map(cards.map((m) => [m.id, m]));
-    const items = entries.map(({ mod_id: id, auto_added }) => {
-      const card = available.get(id);
-      return card
-        ? present(card, auto_added)
-        : { id, name: '#' + id, logo: fallbackImage, sizeDirect: null, adult: false, auto_added };
-    });
+    const items = entries.map(
+      ({ mod_id: id, build_id, filename, version_name, size_direct, auto_added }) => {
+        const card = available.get(id);
+        return card
+          ? {
+              ...present(card, auto_added),
+              build_id,
+              filename,
+              version_name,
+              sizeDirect: size_direct ?? card.sizeDirect,
+            }
+          : {
+              id,
+              build_id,
+              filename,
+              version_name,
+              name: '#' + id,
+              logo: fallbackImage,
+              sizeDirect: null,
+              adult: false,
+              auto_added,
+            };
+      },
+    );
     this.original = items;
     this.current = empty(items);
     this.past = [];
@@ -168,6 +218,23 @@ export class PackDraft {
     this.selected = null;
     if (items.length) void this.retry();
   }
+  versions(id: number, signal: AbortSignal) {
+    return releases(this.client(), id, false, signal);
+  }
+  async chooseFile(id: number, build_id: number) {
+    if (this.pending || this.removal !== null) return;
+    const items = this.items.map((m) => (m.id === id ? { ...m, build_id } : m));
+    const next = await this.inspect(items, []);
+    if (next) this.commit(next);
+  }
+  blocked = $derived(
+    this.changed &&
+      (this.failed ||
+        this.items.some((m) => !m.build_id) ||
+        !!this.current.issues?.length ||
+        this.current.missing.length > 0 ||
+        this.current.conflicts.length > 0),
+  );
   async retry() {
     const state = await this.inspect(this.items, []);
     if (state) this.current = state;
@@ -231,7 +298,10 @@ export class PackDraft {
       this.items.findIndex((m) => m.id === id),
       to,
     );
-    if (items !== this.items) this.commit({ ...this.current, items });
+    if (items !== this.items) {
+      this.commit({ ...this.current, items });
+      void this.retry();
+    }
   }
   async add(cards: CatalogCard[], review = false) {
     if (this.pending) return;

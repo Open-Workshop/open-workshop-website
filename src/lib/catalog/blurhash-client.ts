@@ -1,5 +1,11 @@
 import type { PublicConfig } from '#lib/config.ts';
-type Hash = { path: string; blurhash: string; width: number; height: number };
+type Hash = {
+  path: string;
+  blurhash: string;
+  width: number;
+  height: number;
+  animated?: boolean | null;
+};
 export async function fetchBlurhashes(config: PublicConfig, paths: string[]): Promise<Hash[]> {
   const origin = new URL(config.storage).origin;
   const unique = [

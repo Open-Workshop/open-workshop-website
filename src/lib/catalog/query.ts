@@ -10,7 +10,7 @@ const allowedSort = {
     'size_torrent',
     'size_unpacked',
     'created_at',
-    'file_updated_at',
+    'file_date',
     'updated_at',
     'dependents_count',
   ],
@@ -33,6 +33,20 @@ function numericList(params: URLSearchParams, name: string) {
     ),
   ];
 }
+export const RELATION_PREVIEW = 10;
+export type RelationCategory = 'required' | 'optional' | 'conflicts';
+export function relationCatalogLink(
+  game: number | null | undefined,
+  build: number,
+  kind: RelationCategory,
+) {
+  const params = new URLSearchParams({ kind: 'mod' });
+  if (game) params.set('game', String(game));
+  params.set('relation_build_id', String(build));
+  params.set('relation_kind', kind);
+  return '/?' + params;
+}
+
 export function catalogKind(params: URLSearchParams): CatalogKind {
   const kind = params.get('kind');
   if (kind === 'game' || kind === 'mod' || kind === 'modpack') return kind;
@@ -50,7 +64,7 @@ export function parseCatalog(params: URLSearchParams, authorId?: number, forcedK
     creation: 'created_at',
     mods: 'mods_count',
     plugins_count: 'dependents_count',
-    update: 'file_updated_at',
+    update: 'file_date',
     ...(kind === 'game' ? { downloads: 'mods_downloads' } : {}),
   };
   const sortField = rawSort.replace(/^-/, '');
@@ -63,6 +77,15 @@ export function parseCatalog(params: URLSearchParams, authorId?: number, forcedK
       : '-downloads';
   const page = Number(params.get('page') ?? 0);
   const game = positiveId(params.get('game') ?? params.get('game_id'));
+  const source = positiveId(params.get('relation_build_id'));
+  const category = params.get('relation_kind');
+  const relation: { build: number; kind: RelationCategory } | undefined =
+    kind === 'mod' &&
+    source &&
+    source <= 2147483647 &&
+    (category === 'required' || category === 'optional' || category === 'conflicts')
+      ? { build: source, kind: category }
+      : undefined;
   const author = authorId ?? positiveId(params.get('author_id') ?? params.get('user'));
   const adult = Number(params.get('adult') ?? 0);
   const size = (name: string) => {
@@ -90,6 +113,7 @@ export function parseCatalog(params: URLSearchParams, authorId?: number, forcedK
     showNotPublic: params.get('show_not_public') === 'true' && author !== undefined,
     tags: numericList(params, 'tags'),
     excludedTags: numericList(params, 'excluded_tags'),
+    ...(relation ? { relation } : {}),
     dependencies: numericList(params, 'dependencies'),
     excludedDependencies: numericList(params, 'excluded_dependencies'),
     excludedConflicts: numericList(params, 'excluded_conflicts'),
@@ -129,6 +153,8 @@ export function gameFilterLink(url: Pick<URL, 'pathname' | 'search'>, gameId?: n
     'dependencies',
     'excluded_dependencies',
     'excluded_conflicts',
+    'relation_build_id',
+    'relation_kind',
   ]) {
     params.delete(key);
   }

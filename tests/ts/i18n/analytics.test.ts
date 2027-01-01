@@ -2,13 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   initAnalytics,
+  track,
   trackInterfacePage,
   trackLanguageChoice,
 } from '../../../src/lib/analytics.ts';
 import type { PublicConfig } from '../../../src/lib/config.ts';
 import type { Session } from '../../../src/lib/api/types.ts';
 
-test('interface languages preserve A/B page counts and exclude forced variants', () => {
+test('interface and download events are independent of former experiment cookies', () => {
   const events: unknown[] = [];
   const live = { event: (...args: unknown[]) => events.push(args) };
   let ready!: (api: typeof live) => void;
@@ -37,16 +38,13 @@ test('interface languages preserve A/B page counts and exclude forced variants',
     ready(live);
     trackLanguageChoice('en', 'zh', 'footer');
     trackInterfacePage('zh', true);
-    for (const forced of ['manual_new', 'manual_old', 'old']) {
-      doc.cookie = 'ow_ui=' + forced;
-      trackInterfacePage('ru', true);
-      trackLanguageChoice('ru', 'zh', 'notice');
-    }
+    doc.cookie = 'ow_ui=manual_old';
+    trackInterfacePage('ru', true);
+    track('mod_download_click', { id: 1 });
     doc.cookie = '';
     trackInterfacePage('ru', false);
     assert.deepEqual(events, [
-      ['feature_flag_exposure', { key: 'ow_website_ui_202612', value: 'new', reason: 'variant' }],
-      ['ow_ui_pageview', { variant: 'new', ui_language: 'en', language_source: 'auto' }],
+      ['ow_language_view', { ui_language: 'en', language_source: 'auto' }],
       [
         'ow_language_choice',
         { previous_language: 'en', ui_language: 'en', picker: 'notice', action: 'confirm' },
@@ -55,7 +53,9 @@ test('interface languages preserve A/B page counts and exclude forced variants',
         'ow_language_choice',
         { previous_language: 'en', ui_language: 'zh', picker: 'footer', action: 'switch' },
       ],
-      ['ow_ui_pageview', { variant: 'new', ui_language: 'zh', language_source: 'saved' }],
+      ['ow_language_view', { ui_language: 'zh', language_source: 'saved' }],
+      ['ow_language_view', { ui_language: 'ru', language_source: 'saved' }],
+      ['mod_download_click', { id: 1 }],
       ['ow_language_view', { ui_language: 'ru', language_source: 'auto' }],
     ]);
   } finally {

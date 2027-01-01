@@ -5,6 +5,7 @@
 
 <script lang="ts">
   import { canShowAdult } from '#lib/age.ts';
+  import { cardLink } from '#lib/builds/selection.ts';
   import { page } from '$app/state';
   import AgeConfirmation from '#lib/ui/AgeConfirmation.svelte';
   import { invalidateAll } from '$app/navigation';
@@ -31,10 +32,7 @@
   } = $props();
 
   const expanded = $derived(selected?.kind === card.kind && selected.id === card.id);
-  const href = $derived(
-    gameSelectionHref ??
-      (card.kind === 'game' ? '/?kind=mod&game=' + card.id : '/' + card.kind + '/' + card.id),
-  );
+  const href = $derived(gameSelectionHref ?? cardLink(card));
   let trigger: HTMLElement | undefined;
   let needsAge = $state(false);
   async function allowPreview() {

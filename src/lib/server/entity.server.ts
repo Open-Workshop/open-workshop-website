@@ -7,6 +7,9 @@ import { requestClients, unwrap } from './upstream.server';
 import { toCard } from './catalog.server';
 import { renderDescription } from './description.server';
 
+import { RELATION_PREVIEW } from '#lib/catalog/query.ts';
+import { rulesOf, type Choice } from '#lib/builds/files.ts';
+import { requestedFile } from '#lib/builds/selection.ts';
 export async function modCards(event: RequestEvent, ids: number[]): Promise<CatalogCard[]> {
   const { manager } = requestClients(event);
   const cards: CatalogCard[] = [];
@@ -15,7 +18,13 @@ export async function modCards(event: RequestEvent, ids: number[]): Promise<Cata
     const data = unwrap(
       await manager.GET('/mods', {
         params: {
-          query: { ids: batch, page_size: 50, include: ['resources', 'short_description'] },
+          query: {
+            ids: batch,
+            page_size: 50,
+            adult: -1,
+            show_not_public: true,
+            include: ['resources', 'short_description'],
+          },
         },
       }),
     );
@@ -46,6 +55,7 @@ async function readEntity(event: RequestEvent, kind: CatalogKind, id: number) {
         params: {
           path: { mod_id: id },
           query: {
+            relation_limit: RELATION_PREVIEW,
             include: [
               'short_description',
               'description',
@@ -54,8 +64,7 @@ async function readEntity(event: RequestEvent, kind: CatalogKind, id: number) {
               'tags',
               'authors',
               'resources',
-              'dependencies',
-              'conflicts',
+              'builds',
             ],
           },
         },
@@ -113,6 +122,38 @@ export async function loadEntityPage(event: RequestEvent, kind: CatalogKind, id:
   return { ageRequired: false as const, ...(await loadEntity(event, kind, id, source)) };
 }
 
+async function selectRelease(
+  event: RequestEvent,
+  mod: Mod,
+  requested: NonNullable<ReturnType<typeof requestedFile>>,
+): Promise<Choice[]> {
+  const latest = mod.builds ?? [];
+  let version_id = requested.version;
+  // A build-only link from a modpack can point to an older release.
+  const { manager } = requestClients(event);
+  if (
+    version_id === undefined &&
+    requested.build &&
+    !latest.some((b) => b.id === requested.build)
+  ) {
+    const build = await manager.GET('/mods/{mod_id}/builds/{build_id}', {
+      params: {
+        path: { mod_id: mod.id, build_id: requested.build },
+        query: { relation_limit: RELATION_PREVIEW },
+      },
+    });
+    if (build.response.status === 404) return [];
+    version_id = unwrap(build).version_id;
+  }
+  if (version_id === undefined || version_id === latest[0]?.version_id) return latest;
+  const result = await manager.GET('/mods/{mod_id}/versions/{version_id}', {
+    params: { path: { mod_id: mod.id, version_id }, query: { relation_limit: RELATION_PREVIEW } },
+  });
+  if (result.response.status === 404) return [];
+  const release = unwrap(result);
+  return release.builds.map((b) => ({ ...b, version_name: release.name }));
+}
+
 export async function loadEntity(
   event: RequestEvent,
   kind: CatalogKind,
@@ -124,6 +165,10 @@ export async function loadEntity(
   const mod = kind === 'mod' ? (entity as Mod) : null;
   const pack = kind === 'modpack' ? (entity as Modpack) : null;
   const common = entity as Mod | Modpack;
+  const requested = mod ? requestedFile(event.url.searchParams) : undefined;
+  const files = mod && requested ? await selectRelease(event, mod, requested) : [];
+  const file = requested?.build ? files.find((b) => b.id === requested.build) : files[0];
+  const unavailable = !file && (requested === null || !!requested?.version || !!requested?.build);
   const authorship = Object.entries(entity.authors ?? {});
   const [resourceList, authors, dependencies, conflicts, plugins, packMods, game] =
     await Promise.all([
@@ -155,15 +200,27 @@ export async function loadEntity(
           };
         }),
       ),
-      modCards(event, mod?.dependencies?.items.map((dep) => dep.mod_id) ?? []),
-      modCards(event, mod?.conflicts?.items ?? []),
+      modCards(event, [
+        ...new Set(
+          rulesOf(file)
+            .filter((r) => r.kind === 'required' || r.kind === 'optional')
+            .map((r) => r.target_mod_id),
+        ),
+      ]),
+      modCards(event, [
+        ...new Set(
+          rulesOf(file)
+            .filter((r) => r.kind === 'conflict' || r.kind === 'unstable')
+            .map((r) => r.target_mod_id),
+        ),
+      ]),
       mod
         ? manager
             .GET('/mods', {
               params: {
                 query: {
                   dependencies: [String(id)],
-                  page_size: 15,
+                  page_size: RELATION_PREVIEW,
                   sort: '-downloads',
                   include: ['resources', 'short_description'],
                 },
@@ -197,13 +254,16 @@ export async function loadEntity(
         }),
       ).vote_for_reputation.value
     : false;
-  const canDownload =
-    kind === 'mod' && (permissions as import('#lib/api/types.ts').A['ModResponse']).download.value;
+  const modRights = mod ? (permissions as import('#lib/api/types.ts').A['ModResponse']) : null;
   return {
     entity,
     kind,
     permissions,
-    canDownload,
+    canDownload: modRights?.download.value ?? false,
+    canViewSizes: modRights?.sizes.value ?? false,
+    file,
+    files,
+    unavailable,
     canVote: vote,
     description: renderDescription(entity.description),
     shortHtml: renderDescription(entity.short_description, true),
@@ -213,7 +273,13 @@ export async function loadEntity(
     conflicts,
     plugins: plugins?.items.map((item) => toCard(item, 'mod', event)) ?? [],
     pluginsTotal: plugins?.pagination.total ?? 0,
-    packMods: await modCards(event, packMods?.items.map((item) => item.mod_id) ?? []),
+    packMods: (await modCards(event, packMods?.items.map((item) => item.mod_id) ?? [])).map(
+      (card) => {
+        const pin = packMods?.items.find((i) => i.mod_id === card.id);
+        return { ...card, sizeDirect: pin?.size_direct ?? card.sizeDirect };
+      },
+    ),
+    packRevision: packMods?.revision ?? 0,
     packEntries: packMods?.items ?? [],
     game: common.game ?? game,
     card: toCard(entity, kind, event, resources),

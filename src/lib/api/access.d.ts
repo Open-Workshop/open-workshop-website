@@ -447,6 +447,11 @@ export interface components {
          *       "mute_until": "2026-02-07T18:20:45",
          *       "owner_id": 7,
          *       "password_change_available_at": "2026-02-07T18:20:45",
+         *       "publish_stub": {
+         *         "reason": "Это право доступно этой учетной записи",
+         *         "reason_code": "allowed",
+         *         "value": true
+         *       },
          *       "username_change_available_at": "2026-03-09T18:20:45"
          *     }
          */
@@ -473,6 +478,7 @@ export interface components {
             password_change_available_at?: string | null;
             /** Username Change Available At */
             username_change_available_at?: string | null;
+            publish_stub: components["schemas"]["BaseRight"];
             edit: components["schemas"]["GameEditResponse"];
             delete: components["schemas"]["BaseRight"];
         };
@@ -670,6 +676,11 @@ export interface components {
          *       "mute_until": "2026-02-07T18:20:45",
          *       "owner_id": 7,
          *       "password_change_available_at": "2026-02-07T18:20:45",
+         *       "sizes": {
+         *         "reason": "Это право доступно этой учетной записи",
+         *         "reason_code": "allowed",
+         *         "value": true
+         *       },
          *       "username_change_available_at": "2026-03-09T18:20:45"
          *     }
          */
@@ -701,6 +712,7 @@ export interface components {
             edit: components["schemas"]["ModEditResponse"];
             delete: components["schemas"]["BaseRight"];
             download: components["schemas"]["BaseRight"];
+            sizes: components["schemas"]["BaseRight"];
         };
         /**
          * ModpackAddResponse

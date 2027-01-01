@@ -1,4 +1,19 @@
 <script lang="ts">
+  import { page } from '$app/state';
+  import { selectionUrl } from '#lib/builds/selection.ts';
+  import BuildSelect from '#lib/builds/BuildSelect.svelte';
+  import Files from '#lib/builds/Files.svelte';
+  import { relationCatalogLink, type RelationCategory } from '#lib/catalog/query.ts';
+  import { rulesOf, tagsFor, labels, relationKind } from '#lib/builds/files.ts';
+  import type { M } from '#lib/api/types.ts';
+  let showFiles = $state(false);
+  function openFiles() {
+    showFiles = true;
+  }
+  const mobile = new MediaQuery('(max-width:912px)');
+  import { MediaQuery } from 'svelte/reactivity';
+  let fileTags = $state.raw<M['TagRead'][]>([]);
+
   import AdultBadge from '#lib/ui/AdultBadge.svelte';
   import TranslatedDescription from './TranslatedDescription.svelte';
   import { useLanguage } from '#lib/i18n/context.ts';
@@ -11,10 +26,18 @@
   import ProfileIdentity from './ProfileIdentity.svelte';
   import { track } from '#lib/analytics.ts';
   import { groupTags, localizedName } from '#lib/tag-groups.ts';
-  import { snapshot } from '$app/navigation';
+  import { goto, snapshot } from '$app/navigation';
   import { onDestroy, tick } from 'svelte';
   import { createImageViewer } from './image-viewer';
-  const { current: language, t, formatNumber, formatSize, entityDates, plural } = useLanguage();
+  const {
+    current: language,
+    dateLabel,
+    t,
+    formatNumber,
+    formatSize,
+    entityDates,
+    plural,
+  } = useLanguage();
   let {
     data,
     config,
@@ -25,9 +48,53 @@
   let pack = $derived(data.kind === 'modpack' ? (data.entity as Modpack) : null);
   let game = $derived(data.kind === 'game' ? (data.entity as Game) : null);
   let item = $derived(mod ?? pack);
-  const dates = $derived(
-    entityDates(data.entity.created_at, mod?.file_updated_at ?? item?.updated_at),
+  let file = $derived(data.file);
+  // Pin a default or build-only link once without reloading the same page.
+  $effect(() => {
+    if (!file || page.params.id !== String(mod?.id)) return;
+    const current = page.shallow?.url ?? page.url;
+    if (current.searchParams.has('version') && current.searchParams.has('build')) return;
+    void goto(selectionUrl(current.href, file), {
+      shallow: true,
+      replace: true,
+      state: page.state,
+    });
+  });
+  function chooseFile(next: { id: number; version_id: number }) {
+    if (file?.id !== next.id)
+      void goto(selectionUrl((page.shallow?.url ?? page.url).href, next), { reset: false });
+  }
+  let rules = $derived(rulesOf(file));
+  let required = $derived(
+    data.dependencies.filter((c) =>
+      rules.some((r) => r.kind === 'required' && r.target_mod_id === c.id),
+    ),
   );
+  let optional = $derived(
+    data.dependencies.filter((c) =>
+      rules.some((r) => r.kind === 'optional' && r.target_mod_id === c.id),
+    ),
+  );
+
+  $effect(() => {
+    const game = mod?.game_id;
+    fileTags = [];
+    if (
+      !game ||
+      (!data.files.some((f) => f.tag_ids.length) &&
+        !rules.some((r) => r.target_build_tag_ids.length))
+    )
+      return;
+    const controller = new AbortController();
+    void tagsFor(managerClient(config), game, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) fileTags = result;
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  });
+
+  const dates = $derived(entityDates(data.entity.created_at, item?.updated_at));
   let sourceLinks = $derived.by(() => {
     const links: { label: string; url: string; generated?: boolean }[] = [];
     if (mod?.git_url) {
@@ -81,6 +148,11 @@
   }
   let activeTab = $state('tags');
   let selected = $state<number[]>([]);
+  const pins = $derived(new Map(data.packEntries.map((item) => [item.mod_id, item])));
+  const availableIds = $derived(
+    new Set(data.packMods.filter((card) => pins.get(card.id)?.available).map((card) => card.id)),
+  );
+  const chosen = $derived(new Set(selected.filter((id) => availableIds.has(id))));
   let downloadProgress = $state<{ started: number; total: number } | null>(null);
   let downloading = $state(false);
   let downloadGeneration = 0;
@@ -89,7 +161,7 @@
     capture: () => ({ selected: $state.snapshot(selected), activeImage, activeTab }),
     restore: (saved) => {
       previousEntity = data.kind + ':' + data.entity.id;
-      selected = saved.selected.filter((id) => data.packMods.some((card) => card.id === id));
+      selected = saved.selected.filter((id) => availableIds.has(id));
       activeImage = saved.activeImage;
       activeTab = saved.activeTab;
     },
@@ -100,7 +172,7 @@
       imageViewer.destroy();
       imageViewer.clear();
       previousEntity = key;
-      selected = data.packMods.map((card) => card.id);
+      selected = [...availableIds];
       activeImage = 0;
       activeTab = 'tags';
       highlightDependencies = false;
@@ -115,13 +187,19 @@
       .sort((a, b) => Number(b.type === 'logo') - Number(a.type === 'logo')),
   );
   let tagGroups = $derived(groupTags(data.entity.tags ?? [], t('Основные'), language()));
-  let downloadAllowed = $derived(data.canDownload);
+  let downloadAllowed = $derived(!page.data.indexPublic && data.canDownload);
+  let counts = $derived(file?.relation_counts);
   let mandatoryDependencies = $derived(
-    mod?.dependencies?.items.filter((dep) => !dep.optional).length ?? 0,
+    counts?.requirements ??
+      new Set(
+        rules
+          .filter((r) => r.kind === 'required')
+          .map((r) => (r.any_of_group_id ? 'group' + r.any_of_group_id : r.target_mod_id)),
+      ).size,
   );
   let selectedArchiveSize = $derived(
     data.packMods
-      .filter((card) => selected.includes(card.id))
+      .filter((card) => chosen.has(card.id))
       .reduce((total, card) => total + (card.sizeDirect ?? 0), 0),
   );
   let dependenciesSection = $state<HTMLDivElement>();
@@ -162,9 +240,9 @@
       );
   }
   async function downloadSelected() {
-    if (downloading || !selected.length) return;
+    if (page.data.indexPublic || downloading || !chosen.size) return;
     downloading = true;
-    const ids = [...selected];
+    const ids = [...chosen];
     const generation = ++downloadGeneration;
     downloadProgress = { started: 0, total: ids.length };
     track('modpack_download_click', {
@@ -174,9 +252,11 @@
     try {
       for (const id of ids) {
         if (generation !== downloadGeneration) return;
+        const pin = pins.get(id);
+        if (!pin?.available) continue;
         const frame = document.createElement('iframe');
         frame.hidden = true;
-        frame.src = '/mod/' + id + '/download';
+        frame.src = '/mod/' + id + '/download?build=' + pin.build_id;
         frame.tabIndex = -1;
         document.body.append(frame);
         setTimeout(() => frame.remove(), config.modpackDownloadFrameTtlMs);
@@ -189,27 +269,56 @@
   }
 </script>
 
-{#snippet relationRows(cards: CatalogCard[], type: string, total = cards.length)}
+{#snippet relationRows(
+  cards: CatalogCard[],
+  type: RelationCategory | 'plugins',
+  total = cards.length,
+)}
   {#if cards.length}
     <div class="relations">
       {#each cards as card (card.id)}
-        {@const dependency =
-          type === 'dependencies' && mod?.dependencies?.items.find((dep) => dep.mod_id === card.id)}
-        <a href={'/mod/' + card.id} class:required={dependency && !dependency.optional}>
+        {@const links = rules.filter(
+          (r) =>
+            r.target_mod_id === card.id &&
+            (type === 'required' || type === 'optional'
+              ? r.kind === type
+              : type === 'conflicts' && (r.kind === 'conflict' || r.kind === 'unstable')),
+        )}
+        {@const exact = links.length === 1 ? links[0].target_build_id : null}
+        <a
+          href={'/mod/' + card.id + (exact ? '?build=' + exact : '')}
+          class:required={links.some((r) => r.kind === 'required')}
+        >
           <img src={card.logo} alt="" loading="lazy" />
           <div>
             <strong>
               <AdultBadge adult={card.adult} />{card.name}
-            </strong>{#if dependency && dependency.optional}<small>
-                {t('Необязательная зависимость')}
-              </small>{:else}<small>{formatSize(card.sizeDirect)}</small>{/if}
+            </strong>
+            {#each links as rule}<small>
+                {[
+                  type === 'conflicts' ? relationKind(rule.kind, t) : null,
+                  labels(rule, fileTags, language(), t) || t('Все версии'),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </small>
+            {:else}<small>{formatSize(card.sizeDirect)}</small>{/each}
           </div>
           <Icon name="chevron" />
         </a>
       {/each}
     </div>
   {:else if total === 0}<p class="muted">{t('Нет')}</p>{/if}
-  {#if total > cards.length}<p class="muted">{t('Недоступно:')} {total - cards.length}</p>{/if}
+  {#if total > cards.length && mod && (file || type === 'plugins')}
+    <a
+      class="all-plugins"
+      href={type === 'plugins'
+        ? '/?kind=mod&game=' + mod.game_id + '&dependencies=' + mod.id
+        : relationCatalogLink(mod.game_id, file!.id, type)}
+    >
+      {t('Все в каталоге')}<Icon name="chevron" size={16} />
+    </a>
+  {/if}
 {/snippet}
 {#snippet authorRows()}
   {#if data.authors.length}<div class="authors">
@@ -270,11 +379,16 @@
       {/if}
     </div>
     <div class="dates">
-      {#if dates.created}<div title={dates.created.title}>
+      {#if dates.created && (!file || !mobile.current)}<div title={dates.created.title}>
           {t('Создано')} <strong>{dates.created.text}</strong>
         </div>{/if}
-      {#if dates.updated}<div title={dates.updated.title}>
+      {#if dates.updated && (!file || !mobile.current)}<div title={dates.updated.title}>
           {t('Обновлено')} <strong>{dates.updated.text}</strong>
+        </div>{/if}
+      {#if file?.file_replaced_at}<div>
+          {t('Файл заменён')} <strong>{dateLabel(file.file_replaced_at).split(' · ')[0]}</strong>
+        </div>{:else if file?.published_at}<div>
+          {t('Опубликован')} <strong>{dateLabel(file.published_at).split(' · ')[0]}</strong>
         </div>{/if}
     </div>
     {#if canEdit}<a
@@ -315,54 +429,65 @@
             </button>
           {/if}
         </div>
-        {#if images.length > 1}<div class="thumbnails" bind:this={thumbnails}>
-            {#each images as image, index (image.id)}<button
-                class:active={index === activeImage}
-                aria-label={t('Изображение ') + (index + 1)}
-                aria-pressed={index === activeImage}
-                onclick={() => selectImage(index)}
-              >
-                <img src={image.url} alt="" loading="lazy" onload={imageViewer.remember} />
-              </button>{/each}
+        {#if images.length > 1}<div class="strip">
+            <div class="thumbnails" bind:this={thumbnails}>
+              {#each images as image, index (image.id)}<button
+                  class:active={index === activeImage}
+                  aria-label={t('Изображение ') + (index + 1)}
+                  aria-pressed={index === activeImage}
+                  onclick={() => selectImage(index)}
+                >
+                  <img src={image.url} alt="" loading="lazy" onload={imageViewer.remember} />
+                </button>{/each}
+            </div>
+            <small>{activeImage + 1} / {images.length}</small>
           </div>{/if}
       </div>
       {#if !pack}<div class="mobile-actions">{@render actions()}</div>{/if}
       {#if pack}<section class="panel pack-list" id="pack-contents">
           <div class="split-heading">
             <h2>{t('Состав модпака')}</h2>
+            {#if !page.data.indexPublic && availableIds.size}
+              <button
+                onclick={() =>
+                  (selected = chosen.size === availableIds.size ? [] : [...availableIds])}
+              >
+                {chosen.size === availableIds.size ? t('Снять выбор') : t('Выбрать все')}
+              </button>
+            {/if}
+          </div>
+          {#if !page.data.indexPublic}
+            <div class="pack-summary">
+              <span>{t('Выбрано {0} из {1}', chosen.size, availableIds.size)}</span><strong>
+                {formatSize(selectedArchiveSize)}
+              </strong>
+            </div>
             <button
-              onclick={() =>
-                (selected =
-                  selected.length === data.packMods.length
-                    ? []
-                    : data.packMods.map((card) => card.id))}
+              class="primary pack-download"
+              disabled={!chosen.size || downloading}
+              onclick={downloadSelected}
             >
-              {selected.length === data.packMods.length ? t('Снять выбор') : t('Выбрать все')}
+              <Icon name="download" />{downloading
+                ? t('Запрошено {0} из {1}', downloadProgress?.started, downloadProgress?.total)
+                : t('Скачать выбранные ({0})', chosen.size)}
             </button>
-          </div>
-          <div class="pack-summary">
-            <span>{t('Выбрано {0} из {1}', selected.length, data.packMods.length)}</span><strong>
-              {formatSize(selectedArchiveSize)}
-            </strong>
-          </div>
-          <button
-            class="primary pack-download"
-            disabled={!selected.length || downloading}
-            onclick={downloadSelected}
-          >
-            <Icon name="download" />{downloading
-              ? t('Запрошено {0} из {1}', downloadProgress?.started, downloadProgress?.total)
-              : t('Скачать выбранные ({0})', selected.length)}
-          </button>
-          {#each data.packMods as card (card.id)}<label class="pack-row">
+          {/if}
+          {#each data.packMods as card (card.id)}{@const pin = pins.get(card.id)}<label
+              class="pack-row"
+            >
               <input
                 type="checkbox"
-                checked={selected.includes(card.id)}
+                disabled={!pin?.available || page.data.indexPublic}
+                checked={chosen.has(card.id)}
                 onchange={() => toggle(card.id)}
-              /><img src={card.logo} alt="" /><a href={'/mod/' + card.id}>
-                <AdultBadge adult={card.adult} />{card.name}
+              /><img src={card.logo} alt="" /><a
+                href={'/mod/' + card.id + (pin?.available ? '?build=' + pin.build_id : '')}
+                title={pin?.filename ?? undefined}
+              >
+                <AdultBadge adult={card.adult} />{card.name}{#if pin?.version_name}
+                  · {pin.version_name}{/if}
               </a><span>
-                {formatSize(card.sizeDirect)}
+                {pin?.available ? formatSize(card.sizeDirect) : t('Снят с публикации')}
               </span>
             </label>{/each}
           {#if data.packEntries.length > data.packMods.length}<p class="muted">
@@ -422,44 +547,31 @@
           {@render authorRows()}
         </div>
         {#if mod}
-          <div
-            class:active={activeTab === 'dependencies'}
-            class="info-section dependencies"
-            class:highlight={highlightDependencies}
-            bind:this={dependenciesSection}
-            tabindex="-1"
-            role="region"
-            aria-label={t('Зависимости')}
-          >
-            <h3>
-              {t('Зависимости')} <span>{mod.dependencies?.count ?? data.dependencies.length}</span>
-            </h3>
-            {@render relationRows(
-              data.dependencies,
-              'dependencies',
-              mod.dependencies?.count ?? data.dependencies.length,
-            )}
-          </div>
+          {#if mobile.current}
+            <div
+              class:active={activeTab === 'dependencies'}
+              class="info-section dependencies"
+              class:highlight={highlightDependencies}
+              bind:this={dependenciesSection}
+              tabindex="-1"
+              role="region"
+              aria-label={t('Зависимости')}
+            >
+              {@render dependencies()}
+              {#if !data.dependencies.length}<span class="muted">{t('Нет')}</span>{/if}
+            </div>
+          {/if}
           <div class:active={activeTab === 'conflicts'} class="info-section">
-            <h3>{t('Конфликты')} <span>{mod.conflicts?.count ?? data.conflicts.length}</span></h3>
+            <h3>{t('Конфликты')} <span>{counts?.conflicts ?? data.conflicts.length}</span></h3>
             {@render relationRows(
               data.conflicts,
               'conflicts',
-              mod.conflicts?.count ?? data.conflicts.length,
+              counts?.conflicts ?? data.conflicts.length,
             )}
           </div>
           <div class:active={activeTab === 'plugins'} class="info-section">
             <h3>{t('Плагины')} <span>{data.pluginsTotal}</span></h3>
-            {@render relationRows(
-              data.plugins,
-              'plugins',
-            )}{#if data.pluginsTotal > data.plugins.length}<a
-                class="all-plugins"
-                href={'/?kind=mod&game=' + mod.game_id + '&dependencies=' + mod.id}
-              >
-                {t('Все плагины')}
-                <Icon name="chevron" size={16} />
-              </a>{/if}
+            {@render relationRows(data.plugins, 'plugins', data.pluginsTotal)}
           </div>
         {/if}
         {#if sourceLinks.length}<div class:active={activeTab === 'links'} class="info-section">
@@ -524,41 +636,87 @@
     <Icon name="download" {size} />
   {/if}
 {/snippet}
+{#snippet dependencies()}
+  {#if required.length}<section class="group">
+      <h3>{t('Обязательные зависимости')} <span>{mandatoryDependencies}</span></h3>
+      {@render relationRows(required, 'required', counts?.required ?? required.length)}
+    </section>{/if}
+  {#if optional.length}<section class="group">
+      <h3>{t('Необязательно')} <span>{counts?.optional ?? optional.length}</span></h3>
+      {@render relationRows(optional, 'optional', counts?.optional ?? optional.length)}
+    </section>{/if}
+{/snippet}
 {#snippet actions()}
   <section class="panel action-panel">
     {#if mod}
-      <h2>{t('Скачать мод')}</h2>
-      {#if downloadAllowed}<a
-          class="primary download"
-          href={'/mod/' + mod.id + '/download'}
-          data-sveltekit-reload
-          onclick={() => track('mod_download_click', { mod_id: String(mod!.id) })}
-        >
-          {@render downloadCount(mod.downloads, 21)}
-          <span class="archive-label">
-            {t('Скачать архив')}
-            <strong class="download-size">{formatSize(mod.size_direct)}</strong>
-          </span>
-        </a>{:else}<button class="primary download" disabled>
-          {@render downloadCount(mod.downloads, 21)}
-          <span class="archive-label">{t('Скачивание недоступно')}</span>
-        </button>{/if}
-      {#if mandatoryDependencies}<button class="dependency-shortcut" onclick={goDependencies}>
-          <Icon name="conflict" />{t('Обязательные зависимости:')}
-          {mandatoryDependencies}<Icon name="chevron" size={16} />
-        </button>{/if}
-      <div class="download-sizes">
-        <div>
-          <small><Icon name="torrent" size={15} />{t('Через торрент')}</small>
-          <strong>{formatSize(mod.size_torrent)}</strong>
+      {#if file || data.unavailable}
+        <div class="version-heading">
+          <h2>{t('Скачать мод')}</h2>
+          {#if file}<b class="mobile-version">{t('Версия')} {file.version_name}</b>{/if}
+          <button onclick={() => openFiles()}>
+            {t('Все версии')}<Icon name="summary" size={14} />
+          </button>
         </div>
-        <div>
-          <small><Icon name="package" size={15} />{t('После распаковки')}</small>
-          <strong>{formatSize(mod.size_unpacked)}</strong>
+      {/if}
+      {#if data.unavailable}
+        <div class="unavailable"><span class="blocked"></span>{t('Файл недоступен')}</div>
+        <div class="alert" role="alert">
+          <Icon name="conflict" size={20} />
+          <div>
+            <b>{t('Не удалось скачать файл')}</b>
+            <div>{t('Выбранный билд больше недоступен.')}</div>
+          </div>
         </div>
-      </div>
+        <button class="primary" onclick={() => openFiles()}>
+          <Icon name="copy" />{t('Выбрать другой файл')}
+        </button>
+      {:else if file}
+        <div class="release-name">
+          <b>
+            {t('Версия')}
+            {file.version_name}
+          </b>{#if file.version_id === mod.builds?.[0]?.version_id}<small>
+              {t('Последняя')}
+            </small>{/if}
+        </div>
+        <BuildSelect {file} files={data.files} tags={fileTags} onchange={chooseFile} />
+        {#if downloadAllowed}<a
+            class="primary download"
+            href={'/mod/' + mod.id + '/download?build=' + file.id}
+            data-sveltekit-reload
+            onclick={() => track('mod_download_click', { mod_id: String(mod!.id) })}
+          >
+            {@render downloadCount(mod.downloads, 21)}
+            <span class="archive-label">
+              {t('Скачать файл')}
+              <strong class="download-size">{formatSize(file.size_direct)}</strong>
+            </span>
+          </a>{:else if !page.data.indexPublic}<button class="primary download" disabled>
+            {@render downloadCount(mod.downloads, 21)}
+            <span class="archive-label">{t('Скачивание недоступно')}</span>
+          </button>{/if}
+        <div class="download-sizes">
+          <div>
+            <small><Icon name="torrent" size={15} />{t('Через торрент')}</small>
+            <strong>{formatSize(file.size_torrent)}</strong>
+          </div>
+          <div>
+            <small><Icon name="package" size={15} />{t('После распаковки')}</small>
+            <strong>{formatSize(file.size_unpacked)}</strong>
+          </div>
+        </div>
+        {#if !mobile.current}{@render dependencies()}{:else if mandatoryDependencies}
+          <div class="jump">
+            <button class="dependency-shortcut" onclick={goDependencies}>
+              <Icon name="link" size={16} /><span>
+                {t('Обязательные зависимости')}
+              </span>{mandatoryDependencies}<Icon name="summary" size={16} />
+            </button>
+          </div>{/if}
+      {:else}<h2>{t('Версии')}</h2>
+        <p class="muted">{t('Первая версия ещё не опубликована.')}</p>{/if}
     {:else if pack}<a class="primary download" href="#pack-contents">
-        {t('Выбрать моды (')}{data.packMods.length})<Icon name="chevron" />
+        {t('Выбрать моды (')}{availableIds.size})<Icon name="chevron" />
       </a>
     {:else if game}<a class="primary download" href={'/?kind=mod&game=' + game.id}>
         {t('Моды игры')}<Icon name="chevron" />
@@ -566,7 +724,140 @@
   </section>
 {/snippet}
 
+{#if showFiles && mod}
+  <Files
+    canViewSizes={data.canViewSizes}
+    onchange={chooseFile}
+    {mod}
+    {config}
+    {file}
+    {downloadAllowed}
+    close={() => (showFiles = false)}
+  />
+{/if}
+
 <style>
+  .version-heading,
+  .release-name {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .version-heading {
+    justify-content: space-between;
+  }
+  .version-heading h2 {
+    margin: 0;
+  }
+  .version-heading button {
+    border: 0;
+    background: transparent;
+    color: var(--link);
+    font-size: 14px;
+    padding: 4px;
+  }
+  .release-name {
+    margin: 2px 0 0;
+  }
+  .release-name small {
+    background: #1b342a;
+    color: #89d4ac;
+    padding: 2px 9px;
+    border-radius: 3px;
+  }
+  .mobile-version {
+    display: none;
+  }
+  .strip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .strip small {
+    padding-right: 12px;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+  .thumbnails {
+    flex: 1;
+    min-width: 0;
+  }
+  .alert,
+  .unavailable {
+    display: flex;
+    gap: 12px;
+    padding: 14px;
+    align-items: flex-start;
+    color: #edba78;
+    background: #2c241d;
+    border: 1px solid #735335;
+    border-radius: 4px;
+  }
+  .unavailable {
+    color: var(--muted);
+    background: var(--surface);
+    border-color: var(--border);
+    align-items: center;
+    min-height: 56px;
+  }
+  .blocked {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    position: relative;
+  }
+  .blocked:after {
+    content: '';
+    position: absolute;
+    inset: calc(50% - 1px) -1px auto;
+    height: 2px;
+    background: currentColor;
+    transform: rotate(-45deg);
+  }
+  .alert b {
+    display: block;
+    margin-bottom: 4px;
+  }
+  .alert b + div {
+    color: var(--secondary);
+    font-size: 14px;
+  }
+  .group,
+  .jump {
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+    margin-top: 6px;
+  }
+  .group h3 {
+    font-size: 17px;
+    margin: 0 0 12px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .group h3 span {
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .group .relations img {
+    width: 38px;
+    height: 38px;
+    object-fit: cover;
+  }
+  .group .relations strong {
+    font-size: 15px;
+  }
+  .group .relations small {
+    font-size: 14px;
+  }
+  .group .relations a {
+    padding: 5px 0;
+    gap: 12px;
+  }
+  .jump span {
+    flex: 1;
+    text-align: left;
+  }
   .hero-button {
     display: block;
     width: 100%;
@@ -693,7 +984,7 @@
   }
   .detail-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(320px, 32%);
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 35%);
     gap: 24px;
     align-items: start;
   }
@@ -1131,6 +1422,52 @@
     .mobile-actions .action-panel {
       padding: 12px;
       gap: 9px;
+    }
+    .mobile-actions .action-panel:has(.version-heading) {
+      border: 0;
+      background: none;
+      padding: 0;
+      gap: 13px;
+    }
+    .mobile-version {
+      display: block;
+      font-size: 17px;
+    }
+    .version-heading button {
+      margin-left: auto;
+    }
+    .release-name,
+    .strip small,
+    .hero-arrow {
+      display: none;
+    }
+    .gallery:has(.strip) {
+      border: 0;
+      background: transparent;
+    }
+    .strip .thumbnails {
+      justify-content: safe center;
+      padding: 5px 0;
+      gap: 0;
+    }
+    .strip .thumbnails button {
+      height: 20px;
+      width: 18px;
+      border: 0;
+      background: transparent;
+    }
+    .strip .thumbnails button:before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #666a73;
+    }
+    .strip .thumbnails button.active:before {
+      background: var(--link);
+    }
+    .strip .thumbnails img {
+      display: none;
     }
     .mobile-actions .action-panel h2 {
       display: none;

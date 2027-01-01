@@ -187,9 +187,9 @@ with sync_playwright() as pw:
             page.keyboard.press('Escape')
 
         page.goto(base + '/mod/3', wait_until='networkidle')
-        archive = page.get_by_role('link', name='Скачать архив')
+        archive = page.get_by_role('link', name='Скачать файл')
         expect(archive).to_have_count(1)
-        expect(archive).to_have_attribute('href', '/mod/3/download')
+        expect(archive).to_have_attribute('href', '/mod/3/download?build=100003')
         count = archive.get_by_role('img', name=re.compile(r'^Скачивания \d'))
         expect(count).to_have_text(re.compile(r'^\d[\d\s]*$'))
         expect(archive.locator('.download-size')).to_be_visible()

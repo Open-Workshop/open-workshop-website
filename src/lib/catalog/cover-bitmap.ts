@@ -1,5 +1,4 @@
-// The storage service encodes uploaded covers as static WebP. Leave other
-// origins and formats to the browser so animated images keep playing.
+// Only called for covers confirmed to be static by Storage.
 export function isStorageCover(src: string, storage: string | undefined) {
   if (
     typeof window === 'undefined' ||

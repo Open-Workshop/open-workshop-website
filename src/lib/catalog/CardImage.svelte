@@ -55,7 +55,7 @@
     ></span>{/if}
   {#if hash && !loaded}<canvas bind:this={canvas} hidden={!painted} aria-hidden="true"
     ></canvas>{/if}
-  {#if loaded && actual === src && isStorageCover(src, storage)}
+  {#if loaded && actual === src && hash?.path === src && hash.animated === false && isStorageCover(src, storage)}
     <canvas bind:this={cover} class="cover" class:visible={display === 'ready'} aria-hidden="true"
     ></canvas>
   {/if}

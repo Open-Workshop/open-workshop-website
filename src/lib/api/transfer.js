@@ -32,7 +32,10 @@ export function createTransferClient(
       }
       if (response && response.ok) {
         const status = await response.json().catch(() => null);
+        if (status?.progress) options.onProgress?.(status.progress);
         if (status && status.status === 'completed') return;
+        if (status?.status === 'expired')
+          throw new Error(t('Место в очереди истекло. Начните загрузку заново.'));
         if (status && status.status === 'failed')
           throw new Error(t('Обработка файла завершилась ошибкой'));
       } else if (
@@ -79,6 +82,37 @@ export function createTransferClient(
       throw new Error(t('Не указан интервал переподключения к очереди'));
     }
 
+    let parts;
+    const verified = new Map();
+    async function resumeOffset(checkpoints) {
+      let start = 0;
+      if (checkpoints?.length) notify({ event: 'stage', stage: 'verifying' });
+      for (const { end, sha256 } of checkpoints ?? []) {
+        if (
+          !Number.isSafeInteger(end) ||
+          end <= start ||
+          end >= file.size ||
+          end - start > 128 * 1024 * 1024
+        )
+          throw new Error(t('Некорректная позиция загрузки'));
+        if (!globalThis.crypto?.subtle)
+          throw new Error(t('Для проверки файла откройте сайт через HTTPS'));
+        const key = start + '-' + end;
+        let digest = verified.get(key);
+        if (!digest) {
+          const bytes = await file.slice(start, end).arrayBuffer();
+          const hash = await crypto.subtle.digest('SHA-256', bytes);
+          digest = Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join(
+            '',
+          );
+          verified.set(key, digest);
+        }
+        if (digest !== sha256)
+          throw new Error(t('Содержимое файла отличается. Выберите исходный файл.'));
+        start = end;
+      }
+      return start;
+    }
     let socket = null;
     let state = null;
     let waiter = null;
@@ -128,7 +162,10 @@ export function createTransferClient(
         if (!(sending && value.event === 'queue' && value.status === 'receiving')) notify(value);
         if (value.event === 'queue') {
           state = value.status;
-          if (state === 'ready') settle(null, 'ready');
+          if (state === 'ready') {
+            parts = value.parts;
+            settle(null, 'ready');
+          }
           if (state === 'stored') {
             state = 'accepted';
             settle(null, 'accepted');
@@ -139,7 +176,7 @@ export function createTransferClient(
           }
         } else if (
           value.event === 'complete' ||
-          (value.event === 'stage' && value.stage === 'processing')
+          (value.event === 'stage' && ['queued', 'processing', 'finalizing'].includes(value.stage))
         ) {
           state = 'accepted';
           settle(null, 'accepted');
@@ -234,18 +271,20 @@ export function createTransferClient(
       }
     }
 
-    function sendFile() {
+    function sendFile(offset) {
       return new Promise((resolve, reject) => {
         const request = new XMLHttpRequest();
-        request.open('POST', transfer.transfer_url, true);
+        const target = new URL(transfer.transfer_url, window.location.origin);
+        if (parts !== undefined) target.searchParams.set('offset', String(offset));
+        request.open('POST', target.toString(), true);
         request.withCredentials = storageCredentials(transfer.transfer_url) === 'include';
         request.setRequestHeader('Content-Type', 'application/octet-stream');
         request.upload.onprogress = (event) => {
           notify({
             event: 'progress',
             stage: 'uploading',
-            bytes: event.loaded,
-            total: event.lengthComputable ? event.total : file.size,
+            bytes: offset + event.loaded,
+            total: file.size,
           });
         };
         request.onload = () =>
@@ -256,7 +295,7 @@ export function createTransferClient(
           });
         request.onerror = () => reject(new Error(t('Соединение при загрузке прервано')));
         request.onabort = () => reject(new Error(t('Загрузка прервана')));
-        request.send(file);
+        request.send(offset ? file.slice(offset) : file);
       });
     }
 
@@ -264,6 +303,7 @@ export function createTransferClient(
       scheduleRenewal();
       connect();
       let next = await waitReady(false);
+      let conflictOffset;
       while (next !== 'accepted') {
         await renewCredential();
         if (queueError) throw queueError;
@@ -271,11 +311,19 @@ export function createTransferClient(
           next = await waitReady(false);
           continue;
         }
-        notify({ event: 'stage', stage: 'uploading', bytes: 0, total: file.size });
+        const checkpoints = parts;
+        const offset = await resumeOffset(checkpoints);
+        if (state !== 'ready' || checkpoints !== parts) {
+          next = await waitReady(false);
+          continue;
+        }
+        if (conflictOffset !== undefined && offset <= conflictOffset)
+          throw new Error(t('Ошибка загрузки ({0})', 409));
+        notify({ event: 'stage', stage: 'uploading', bytes: offset, total: file.size });
         let response;
         sending = true;
         try {
-          response = await sendFile();
+          response = await sendFile(offset);
         } catch (_) {
           sending = false;
           next = await waitReady(true);
@@ -283,6 +331,13 @@ export function createTransferClient(
         }
         sending = false;
         if (response.ok) return response;
+        // Another tab can commit a part after the ready event. Ask Loader
+        // for its current position before re-verifying and sending a suffix.
+        if (response.status === 409 && checkpoints !== undefined) {
+          conflictOffset = offset;
+          next = await waitReady(true);
+          continue;
+        }
         if (![408, 429, 500, 502, 503, 504].includes(response.status)) {
           const detail = await response.text().catch(() => '');
           throw new Error(detail || t('Ошибка загрузки ({0})', response.status));

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { relationLabel } from './empty.ts';
   import AgeConfirmation from '#lib/ui/AgeConfirmation.svelte';
   import AdultBadge from '#lib/ui/AdultBadge.svelte';
   import { canShowAdult } from '#lib/age.ts';
@@ -69,6 +70,7 @@
       data.query.excludedDependencies.length +
       data.query.excludedConflicts.length +
       data.query.genres.length +
+      Number(Boolean(data.query.relation)) +
       Number(hideAdded) +
       Number(data.query.independent) +
       Number(data.query.adult !== 0) +
@@ -242,7 +244,7 @@
           ['updated_at', t('Обновлённые')],
           ...(data.query.kind === 'mod'
             ? [
-                ['file_updated_at', t('Новые файлы')],
+                ['file_date', t('Новые файлы')],
                 ['size_direct', t('Размер архива')],
                 ['size_torrent', t('Размер торрента')],
                 ['size_unpacked', t('Вес мода')],
@@ -583,6 +585,19 @@
       </label>{/if}
     {#if data.query.kind === 'mod'}
       <div class="filter-head border-top"><strong>{t('Зависимости и конфликты')}</strong></div>
+      {#if data.query.relation}
+        {@const label = relationLabel(data.query.relation, t)}
+        <div class="chosen-filter">
+          <div class="chosen-content">{label}</div>
+          <button
+            type="button"
+            aria-label={t('Снять фильтр: ') + label}
+            onclick={() => navigate({ relation_build_id: null, relation_kind: null })}
+          >
+            <Icon name="close" size={14} />
+          </button>
+        </div>
+      {/if}
       <label class="check">
         <input
           type="checkbox"

@@ -13,6 +13,8 @@ export type Right = A['BaseRight'];
 export type CatalogKind = 'mod' | 'modpack' | 'game';
 export type Entity = Mod | Modpack | Game;
 export interface CatalogCard {
+  versionId?: number;
+  buildId?: number;
   id: number;
   kind: CatalogKind;
   name: string;

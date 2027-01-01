@@ -26,6 +26,7 @@ export function GET() {
       'User-agent: *',
       ...clean.map((name) => 'Clean-param: ' + name + ' /'),
       'Allow: /',
+      'Disallow: /mod/*/download',
       'Disallow: /mod/*/edit',
       'Disallow: /modpack/*/edit',
       'Disallow: /game/*/edit',
