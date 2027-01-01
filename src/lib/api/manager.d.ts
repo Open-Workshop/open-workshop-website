@@ -2373,6 +2373,13 @@ export interface components {
             modpack_id: number;
             /** Items */
             items: components["schemas"]["ModpackModRead"][];
+            /**
+             * Install Separately
+             * @description Required mods without downloads, keyed by mod ID.
+             */
+            install_separately?: {
+                [key: string]: string;
+            };
         };
         /** ModpackPatch */
         ModpackPatch: {

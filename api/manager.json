@@ -32341,6 +32341,14 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "install_separately": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Install Separately",
+            "description": "Required mods without downloads, keyed by mod ID."
           }
         },
         "additionalProperties": false,

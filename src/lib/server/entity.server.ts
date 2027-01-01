@@ -279,6 +279,7 @@ export async function loadEntity(
         return { ...card, sizeDirect: pin?.size_direct ?? card.sizeDirect };
       },
     ),
+    installSeparately: packMods?.install_separately ?? {},
     packRevision: packMods?.revision ?? 0,
     packEntries: packMods?.items ?? [],
     game: common.game ?? game,

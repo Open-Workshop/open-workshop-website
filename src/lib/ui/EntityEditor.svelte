@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SeparateRequirements from '#lib/modpack/SeparateRequirements.svelte';
   import { permissionChanges } from '#lib/api/permission-changes.ts';
   import UploadProgress from '#lib/ui/UploadProgress.svelte';
   import type { UploadState } from '#lib/api/upload-progress.ts';
@@ -1071,29 +1072,34 @@
         {:else}<span class="ok"><Icon name="check" size={16} />{t('Конфликтов нет')}</span>{/if}
       </div>
     {/if}
-    {#if canBuild && builder.current.issues?.length}<div class="notice error" role="alert">
-        {#if builder.current.issues.some((code) => code.startsWith('ORDER'))}{t(
-            'Нарушен порядок загрузки',
-          )} <button onclick={() => builder.repair()}>{t('Исправить порядок')}</button>
-        {:else if builder.current.issues.includes('INCOMPLETE')}{t(
-            'Не удалось проверить все связи. Уточните файлы.',
-          )}
-        {:else}{t('Не удалось подобрать совместимые билды. Выберите файлы вручную.')}{/if}
-      </div>{/if}
-    {#if canBuild && builder.current.warnings?.length}<div class="notice">
-        {#if builder.current.warnings.includes('CHOICE')}{t(
-            'Есть несколько вариантов. Проверьте выбранные файлы.',
-          )}{/if}
-        {#if builder.current.warnings.includes('UNSTABLE')}{t(
-            'Некоторые моды могут работать нестабильно.',
-          )}{/if}
-        {#if builder.current.warnings.includes('ORDER_RECOMMENDED')}{t(
-            'Порядок загрузки отличается от рекомендуемого.',
-          )}{/if}
-      </div>{/if}
-    {#if canBuild && builder.failed}<div class="notice error" role="alert">
-        {t('Не удалось проверить состав. Попробуйте ещё раз.')}
-      </div>{/if}
+    {#if canBuild}
+      <div class="pack-notices">
+        {#if builder.current.issues?.length}<div class="notice error" role="alert">
+            {#if builder.current.issues.some((code) => code.startsWith('ORDER'))}{t(
+                'Нарушен порядок загрузки',
+              )} <button onclick={() => builder.repair()}>{t('Исправить порядок')}</button>
+            {:else if builder.current.issues.includes('INCOMPLETE')}{t(
+                'Не удалось проверить все связи. Уточните файлы.',
+              )}
+            {:else}{t('Не удалось подобрать совместимые билды. Выберите файлы вручную.')}{/if}
+          </div>{/if}
+        <SeparateRequirements mods={builder.current.installSeparately} />
+        {#if builder.current.warnings?.length}<div class="notice">
+            {#if builder.current.warnings.includes('CHOICE')}{t(
+                'Есть несколько вариантов. Проверьте выбранные файлы.',
+              )}{/if}
+            {#if builder.current.warnings.includes('UNSTABLE')}{t(
+                'Некоторые моды могут работать нестабильно.',
+              )}{/if}
+            {#if builder.current.warnings.includes('ORDER_RECOMMENDED')}{t(
+                'Порядок загрузки отличается от рекомендуемого.',
+              )}{/if}
+          </div>{/if}
+        {#if builder.failed}<div class="notice error" role="alert">
+            {t('Не удалось проверить состав. Попробуйте ещё раз.')}
+          </div>{/if}
+      </div>
+    {/if}
     {#key editorRevision}<fieldset class="editor-main" disabled={busy}>
         {#if canBuild && pack && pickerLoaded}
           {#key pack.id}<div class="pick-pane" hidden={tab !== 'pick'}>
@@ -2118,8 +2124,12 @@
     grid-column: 1/-1;
     width: 100%;
   }
-  .pack-editor .editor-layout > .notice {
+  .pack-editor .editor-layout > .pack-notices {
+    grid-column: 1/-1;
     grid-row: 2;
+    padding-inline: var(--side);
+    max-height: 20vh;
+    overflow: auto;
   }
   .pack-editor.building {
     display: flex;
@@ -2324,7 +2334,7 @@
       flex-wrap: nowrap;
       grid-column: 1/-1;
     }
-    .pack-editor .editor-layout > .notice {
+    .pack-editor .editor-layout > .pack-notices {
       grid-row: 3;
     }
     .pack-editor.building .editor-layout {

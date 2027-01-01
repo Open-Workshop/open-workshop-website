@@ -15,6 +15,7 @@ export type Composition = {
   missing: Entry[];
   issues?: string[];
   warnings?: string[];
+  installSeparately?: Record<string, string>;
 };
 
 export function bytes(rows: Entry[]) {

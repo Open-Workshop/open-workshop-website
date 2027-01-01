@@ -4,6 +4,7 @@
   import { useLanguage } from '#lib/i18n/context.ts';
   import { bytes } from './graph.ts';
   import type { PackDraft } from './draft.svelte.ts';
+  import SeparateRequirements from './SeparateRequirements.svelte';
   import PackItem from './PackItem.svelte';
 
   let { draft }: { draft: PackDraft } = $props();
@@ -61,6 +62,7 @@
               />{/each}
           {/if}
         {/each}
+        <SeparateRequirements mods={draft.review.installSeparately} />
         <div class="total">
           {t('Модов в сборке')}<b>{draft.items.length} → {draft.review.items.length}</b>
         </div>

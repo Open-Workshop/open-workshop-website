@@ -1,5 +1,6 @@
 // Russian source text → English, Simplified Chinese. Numbered placeholders keep data out of translations.
 export const translations = {
+  'Установите отдельно': ['Install separately', '请单独安装'],
   'Все в каталоге': ['View all in catalog', '在目录中查看全部'],
   'Обязательные зависимости билда #{0}': [
     'Required dependencies of build #{0}',

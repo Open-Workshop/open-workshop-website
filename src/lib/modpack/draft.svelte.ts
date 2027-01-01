@@ -127,9 +127,29 @@ async function analyze(
     nodes.length === members.size
       ? nodes.map((n) => members.get(n.mod_id)!)
       : [...members.values()];
-  const warnings = report.warnings.map((r) => String(r.code));
+  const installSeparately: Record<string, string> = {};
+  const warnings: string[] = [];
+  for (const warning of report.warnings) {
+    if (
+      warning.code === 'INSTALL_SEPARATELY' &&
+      typeof warning.target_mod_id === 'number' &&
+      typeof warning.name === 'string'
+    ) {
+      installSeparately[warning.target_mod_id] = warning.name;
+    } else {
+      warnings.push(String(warning.code));
+    }
+  }
   if (report.status === 'choice') warnings.push('CHOICE');
-  return { items: next, edges, conflicts, missing: [...missing.values()], issues, warnings };
+  return {
+    items: next,
+    edges,
+    conflicts,
+    missing: [...missing.values()],
+    issues,
+    warnings,
+    installSeparately,
+  };
 }
 
 export class PackDraft {

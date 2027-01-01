@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SeparateRequirements from '#lib/modpack/SeparateRequirements.svelte';
   import { page } from '$app/state';
   import { selectionUrl } from '#lib/builds/selection.ts';
   import BuildSelect from '#lib/builds/BuildSelect.svelte';
@@ -456,6 +457,7 @@
               </button>
             {/if}
           </div>
+          <SeparateRequirements mods={data.installSeparately} />
           {#if !page.data.indexPublic}
             <div class="pack-summary">
               <span>{t('Выбрано {0} из {1}', chosen.size, availableIds.size)}</span><strong>

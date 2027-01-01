@@ -106,19 +106,23 @@
 {#snippet action(card: CatalogCard)}
   {@const included = draft.byId.has(card.id)}
   {@const chosen = batch.some((m) => m.id === card.id)}
-  <button
-    class="pick-toggle"
-    class:remove={included}
-    class:add={!included}
-    class:chosen={!included && chosen}
-    disabled={draft.pending || draft.failed || draft.removal !== null}
-    aria-label={included ? t('Убрать «{0}»', card.name) : t('Добавить в модпак «{0}»', card.name)}
-    aria-pressed={!included && mobile.current ? chosen : undefined}
-    title={included ? t('Убрать из сборки') : t('Добавить в модпак')}
-    onclick={() => (included ? remove(card.id) : toggle(card))}
-  >
-    <Icon name={included ? 'close' : chosen ? 'check' : 'plus'} />
-  </button>
+  {#if !card.buildId && !included}
+    <span class="separate">{t('Установите отдельно')}</span>
+  {:else}
+    <button
+      class="pick-toggle"
+      class:remove={included}
+      class:add={!included}
+      class:chosen={!included && chosen}
+      disabled={draft.pending || draft.failed || draft.removal !== null}
+      aria-label={included ? t('Убрать «{0}»', card.name) : t('Добавить в модпак «{0}»', card.name)}
+      aria-pressed={!included && mobile.current ? chosen : undefined}
+      title={included ? t('Убрать из сборки') : t('Добавить в модпак')}
+      onclick={() => (included ? remove(card.id) : toggle(card))}
+    >
+      <Icon name={included ? 'close' : chosen ? 'check' : 'plus'} />
+    </button>
+  {/if}
 {/snippet}
 
 {#snippet totals(items: Entry[], label: string)}
@@ -246,6 +250,12 @@
     overflow: auto;
     scrollbar-width: thin;
     min-width: 0;
+  }
+  .separate {
+    padding: 5px 8px;
+    background: #111418ee;
+    border-radius: 4px;
+    font-size: 13px;
   }
   .pick-toggle {
     height: 32px;
