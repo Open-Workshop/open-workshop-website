@@ -1,0 +1,49 @@
+{
+  "cards": [
+    {
+      "id": "ui-summary",
+      "title": "A/B · Конверсия и просмотры",
+      "gridPos": {
+        "h": 5,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "mapping": {},
+      "vizType": "table",
+      "sql": "SELECT e.variant AS variant, count() AS sessions, sum(a.pages) AS pageviews,\n  countIf(a.downloads>0) AS converted, round(countIf(a.downloads>0)/count(),4) AS conversion,\n  round(avg(a.pages),2) AS pages_per_session,\n  round(countIf(a.pages=1 AND a.downloads=0)/count(),4) AS single_page_rate\nFROM (\nSELECT session_id, argMin(JSONExtractString(toString(props),'value'),timestamp_ms) AS variant, min(timestamp_ms) AS exposed\nFROM scoped_events\nWHERE type = 'custom_event' AND event_name = 'feature_flag_exposure'\n  AND JSONExtractString(toString(props),'key') = 'ow_website_ui_202612'\n  AND JSONExtractString(toString(props),'value') IN ('old','new')\nGROUP BY session_id\nHAVING uniqExact(JSONExtractString(toString(props),'value')) = 1\n) e\nLEFT JOIN (\n  SELECT session_id, JSONExtractString(toString(props),'variant') AS variant,\n    countIf(event_name='ow_ui_pageview') AS pages, countIf(event_name='ow_ui_download') AS downloads,\n    dateDiff('millisecond', min(timestamp_ms), max(timestamp_ms)) AS span_ms\n  FROM scoped_events\n  WHERE type='custom_event' AND event_name IN ('ow_ui_pageview','ow_ui_download')\n  GROUP BY session_id, variant\n) a ON a.session_id=e.session_id AND a.variant=e.variant\nGROUP BY e.variant ORDER BY e.variant"
+    },
+    {
+      "id": "ui-time",
+      "title": "Время, с · span — от первого до последнего действия (2+) · active — вкладка в фокусе, простой до 60 с",
+      "gridPos": {
+        "h": 5,
+        "w": 12,
+        "x": 0,
+        "y": 5
+      },
+      "mapping": {},
+      "vizType": "table",
+      "sql": "SELECT e.variant AS variant,\n  countIf(a.pages + a.downloads >= 2) AS sessions_2plus,\n  round(quantileExactInclusive(0.5)(if(a.pages + a.downloads >= 2, a.span_ms, NULL))/1000, 2) AS median_span_sec,\n  round(avg(if(a.pages + a.downloads >= 2, a.span_ms, NULL))/1000, 2) AS mean_span_sec,\n  countIf(v.total_ms>0) AS measured_sessions,\n  round(quantileExactInclusive(0.5)(nullIf(v.total_ms, 0))/1000, 2) AS median_active_sec,\n  round(avg(nullIf(v.total_ms, 0))/1000, 2) AS mean_active_sec\nFROM (\nSELECT session_id, argMin(JSONExtractString(toString(props),'value'),timestamp_ms) AS variant, min(timestamp_ms) AS exposed\nFROM scoped_events\nWHERE type = 'custom_event' AND event_name = 'feature_flag_exposure'\n  AND JSONExtractString(toString(props),'key') = 'ow_website_ui_202612'\n  AND JSONExtractString(toString(props),'value') IN ('old','new')\nGROUP BY session_id\nHAVING uniqExact(JSONExtractString(toString(props),'value')) = 1\n) e\nLEFT JOIN (\n  SELECT session_id, JSONExtractString(toString(props),'variant') AS variant,\n    countIf(event_name='ow_ui_pageview') AS pages, countIf(event_name='ow_ui_download') AS downloads,\n    dateDiff('millisecond', min(timestamp_ms), max(timestamp_ms)) AS span_ms\n  FROM scoped_events\n  WHERE type='custom_event' AND event_name IN ('ow_ui_pageview','ow_ui_download')\n  GROUP BY session_id, variant\n) a ON a.session_id=e.session_id AND a.variant=e.variant\nLEFT JOIN (\n  SELECT session_id, variant, sum(ms) AS total_ms\n  FROM (\n    SELECT session_id, JSONExtractString(toString(props),'variant') AS variant,\n      toUInt64OrZero(JSONExtractRaw(toString(props),'active_ms')) AS ms\n    FROM scoped_events WHERE type='custom_event' AND event_name='ow_ui_active'\n  )\n  WHERE ms BETWEEN 1 AND 120000\n  GROUP BY session_id, variant\n) v ON v.session_id=e.session_id AND v.variant=e.variant\nGROUP BY e.variant ORDER BY e.variant"
+    },
+    {
+      "id": "ui-cohort-size",
+      "title": "Сессии · Автоперевод с 29.12, 08:07 · 50/50 с 30.12, 12:22 МСК",
+      "gridPos": {
+        "h": 6,
+        "w": 12,
+        "x": 0,
+        "y": 10
+      },
+      "mapping": {
+        "xColumn": "bucket",
+        "yColumns": [
+          "sessions"
+        ],
+        "seriesColumn": "variant"
+      },
+      "vizType": "line",
+      "sql": "SELECT toStartOfInterval(toTimeZone(exposed,{{tz}}), INTERVAL {{bucket}}) AS bucket, variant, count() AS sessions FROM (\nSELECT session_id, argMin(JSONExtractString(toString(props),'value'),timestamp_ms) AS variant, min(timestamp_ms) AS exposed\nFROM scoped_events\nWHERE type = 'custom_event' AND event_name = 'feature_flag_exposure'\n  AND JSONExtractString(toString(props),'key') = 'ow_website_ui_202612'\n  AND JSONExtractString(toString(props),'value') IN ('old','new')\nGROUP BY session_id\nHAVING uniqExact(JSONExtractString(toString(props),'value')) = 1\n) GROUP BY bucket,variant ORDER BY bucket,variant"
+    }
+  ]
+}

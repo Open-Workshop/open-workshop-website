@@ -1,0 +1,18 @@
+[Unit]
+Description=Keep the active and previous Open Workshop SvelteKit releases
+After=open-workshop-website-preview.service
+ConditionPathExists=/var/lib/ow-website-retention/releases.json
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/ow-website-retention --apply
+StateDirectory=ow-website-retention
+StateDirectoryMode=0700
+ProtectSystem=strict
+ReadWritePaths=/opt/ow-ci/releases/website-preview
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=5min

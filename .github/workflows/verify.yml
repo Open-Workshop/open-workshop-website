@@ -1,0 +1,37 @@
+name: Verify website
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: python3 -m unittest discover -s ops/retention
+      - run: npm run build
+      - name: Package SvelteKit release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          npm prune --omit=dev
+          mkdir -p release/bin
+          cp "$(command -v node)" release/bin/node
+          cp package.json package-lock.json .env.example release/
+          cp -a build node_modules release/
+          tar -C release -czf website-preview.tgz .
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: website-preview
+          path: website-preview.tgz
+          retention-days: 7

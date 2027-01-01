@@ -1,3 +1,8 @@
-website/assets/scripts/vendors/*.min.js
-website/assets/scripts/vendors/*.map
-website/assets/styles/vendors/*.map
+node_modules/
+.svelte-kit/
+build/
+/api/
+src/lib/api/*.d.ts
+src/lib/legal/*.json
+package-lock.json
+tools/openapi/package-lock.json

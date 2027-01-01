@@ -1,0 +1,78 @@
+{
+  "cards": [
+    {
+      "id": "lang-last",
+      "title": "Последний язык интерфейса по сессиям",
+      "vizType": "pie",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 5
+      },
+      "sql": "SELECT ui, count() AS sessions\nFROM (\n  SELECT session_id, argMax(JSONExtractString(toString(props), 'ui_language'), tuple(timestamp_ms, event_name = 'ow_language_choice')) AS ui\n  FROM scoped_events\nWHERE type = 'custom_event' AND event_name IN ('ow_ui_pageview', 'ow_language_view', 'ow_language_choice')\n  AND JSONExtractString(toString(props), 'ui_language') IN ('ru', 'en', 'zh')\n  GROUP BY session_id\n)\nGROUP BY ui ORDER BY sessions DESC",
+      "mapping": {
+        "xColumn": "ui",
+        "valueColumn": "sessions"
+      }
+    },
+    {
+      "id": "lang-pages",
+      "title": "Просмотры страниц по языку интерфейса",
+      "vizType": "line",
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 8,
+        "h": 5
+      },
+      "sql": "SELECT toStartOfInterval(toTimeZone(timestamp, {{tz}}), INTERVAL {{bucket}}) AS bucket,\n       JSONExtractString(toString(props), 'ui_language') AS ui, count() AS pageviews\nFROM scoped_events\nWHERE type = 'custom_event' AND event_name IN ('ow_ui_pageview', 'ow_language_view')\n  AND JSONExtractString(toString(props), 'ui_language') IN ('ru', 'en', 'zh')\nGROUP BY bucket, ui ORDER BY bucket, ui",
+      "mapping": {
+        "xColumn": "bucket",
+        "yColumns": [
+          "pageviews"
+        ],
+        "seriesColumn": "ui"
+      }
+    },
+    {
+      "id": "lang-auto",
+      "title": "Предложенный язык и первый выбор за сессию",
+      "vizType": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 7,
+        "h": 5
+      },
+      "sql": "SELECT suggested, count() AS sessions, countIf(first_choice = 'confirm') AS confirmed,\n       countIf(first_choice = 'switch') AS switched, countIf(first_choice = '') AS no_choice\nFROM (\n  SELECT session_id, argMinIf(JSONExtractString(toString(props), 'ui_language'), timestamp_ms, event_name IN ('ow_ui_pageview', 'ow_language_view') AND JSONExtractString(toString(props), 'language_source') = 'auto') AS suggested,\n    argMinIf(JSONExtractString(toString(props), 'action'), timestamp_ms, event_name = 'ow_language_choice') AS first_choice\n  FROM scoped_events\nWHERE type = 'custom_event' AND event_name IN ('ow_ui_pageview', 'ow_language_view', 'ow_language_choice')\n  AND JSONExtractString(toString(props), 'ui_language') IN ('ru', 'en', 'zh')\n  GROUP BY session_id HAVING suggested != ''\n)\nGROUP BY suggested ORDER BY sessions DESC",
+      "mapping": {}
+    },
+    {
+      "id": "lang-switch",
+      "title": "Смена языка по месту выбора",
+      "vizType": "table",
+      "gridPos": {
+        "x": 7,
+        "y": 5,
+        "w": 5,
+        "h": 5
+      },
+      "sql": "SELECT JSONExtractString(toString(props), 'previous_language') AS from_ui, JSONExtractString(toString(props), 'ui_language') AS to_ui,\n       countIf(JSONExtractString(toString(props), 'picker') = 'notice') AS notice, countIf(JSONExtractString(toString(props), 'picker') = 'footer') AS footer\nFROM scoped_events\nWHERE type = 'custom_event' AND event_name = 'ow_language_choice'\n  AND JSONExtractString(toString(props), 'ui_language') IN ('ru', 'en', 'zh') AND JSONExtractString(toString(props), 'action') = 'switch'\nGROUP BY from_ui, to_ui ORDER BY count() DESC",
+      "mapping": {}
+    },
+    {
+      "id": "lang-browser",
+      "title": "Язык браузера и последний язык интерфейса за сессию",
+      "vizType": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 12,
+        "h": 5
+      },
+      "sql": "SELECT browser_lang, count() AS sessions, countIf(ui = 'ru') AS ru, countIf(ui = 'en') AS en, countIf(ui = 'zh') AS zh\nFROM (\n  SELECT session_id, lower(splitByChar('-', argMax(language, timestamp_ms))[1]) AS browser_lang, argMax(JSONExtractString(toString(props), 'ui_language'), tuple(timestamp_ms, event_name = 'ow_language_choice')) AS ui\n  FROM scoped_events\nWHERE type = 'custom_event' AND event_name IN ('ow_ui_pageview', 'ow_language_view', 'ow_language_choice')\n  AND JSONExtractString(toString(props), 'ui_language') IN ('ru', 'en', 'zh')\n  GROUP BY session_id\n)\nGROUP BY browser_lang ORDER BY sessions DESC LIMIT 20",
+      "mapping": {}
+    }
+  ]
+}

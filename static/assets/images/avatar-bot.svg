@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="384" height="384" viewBox="0 0 384 384">
+  <defs>
+    <clipPath id="clip0">
+      <rect width="384" height="384"/>
+    </clipPath>
+    <linearGradient id="grad1" x1="0" y1="0.5" x2="1" y2="0.5" gradientUnits="objectBoundingBox" gradientTransform="matrix(0 1 -1 0 1 0)">
+      <stop offset="0%" stop-color="#1D3032"/>
+      <stop offset="100%" stop-color="#131F24"/>
+    </linearGradient>
+    <linearGradient id="grad2" x1="0" y1="0.5" x2="1" y2="0.5" gradientUnits="objectBoundingBox" gradientTransform="matrix(0 1 -1 0 1 0)">
+      <stop offset="0%" stop-color="#C2F0D8"/>
+      <stop offset="100%" stop-color="#75BCA9"/>
+    </linearGradient>
+    <linearGradient id="grad3" x1="0" y1="0.5" x2="1" y2="0.5" gradientUnits="objectBoundingBox" gradientTransform="matrix(0 1 -1 0 1 0)">
+      <stop offset="0%" stop-color="#3E666B"/>
+      <stop offset="100%" stop-color="#24454C"/>
+    </linearGradient>
+    <linearGradient id="grad4" x1="0" y1="0.5" x2="1" y2="0.5" gradientUnits="objectBoundingBox" gradientTransform="matrix(0 1 -1 0 1 0)">
+      <stop offset="0%" stop-color="#213F47"/>
+      <stop offset="100%" stop-color="#1C353E"/>
+    </linearGradient>
+    <linearGradient id="grad5" x1="0" y1="0.5" x2="1" y2="0.5" gradientUnits="objectBoundingBox" gradientTransform="matrix(0 1 -1 0 1 0)">
+      <stop offset="0%" stop-color="#0B1A21"/>
+      <stop offset="100%" stop-color="#09181E"/>
+    </linearGradient>
+    <linearGradient id="grad6" x1="0" y1="0.5" x2="1" y2="0.5" gradientUnits="objectBoundingBox" gradientTransform="matrix(0 1 -1 0 1 0)">
+      <stop offset="0%" stop-color="#CAFFEC"/>
+      <stop offset="100%" stop-color="#88E6C6"/>
+    </linearGradient>
+    <linearGradient id="grad7" x1="0" y1="0.5" x2="1" y2="0.5" gradientUnits="objectBoundingBox" gradientTransform="matrix(0 1 -1 0 1 0)">
+      <stop offset="0%" stop-color="#CAFFEC"/>
+      <stop offset="100%" stop-color="#88E6C6"/>
+    </linearGradient>
+  </defs>
+  <g>
+    <rect width="384" height="384" fill="url(#grad1)"/>
+    <g clip-path="url(#clip0)">
+      <g transform="translate(34, 32)">
+        <ellipse cx="158" cy="158" rx="158" ry="158" fill="url(#grad2)"/>
+      </g>
+      <path d="M180 119L203 64L219 70L201 119L180 119Z" fill="#101E25"/>
+      <g transform="translate(191, 48)">
+        <ellipse cx="21" cy="21" rx="21" ry="21" fill="#101E25"/>
+      </g>
+      <path d="M146 245L238 245L238 332L146 332L146 245Z" fill="#0F1D24"/>
+      <path d="M63 164L321 164C331.67 164 337 169.33 337 180L337 202C337 212.67 331.67 218 321 218L63 218C52.33 218 47 212.67 47 202L47 180C47 169.33 52.33 164 63 164Z" fill="#101E25"/>
+      <path d="M73 174C73 131 103 107 145 107L239 107C281 107 311 131 311 174L311 208C311 249 288 273 242 273L142 273C96 273 73 249 73 208L73 174Z" fill="url(#grad3)"/>
+      <path d="M73 177C73 142 101 122 143 122L241 122C283 122 311 142 311 177L311 208C311 249 288 273 242 273L142 273C96 273 73 249 73 208L73 177Z" fill="url(#grad4)"/>
+      <path d="M93 194C93 157 113 144 150 144L234 144C271 144 291 157 291 194C291 231 271 244 234 244L150 244C113 244 93 231 93 194Z" fill="url(#grad5)"/>
+      <path d="M135 185C135 177.27 141.27 171 149 171C156.73 171 163 177.27 163 185L163 205C163 212.73 156.73 219 149 219C141.27 219 135 212.73 135 205L135 185Z" fill="url(#grad6)"/>
+      <path d="M221 185C221 177.27 227.27 171 235 171C242.73 171 249 177.27 249 185L249 205C249 212.73 242.73 219 235 219C227.27 219 221 212.73 221 205L221 185Z" fill="url(#grad7)"/>
+      <path d="M128 300C128 291.33 132.33 287 141 287L243 287C251.67 287 256 291.33 256 300L256 315L128 315L128 300Z" fill="#14262D"/>
+      <path d="M0 375C10.67 346.33 35.67 327.33 75 318L116 308L268 308L309 318C348.33 327.33 373.33 346.33 384 375L384 384L0 384L0 375Z" fill="#1C343F"/>
+      <path d="M97 313L137 301C173.67 308.33 210.33 308.33 247 301L287 313L248 384L136 384L97 313Z" fill="#2C5158"/>
+      <path d="M161 339C161 335.67 162.67 334 166 334L218 334C221.33 334 223 335.67 223 339L223 346C223 349.33 221.33 351 218 351L166 351C162.67 351 161 349.33 161 346L161 339Z" fill="#91D4BE"/>
+    </g>
+  </g>
+</svg>
