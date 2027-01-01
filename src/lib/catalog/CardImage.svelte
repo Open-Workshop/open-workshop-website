@@ -2,17 +2,25 @@
   import type { Hash } from './blurhash-client';
   import { drawToCanvas } from './blurhash.js';
   import { fallbackImage } from '#lib/config.ts';
+  import { isStorageCover, renderCover, type CoverState } from './cover-bitmap';
   import { untrack } from 'svelte';
   let {
     src,
     hash,
+    storage,
     thumbnail = false,
-  }: { src: string; hash?: Hash; thumbnail?: boolean } = $props();
+  }: { src: string; hash?: Hash; storage?: string; thumbnail?: boolean } = $props();
   let canvas: HTMLCanvasElement | undefined = $state();
+  let cover: HTMLCanvasElement | undefined = $state();
+  let display = $state<CoverState>('native');
   let image: HTMLImageElement | undefined = $state();
   let loaded = $state(false);
   let actual = $state('');
   let painted = $state(false);
+  $effect(() => {
+    if (cover && image && loaded && actual === src)
+      return renderCover(image, cover, (state) => (display = state));
+  });
   $effect(() => {
     actual = src;
     loaded = untrack(() =>
@@ -41,15 +49,23 @@
       : '518 / 281'
     : undefined}
 >
-  {#if !loaded}<span class="image-skeleton skeleton-shimmer" aria-hidden="true"></span>{/if}
+  {#if !loaded || display === 'pending'}<span
+      class="image-skeleton skeleton-shimmer"
+      aria-hidden="true"
+    ></span>{/if}
   {#if hash && !loaded}<canvas bind:this={canvas} hidden={!painted} aria-hidden="true"
     ></canvas>{/if}
+  {#if loaded && actual === src && isStorageCover(src, storage)}
+    <canvas bind:this={cover} class="cover" class:visible={display === 'ready'} aria-hidden="true"
+    ></canvas>
+  {/if}
   <img
     bind:this={image}
     src={actual || src}
     alt=""
     loading="lazy"
     class:visible={loaded}
+    class:scaled={display !== 'native'}
     onload={() => (loaded = true)}
     onerror={() => {
       if (actual !== fallbackImage) {
@@ -100,8 +116,18 @@
     max-height: 100%;
     border-radius: inherit;
   }
-  img.visible {
+  .cover {
+    object-fit: contain;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 180ms ease;
+  }
+  .visible {
     opacity: 1;
+  }
+  img.scaled {
+    opacity: 0;
+    transition: none;
   }
   .image-skeleton {
     position: absolute;

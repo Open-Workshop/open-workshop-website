@@ -20,6 +20,7 @@
     onopen,
     selecting = false,
     previewOnly = false,
+    parked = false,
   }: {
     card: CatalogCard;
     mode?: 'grid' | 'table';
@@ -29,31 +30,35 @@
     onopen?: (target: HTMLElement) => void;
     selecting?: boolean;
     previewOnly?: boolean;
+    parked?: boolean;
   } = $props();
   let summary = $state('');
   let failed = $state(false);
   let attempt = $state(0);
   let shortNode = $state<HTMLDivElement>();
+  const translation = $derived({
+    attempt,
+    input: {
+      kind: card.kind,
+      id: card.id,
+      field: 'short_description' as const,
+      target: current(),
+      source: card.shortDescription,
+    },
+  });
+  let completed: typeof translation | undefined;
   $effect(() => {
-    void attempt;
+    if (!shortNode || mode !== 'table' || previewOnly || !href || page.data.indexPublic) return;
+    // Reuse a finished translation when its row comes back into view.
+    const request = translation;
+    if (completed === request) return;
     failed = false;
     summary = '';
-    if (!shortNode || mode !== 'table' || previewOnly || !href) return;
-    if (page.data.indexPublic) return;
-    return translateWhenVisible(
-      shortNode,
-      {
-        kind: card.kind,
-        id: card.id,
-        field: 'short_description',
-        target: current(),
-        source: card.shortDescription,
-      },
-      (data) => {
-        failed = data === null;
-        summary = data?.summary ?? '';
-      },
-    );
+    return translateWhenVisible(shortNode, request.input, (data) => {
+      failed = data === null;
+      summary = data?.summary ?? '';
+      if (data === null || data.html !== undefined) completed = request;
+    });
   });
   function click(event: MouseEvent) {
     if (!onopen || selecting || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
@@ -64,33 +69,37 @@
 </script>
 
 {#snippet grid()}
-  <CardImage src={card.logo} {hash} />
-  <div class="card-body">
-    <strong>
-      <AdultBadge adult={card.adult} />{card.name}
-    </strong>{#if card.visibility === 1 || card.visibility === 2}<span class="visibility">
-        {card.visibility === 1 ? t('По ссылке') : t('Приватный')}
-      </span>{/if}<CardMetrics {card} />
-  </div>
+  {#if parked}{card.name}{:else}
+    <CardImage src={card.logo} {hash} storage={href ? page.data.config?.storage : undefined} />
+    <div class="card-body">
+      <strong>
+        <AdultBadge adult={card.adult} />{card.name}
+      </strong>{#if card.visibility === 1 || card.visibility === 2}<span class="visibility">
+          {card.visibility === 1 ? t('По ссылке') : t('Приватный')}
+        </span>{/if}<CardMetrics {card} />
+    </div>
+  {/if}
 {/snippet}
 {#snippet tableContent()}
-  <div class="row-image" class:game={card.kind === 'game'}>
-    <CardImage src={card.logo} {hash} thumbnail />
-  </div>
-  <div class="row-title">
-    <strong><AdultBadge adult={card.adult} />{card.name}</strong>
-    <div class="short" bind:this={shortNode}>
-      {summary || shortText(card.shortDescription, t('Описание с изображениями'))}
+  {#if parked}{card.name}{:else}
+    <div class="row-image" class:game={card.kind === 'game'}>
+      <CardImage src={card.logo} {hash} thumbnail />
     </div>
-    {#if card.visibility === 1 || card.visibility === 2}<span class="visibility">
-        {card.visibility === 1 ? t('По ссылке') : t('Приватный')}
+    <div class="row-title">
+      <strong><AdultBadge adult={card.adult} />{card.name}</strong>
+      <div class="short" bind:this={shortNode}>
+        {summary || shortText(card.shortDescription, t('Описание с изображениями'))}
+      </div>
+      {#if card.visibility === 1 || card.visibility === 2}<span class="visibility">
+          {card.visibility === 1 ? t('По ссылке') : t('Приватный')}
+        </span>{/if}
+      <div class="mobile-metrics"><CardMetrics {card} compact /></div>
+    </div>
+    <div class="row-side"><CardMetrics {card} table /></div>
+    {#if href}<span class="row-arrow" aria-hidden="true">
+        <Icon name={onopen && !selecting ? 'expand' : 'chevron'} active={expanded} />
       </span>{/if}
-    <div class="mobile-metrics"><CardMetrics {card} compact /></div>
-  </div>
-  <div class="row-side"><CardMetrics {card} table /></div>
-  {#if href}<span class="row-arrow" aria-hidden="true">
-      <Icon name={onopen && !selecting ? 'expand' : 'chevron'} active={expanded} />
-    </span>{/if}
+  {/if}
 {/snippet}
 {#if mode === 'grid'}
   {#if previewOnly && onopen}<button
@@ -131,7 +140,7 @@
         {@render tableContent()}
       </a>
     {:else}<div class="row-content">{@render tableContent()}</div>{/if}
-    {#if failed}<TranslationRetry compact retry={() => attempt++} />{/if}
+    {#if failed && !parked}<TranslationRetry compact retry={() => attempt++} />{/if}
   </div>
 {/if}
 
