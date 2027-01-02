@@ -14,6 +14,7 @@ export async function loadSession(event: RequestEvent): Promise<Session> {
     canAddGame: false,
     genreRights: { add: false, edit: false, delete: false },
   };
+  if (event.locals.crawler.ai) return anonymous;
   const { manager, access } = requestClients(event);
   try {
     const context = unwrap(await access.POST('/context'));

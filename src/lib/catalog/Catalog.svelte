@@ -219,6 +219,7 @@
       : 0,
   );
   $effect(() => {
+    if (page.data.readOnlyCrawler) return;
     const paths = list.map((card) => card.logo).filter((path) => !requested.has(path));
     if (!paths.length) return;
     for (const path of paths) requested.add(path);
@@ -308,6 +309,10 @@
       else url.searchParams.set(key, String(value));
     }
     selected = null;
+    if (page.data.readOnlyCrawler) {
+      location.assign(url.href);
+      return;
+    }
     pendingUrl = url;
     void (picker ? picker.change(url) : goto(url, { reset: false }))
       .catch(() => {
@@ -411,6 +416,7 @@
     }
   }
   function autoLoad(node: HTMLElement, currentPage: number) {
+    if (page.data.readOnlyCrawler) return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0].isIntersecting && !loadError) void loadMore();
@@ -945,6 +951,7 @@
           class="action load-more"
           href={pageLink(pagination.page + 1)}
           onclick={(e) => {
+            if (page.data.readOnlyCrawler) return;
             e.preventDefault();
             void loadMore();
           }}

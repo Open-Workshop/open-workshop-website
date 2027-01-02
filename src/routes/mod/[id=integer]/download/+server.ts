@@ -5,7 +5,7 @@ import { requestClients, unwrap, failUpstream } from '#lib/server/upstream.serve
 
 export const GET: RequestHandler = async (event) => {
   // Issuing a URL records a download. Stop before contacting Access or Manager.
-  if (event.locals.crawler.indexPublic)
+  if (event.locals.crawler.indexPublic || event.locals.crawler.ai)
     return new Response(null, { status: 403, headers: { 'cache-control': 'private, no-store' } });
   try {
     const mod_id = Number(event.params.id);

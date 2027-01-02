@@ -39,6 +39,7 @@ export function failUpstream(cause: unknown): never {
 }
 
 export function scopedCookieHeader(event: RequestEvent): string {
+  if (event.locals.crawler.ai) return '';
   return event.cookies
     .getAll()
     .filter((cookie) => SESSION_COOKIES.has(cookie.name))

@@ -30,7 +30,9 @@ export function toCard(
   const common = entity as M['ModRead'] | M['ModpackRead'];
   const adult = !game && common.adult === true;
   const hidePreview =
-    adult && !canShowAdult(event.locals.crawler.indexPublic, common.public, event.cookies);
+    adult &&
+    (event.locals.crawler.ai ||
+      !canShowAdult(event.locals.crawler.indexPublic, common.public, event.cookies));
   const shortDescription = hidePreview ? '' : (entity.short_description ?? '');
   return {
     adult,
@@ -58,6 +60,10 @@ export async function fetchCatalog(
   forcedKind?: CatalogKind,
 ) {
   const params = parseCatalog(event.url.searchParams, authorId, forcedKind);
+  if (event.locals.crawler.ai) {
+    params.showNotPublic = false;
+    params.adult = 0;
+  }
   const { manager } = requestClients(event);
   const pendingAdult =
     params.kind !== 'game' &&
@@ -191,7 +197,7 @@ export async function fetchCatalogFilters(
               query: {
                 game: query.game,
                 author_id: query.author,
-                show_not_public: query.showNotPublic,
+                show_not_public: !event.locals.crawler.ai && query.showNotPublic,
               },
             },
           })
@@ -229,7 +235,9 @@ export function modOption(
     name,
     adult,
     logo:
-      adult && !canShowAdult(event.locals.crawler.indexPublic, visibility, event.cookies)
+      adult &&
+      (event.locals.crawler.ai ||
+        !canShowAdult(event.locals.crawler.indexPublic, visibility, event.cookies))
         ? fallbackImage
         : resources?.find((resource) => resource.type === 'logo' && resource.owner_id === id)
             ?.url || fallbackImage,

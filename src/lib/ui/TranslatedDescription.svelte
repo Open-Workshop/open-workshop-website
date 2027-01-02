@@ -54,7 +54,7 @@
     translated = '';
     partial = false;
     original = false;
-    if (page.data.indexPublic) return;
+    if (page.data.readOnlyCrawler) return;
     const preview = createDescriptionPreview(html);
     return translateWhenVisible(node, { kind, id, source, field, target: current() }, (data) => {
       failed = data === null;

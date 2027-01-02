@@ -8,6 +8,7 @@ export const load: LayoutServerLoad = async (event) => {
   return {
     config,
     indexPublic: event.locals.crawler.indexPublic,
+    readOnlyCrawler: event.locals.crawler.ai || event.locals.crawler.indexPublic,
     session: await event.locals.getSession(),
     language: event.locals.language,
     languageConfirmed: event.locals.languageConfirmed,

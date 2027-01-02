@@ -1,3 +1,4 @@
+import { publishedForCrawling } from './crawler.server.ts';
 import { indexedDescription } from './translation.server';
 import { canShowAdult } from '#lib/age.ts';
 import { error } from '@sveltejs/kit';
@@ -22,7 +23,7 @@ export async function modCards(event: RequestEvent, ids: number[]): Promise<Cata
             ids: batch,
             page_size: 50,
             adult: -1,
-            show_not_public: true,
+            show_not_public: !event.locals.crawler.ai,
             include: ['resources', 'short_description'],
           },
         },
@@ -100,6 +101,7 @@ async function readEntity(event: RequestEvent, kind: CatalogKind, id: number) {
 // Stop here before fetching related data or serializing any adult material into the page.
 export async function loadEntityPage(event: RequestEvent, kind: CatalogKind, id: number) {
   const source = await readEntity(event, kind, id);
+  if (event.locals.crawler.ai && !publishedForCrawling(kind, source.entity)) error(404);
   if (
     'adult' in source.entity &&
     source.entity.adult &&
@@ -259,7 +261,7 @@ export async function loadEntity(
     entity,
     kind,
     permissions,
-    canDownload: modRights?.download.value ?? false,
+    canDownload: !event.locals.crawler.ai && (modRights?.download.value ?? false),
     canViewSizes: modRights?.sizes.value ?? false,
     file,
     files,

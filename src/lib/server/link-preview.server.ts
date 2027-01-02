@@ -1,3 +1,4 @@
+import { publishedForCrawling } from './crawler.server.ts';
 import { requestedFile } from '#lib/builds/selection.ts';
 import { shortText } from '#lib/description-codec.js';
 import type { CatalogKind, Entity } from '#lib/api/types.ts';
@@ -55,13 +56,7 @@ export async function publicPreview(
   if (!response.ok) return null;
   const entity: Entity = await response.json();
   if (entity.id !== target.id || !entity.name) return null;
-  if (target.kind === 'game') {
-    if (!('condition' in entity) || entity.condition !== 0) return null;
-  } else {
-    if (!('public' in entity) || entity.public !== 0 || entity.adult !== false) return null;
-    if (target.kind === 'mod' && (!('condition' in entity) || entity.condition !== 'published'))
-      return null;
-  }
+  if (!publishedForCrawling(target.kind, entity)) return null;
   const resource = entity.resources?.find(
     (r) => r.type === 'logo' && r.owner_type === collection && r.owner_id === target.id,
   );

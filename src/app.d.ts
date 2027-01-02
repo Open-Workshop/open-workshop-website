@@ -5,6 +5,7 @@ declare global {
   namespace App {
     interface PageData {
       indexPublic: boolean;
+      readOnlyCrawler: boolean;
     }
     interface Error {
       trace_id?: string;

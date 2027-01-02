@@ -3,17 +3,20 @@
   import { useLanguage } from '#lib/i18n/context.ts';
   import type { PublicConfig } from '#lib/config.ts';
   import { onMount } from 'svelte';
+  import { page } from '$app/state';
   import LanguageMenu from './LanguageMenu.svelte';
   const { t } = useLanguage();
   let { config }: { config: PublicConfig } = $props();
   let status = $state('unknown');
   let uptime = $state<number | null>(null);
   onMount(() => {
+    if (page.data.readOnlyCrawler) return;
     void fetch('/api/status-badge/open-workshop')
-      .then((res) => res.json())
+      .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
+        if (!data) return;
         status = data.stale ? 'unknown' : data.status;
-        uptime = data.stale ? null : data.uptime;
+        uptime = !data.stale && Number.isFinite(data.uptime) ? data.uptime : null;
       })
       .catch(() => {});
   });

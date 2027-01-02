@@ -73,7 +73,7 @@
   });
   onMount(() => {
     cookies = !document.cookie.split('; ').some((part) => part.startsWith('cooks='));
-    return maintainSession(data.config, () => data.session);
+    if (!data.readOnlyCrawler) return maintainSession(data.config, () => data.session);
   });
   function acceptCookies() {
     document.cookie = 'cooks=1; Path=/; Max-Age=31536000; SameSite=Lax';
@@ -89,7 +89,7 @@
 
 <svelte:window onclickcapture={interceptLogin} />
 <ExternalLinks config={data.config} />
-<div class="site-shell">
+<div class="site-shell" data-sveltekit-reload={data.readOnlyCrawler || undefined}>
   {#if !popupMode}<Header config={data.config} session={data.session} />{/if}
   {#if loginMessage}<div class="notice login-message" role="alert">
       <span>{loginMessage}</span><a

@@ -48,7 +48,7 @@
   });
   let completed: typeof translation | undefined;
   $effect(() => {
-    if (!shortNode || mode !== 'table' || previewOnly || !href || page.data.indexPublic) return;
+    if (!shortNode || mode !== 'table' || previewOnly || !href || page.data.readOnlyCrawler) return;
     // Reuse a finished translation when its row comes back into view.
     const request = translation;
     if (completed === request) return;
@@ -61,6 +61,7 @@
     });
   });
   function click(event: MouseEvent) {
+    if (page.data.readOnlyCrawler) return;
     if (!onopen || selecting || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
       return;
     event.preventDefault();

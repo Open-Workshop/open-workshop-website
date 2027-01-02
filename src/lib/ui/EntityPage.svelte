@@ -62,8 +62,10 @@
     });
   });
   function chooseFile(next: { id: number; version_id: number }) {
-    if (file?.id !== next.id)
-      void goto(selectionUrl((page.shallow?.url ?? page.url).href, next), { reset: false });
+    if (file?.id === next.id) return;
+    const url = selectionUrl((page.shallow?.url ?? page.url).href, next);
+    if (page.data.readOnlyCrawler) location.assign(url.href);
+    else void goto(url, { reset: false });
   }
   let rules = $derived(rulesOf(file));
   let required = $derived(
@@ -188,7 +190,7 @@
       .sort((a, b) => Number(b.type === 'logo') - Number(a.type === 'logo')),
   );
   let tagGroups = $derived(groupTags(data.entity.tags ?? [], t('Основные'), language()));
-  let downloadAllowed = $derived(!page.data.indexPublic && data.canDownload);
+  let downloadAllowed = $derived(!page.data.readOnlyCrawler && data.canDownload);
   let counts = $derived(file?.relation_counts);
   let mandatoryDependencies = $derived(
     counts?.requirements ??
@@ -241,7 +243,7 @@
       );
   }
   async function downloadSelected() {
-    if (page.data.indexPublic || downloading || !chosen.size) return;
+    if (page.data.readOnlyCrawler || downloading || !chosen.size) return;
     downloading = true;
     const ids = [...chosen];
     const generation = ++downloadGeneration;
@@ -448,7 +450,7 @@
       {#if pack}<section class="panel pack-list" id="pack-contents">
           <div class="split-heading">
             <h2>{t('Состав модпака')}</h2>
-            {#if !page.data.indexPublic && availableIds.size}
+            {#if !page.data.readOnlyCrawler && availableIds.size}
               <button
                 onclick={() =>
                   (selected = chosen.size === availableIds.size ? [] : [...availableIds])}
@@ -458,7 +460,7 @@
             {/if}
           </div>
           <SeparateRequirements mods={data.installSeparately} />
-          {#if !page.data.indexPublic}
+          {#if !page.data.readOnlyCrawler}
             <div class="pack-summary">
               <span>{t('Выбрано {0} из {1}', chosen.size, availableIds.size)}</span><strong>
                 {formatSize(selectedArchiveSize)}
@@ -479,7 +481,7 @@
             >
               <input
                 type="checkbox"
-                disabled={!pin?.available || page.data.indexPublic}
+                disabled={!pin?.available || page.data.readOnlyCrawler}
                 checked={chosen.has(card.id)}
                 onchange={() => toggle(card.id)}
               /><img src={card.logo} alt="" /><a
@@ -693,7 +695,7 @@
               {t('Скачать файл')}
               <strong class="download-size">{formatSize(file.size_direct)}</strong>
             </span>
-          </a>{:else if !page.data.indexPublic}<button class="primary download" disabled>
+          </a>{:else if !page.data.readOnlyCrawler}<button class="primary download" disabled>
             {@render downloadCount(mod.downloads, 21)}
             <span class="archive-label">{t('Скачивание недоступно')}</span>
           </button>{/if}

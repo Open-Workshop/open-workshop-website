@@ -4,7 +4,7 @@ import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { redirect } from '@sveltejs/kit';
 import { loadSession } from '#lib/server/session.server.ts';
 import { socialResponse } from '#lib/server/link-preview.server.ts';
-import { crawlerPolicy } from '#lib/server/crawler.server.ts';
+import { aiPageAllowed, crawlerPolicy } from '#lib/server/crawler.server.ts';
 import { config } from '#lib/server/config.server.ts';
 import { logs, metrics, SpanStatusCode } from '@opentelemetry/api';
 import { requestTrace } from '#lib/server/request-trace.server.ts';
@@ -17,8 +17,10 @@ const logger = logs.getLogger('open-workshop-website');
 export const handle: Handle = async ({ event, resolve }) => {
   const settings = config();
   const crawler = crawlerPolicy(event.request.headers);
+  if (crawler.ai && !aiPageAllowed(event.request.method, event.route.id, event.isDataRequest))
+    return new Response(null, { status: 403, headers: { 'cache-control': 'private, no-store' } });
   const { language, confirmed } = selectLanguage(
-    crawler.social ? undefined : event.cookies.get(languageCookie),
+    crawler.social || crawler.ai ? undefined : event.cookies.get(languageCookie),
     event.request.headers.get('accept-language'),
   );
   event.locals.language = language;
