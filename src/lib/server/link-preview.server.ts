@@ -107,5 +107,37 @@ export function previewHtml(
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:alt" content="${title}">
 <meta name="twitter:card" content="summary_large_image">
-</head><body><a href="${escape(page)}">${title}</a></body></html>`;
+</head><body></body></html>`;
+}
+
+// Called before route resolution, including session loading and translation.
+export async function socialResponse(
+  url: URL,
+  method: string,
+  settings: Parameters<typeof publicPreview>[1] & { origin: string },
+  language: Language,
+  get = fetch,
+) {
+  const headers = {
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'private, no-store',
+    'content-language': language,
+    'content-security-policy': "default-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+    vary: 'User-Agent, Accept-Language',
+  };
+  if (method !== 'GET' && method !== 'HEAD') return new Response(null, { status: 403, headers });
+  const target = previewTarget(url.pathname);
+  if (!target) return new Response(null, { status: 403, headers });
+  const info = await publicPreview(target, settings, language, get);
+  if (!info) return new Response(null, { status: 404, headers });
+  return new Response(
+    method === 'HEAD'
+      ? null
+      : previewHtml(
+          info,
+          previewUrl(settings.origin, target, url.searchParams),
+          coverUrl(settings.origin, target),
+        ),
+    { headers },
+  );
 }

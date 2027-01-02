@@ -12,17 +12,21 @@ function policy(status: string, engine: string) {
 test('public indexing and behavioral analytics use different criteria', () => {
   for (const status of ['verified', 'pending']) {
     const crawler = policy(status, 'bing');
-    assert.deepEqual(crawler, { indexPublic: true, measure: false });
+    assert.deepEqual(crawler, { social: false, indexPublic: true, measure: false });
     assert.equal(canShowAdult(crawler.indexPublic, 0, visitor), true);
     for (const visibility of [1, 2, null, undefined]) {
       assert.equal(canShowAdult(crawler.indexPublic, visibility, visitor), false);
     }
   }
   const impostor = policy('impersonated', 'yandex');
-  assert.deepEqual(impostor, { indexPublic: false, measure: false });
+  assert.deepEqual(impostor, { social: false, indexPublic: false, measure: false });
   assert.equal(canShowAdult(impostor.indexPublic, 0, visitor), false);
   assert.equal(canShowAdult(impostor.indexPublic, 0, confirmed), true);
-  assert.deepEqual(policy('not_claimed', 'none'), { indexPublic: false, measure: true });
+  assert.deepEqual(policy('not_claimed', 'none'), {
+    social: false,
+    indexPublic: false,
+    measure: true,
+  });
 });
 
 test('unknown or incomplete headers never trigger indexing', () => {
@@ -36,6 +40,17 @@ test('unknown or incomplete headers never trigger indexing', () => {
     ['verified, pending', 'google'],
     ['not_claimed', 'bing'],
   ]) {
-    assert.deepEqual(policy(status, engine), { indexPublic: false, measure: false });
+    assert.deepEqual(policy(status, engine), { social: false, indexPublic: false, measure: false });
   }
+});
+
+test('social is an anonymous metadata request even with an invalid engine', () => {
+  for (const engine of ['discord', 'none', 'bad engine']) {
+    assert.deepEqual(policy('social', engine), {
+      social: true,
+      indexPublic: false,
+      measure: false,
+    });
+  }
+  assert.equal(crawlerPolicy(new Headers({ 'user-agent': 'Discordbot/2.0' })).social, false);
 });

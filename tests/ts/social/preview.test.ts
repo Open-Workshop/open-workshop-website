@@ -6,6 +6,7 @@ import {
   previewTarget,
   previewUrl,
   publicPreview,
+  socialResponse,
 } from '../../../src/lib/server/link-preview.server.ts';
 
 const cfg = {
@@ -131,6 +132,39 @@ test('only accepts local logo images owned by the requested entity', async () =>
         )
       )?.logo,
       null,
+    );
+  }
+});
+
+test('social documents contain metadata only and never render the application', async () => {
+  const url = new URL(origin + '/mod/36?version=36&build=36&token=secret');
+  const settings = { ...cfg, origin };
+  const res = await socialResponse(url, 'GET', settings, 'ru', get(item));
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('vary')!, /User-Agent/);
+  assert.equal(res.headers.has('set-cookie'), false);
+  const html = await res.text();
+  assert.match(html, /<body><\/body>/);
+  assert.match(html, /og:image/);
+  assert.doesNotMatch(html, /<script|<a |secret|download|rybbit/);
+  assert.equal(await (await socialResponse(url, 'HEAD', settings, 'ru', get(item))).text(), '');
+  assert.equal(
+    (await socialResponse(url, 'GET', settings, 'ru', get({ ...item, adult: true }))).status,
+    404,
+  );
+  for (const [path, method] of [
+    ['/mod/36/edit', 'GET'],
+    ['/mod/36/download', 'GET'],
+    ['/mod/36', 'POST'],
+    ['/mod/36/__data.json', 'GET'],
+  ]) {
+    assert.equal(
+      (
+        await socialResponse(new URL(origin + path), method, settings, 'ru', async () =>
+          assert.fail('never reach Manager'),
+        )
+      ).status,
+      403,
     );
   }
 });

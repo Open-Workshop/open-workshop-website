@@ -3,6 +3,7 @@ import { languageCookie, languageTag, selectLanguage } from '#lib/i18n/locale.ts
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { redirect } from '@sveltejs/kit';
 import { loadSession } from '#lib/server/session.server.ts';
+import { socialResponse } from '#lib/server/link-preview.server.ts';
 import { crawlerPolicy } from '#lib/server/crawler.server.ts';
 import { config } from '#lib/server/config.server.ts';
 import { logs, metrics, SpanStatusCode } from '@opentelemetry/api';
@@ -14,15 +15,22 @@ const requestDuration = metrics
 const logger = logs.getLogger('open-workshop-website');
 
 export const handle: Handle = async ({ event, resolve }) => {
-  config();
+  const settings = config();
+  const crawler = crawlerPolicy(event.request.headers);
   const { language, confirmed } = selectLanguage(
-    event.cookies.get(languageCookie),
+    crawler.social ? undefined : event.cookies.get(languageCookie),
     event.request.headers.get('accept-language'),
   );
   event.locals.language = language;
   event.locals.languageConfirmed = confirmed;
-  event.locals.crawler = crawlerPolicy(event.request.headers);
+  event.locals.crawler = crawler;
   const path = event.url.pathname;
+  if (crawler.social) {
+    if (event.isDataRequest || !['GET', 'HEAD'].includes(event.request.method))
+      return new Response(null, { status: 403 });
+    if (path === '/robots.txt' || path === '/link-cover.jpg') return resolve(event);
+    return socialResponse(event.url, event.request.method, settings, language);
+  }
   if (path === '/index' || path === '/index.html') redirect(308, '/' + event.url.search);
   if (path.endsWith('.html') && path !== '/index.html')
     redirect(308, path.slice(0, -5) + event.url.search);
@@ -46,7 +54,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   }
   if (html) {
     response.headers.set('Content-Language', languageTag[language]);
-    response.headers.append('Vary', 'Accept-Language, Cookie');
+    response.headers.append('Vary', 'Accept-Language, Cookie, User-Agent');
   }
   requestDuration.record(performance.now() - start, {
     route: event.route.id ?? 'unmatched',
